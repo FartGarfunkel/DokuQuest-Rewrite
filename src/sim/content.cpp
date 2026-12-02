@@ -15,6 +15,7 @@
 #include "sim/shipcomp.h"
 #include "sim/maps.h"
 #include "sim/gear_level.h"
+#include "sim/wallet.h"
 #include <random>
 
 namespace dq {
@@ -164,6 +165,8 @@ public:
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));
         if (i >= 0) stationDeal(lv, *p, args["stall"].get<std::string>(), i);
       }
+      if (args.is_object() && args.value("k", "") == "bank" && args.contains("op") && args["op"].is_string() && args.contains("n") && args["n"].is_number_integer())
+        walletAct(lv, *p, args["op"].get<std::string>(), args["n"].get<int>());   // (a guest at a station's bank: checked there)
       if (args.is_object() && args.value("k", "") == "comp") compAct(lv, *p, args);   // (a guest at a ship computer: checked there)
       if (args.is_object() && args.value("k", "") == "shipTravel" && p->realm == REALM_SHIP && args.contains("to") && args["to"].is_string())
         shipTravel(lv, *p, args["to"].get<std::string>());   // (a guest at the nav table: aboard, checked)

@@ -6,6 +6,7 @@
 #include "client/app.h"
 #include "client/session.h"
 #include "sim/gear_stats.h"
+#include "ui/wallet_ui.h"
 #include "sim/gear_level.h"
 #include "sim/combat_rpg.h"
 #include "sim/tech.h"
@@ -75,6 +76,7 @@ public:
       if (l.group == "resist" && !resistHead) { resistHead = true; book.sub(r, "Resistances"); }
       statRows(r, l, z);
     }
+    walletStatsRows(book, r, *p);   // your bank account (ui/wallet_ui.h)
     if (p->stats.is_object() && p->stats.contains("setAside")) {
       book.gap(r, 6 * z);
       book.para(r, "Your old skills, talents and attribute points are set aside: your gear and its levels carry you now.", ink::muted, F_SMALL);

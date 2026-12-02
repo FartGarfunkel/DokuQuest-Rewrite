@@ -10,6 +10,7 @@
 #include "sim/creature.h"
 #include "net/server_host.h"
 #include "world/region.h"
+#include "sim/wallet.h"
 #include <enet/enet.h>
 #ifdef _WIN32
 #undef near   // windows.h (through enet) defines near and far as nothing
@@ -706,6 +707,7 @@ void NetClient::applySelf(const json& m) {
     if (m["jb"].is_object()) { json jb = m["jb"]; if (jb.contains("_standing")) { p.data["standing"] = jb["_standing"]; jb.erase("_standing"); } if (!jb.empty()) p.data["jobs"] = jb; }
     else p.data.erase("jobs");
   }   // the host's record of our jobs at the waystation
+  if (m.contains("bk")) walletApply(p, m["bk"]);   // the host's record of our bank account (sim/wallet.h)
 }
 
 void NetClient::applyEnv(const json& m) {

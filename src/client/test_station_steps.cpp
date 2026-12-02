@@ -1,0 +1,51 @@
+// client/test_station_steps.cpp — the stations' playtest steps (client/test_script.cpp hands on the ones it doesn't know):
+//   {"do":"bank","op":"deposit"|"withdraw","n":N}     the bank used as its app does (a guest's goes to the host)
+//   {"do":"balance","n":N}                            the account set to N (a test's start)
+//   {"do":"expectBalance","n":N}                      (or "min": N) the account holds that
+//   {"do":"expectCoins","n":N}                        the gold coins carried
+//   {"do":"openApp","app":"bank"|"trade"|"jobs"|"market","stall":S}   a station terminal's screen opened on that app
+#include "client/app.h"
+#include "client/session.h"
+#include "sim/wallet.h"
+#include "sim/level.h"
+#include "sim/player.h"
+#include "ui/station_apps.h"
+
+namespace dq {
+
+bool stationTestStep(App& a, const json& st, const std::string& op, void (*result)(bool, const std::string&)) {
+  GameSession* s = a.session.get();
+  Player* p = s ? s->player : nullptr;
+  if (!s || !p) return false;
+  Level& lv = *s->level;
+  if (op == "bank") {
+    walletOrSend(lv, *p, st.value("op", std::string("deposit")), st.value("n", -1));
+    return true;
+  }
+  if (op == "balance") {
+    const i64 want = st.value("n", (i64)0), have = walletBalance(*p);
+    if (want > have) walletEarn(lv, *p, want - have, "a test"); else if (want < have) walletPay(lv, *p, have - want, "a test");
+    return true;
+  }
+  if (op == "expectBalance") {
+    const i64 b = walletBalance(*p);
+    if (st.contains("min")) result(b >= st.value("min", (i64)0), "the account holds at least " + coinText(st.value("min", (i64)0)) + " (" + coinText(b) + ")");
+    else result(b == st.value("n", (i64)0), "the account holds " + coinText(st.value("n", (i64)0)) + " (" + coinText(b) + ")");
+    return true;
+  }
+  if (op == "expectCoins") {
+    const int c = coinsCarried(*p);
+    result(c == st.value("n", 0), "carrying " + coinText(st.value("n", 0)) + " (" + coinText(c) + ")");
+    return true;
+  }
+  if (op == "openApp") {
+    StationAppState sa; sa.app = st.value("app", std::string("bank")); sa.stall = st.value("stall", std::string());
+    std::vector<StationAppState> apps{sa};
+    if (sa.app != "bank") { StationAppState b; b.app = "bank"; apps.push_back(b); }
+    a.pushScreen(makeTerminalScreen(st.value("name", std::string("Terminal")), apps, 0));
+    return true;
+  }
+  return false;
+}
+
+} // namespace dq
