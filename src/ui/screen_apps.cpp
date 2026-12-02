@@ -41,15 +41,16 @@ const std::vector<SApp>& siteApps(SiteKind k) {
       {SApp::Ship, SApp::Power, SApp::Repairs},                       // Holo
       {SApp::Scan, SApp::Ship},                                       // Scan
       {SApp::Fab},                                                    // Fab
-      {SApp::Stars, SApp::Nav}};                                      // StarMap (the star table)
+      {SApp::Stars, SApp::Nav},                                       // StarMap (the star table)
+      {SApp::Talk, SApp::Wares, SApp::Work}};                         // Talk (a settler's sheet)
   return A[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* siteKindName(SiteKind k) {
-  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo", "scan", "fab", "star-table"};
+  static const char* N[] = {"computer", "helm-nav", "helm-status", "helm-power", "kiosk", "terminal", "power-board", "breaker", "trade", "jobs", "repair", "holo", "scan", "fab", "star-table", "talk"};
   return N[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* appName(SApp a) {
-  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG", "STARS"};
+  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG", "STARS", "TALK", "WARES", "WORK"};
   return N[(int)a];
 }
 SApp currentApp(const ScreenState& st) { const auto& A = siteApps(st.kind); return A[(size_t)std::clamp(st.app, 0, (int)A.size() - 1)]; }
@@ -63,6 +64,7 @@ const TouchTheme& siteTheme(SiteKind k) {
     case SiteKind::HelmNav: case SiteKind::Trade: case SiteKind::Jobs: return themeAzure();
     case SiteKind::HelmPower: case SiteKind::PowerBoard: case SiteKind::Breaker: return themeAmber();
     case SiteKind::Holo: case SiteKind::Scan: case SiteKind::Fab: case SiteKind::StarMap: return themeHolo();
+    case SiteKind::Talk: return themeSpeech();
     default: return themeGreen();
   }
 }
@@ -813,6 +815,7 @@ void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
     case SApp::Scan: appScan(ui, st, c, y); break;
     case SApp::Fab: appFab(ui, st, c, y); break;
     case SApp::Stars: appStars(ui, st, c, y); break;
+    case SApp::Talk: case SApp::Wares: case SApp::Work: settleTalkApp(ui, st, c, y, A[(size_t)st.app]); break;
   }
   if (ui.time - st.noteAt < 1.6 && !st.note.empty() && ui.dl) {   // a word after a press
     const float w = ui.textWidth(st.note) + 12, x = (ui.size.x - w) * 0.5f, yy = ui.size.y * 0.5f - 10;

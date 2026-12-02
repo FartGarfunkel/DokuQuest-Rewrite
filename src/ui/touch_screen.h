@@ -36,6 +36,7 @@ const TouchTheme& themeGreen();
 const TouchTheme& themeAmber();
 const TouchTheme& themeAzure();
 const TouchTheme& themeHolo();    // a holo sheet: lines and letters of light, the world seen between its rows
+const TouchTheme& themeSpeech();  // a word said: warm paper and brown ink (a settler's talk sheet)
 
 // the kit: begin() each pass, then the app's calls. A button returns true on the pass that has the tap on it.
 struct TouchUi {

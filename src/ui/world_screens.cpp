@@ -37,10 +37,11 @@ struct Site {
   ScreenFace face;                   // relative to the block's low corner
   vec2 px{0};                        // its picture's size
   std::string stall;
-  bool same(const Site& o) const { return ok && o.ok && pos == o.pos && idx == o.idx; }
+  u32 npc = 0;                       // a settler's talk sheet: theirs (no block; its face set where they stood when it came up)
+  bool same(const Site& o) const { return ok && o.ok && pos == o.pos && idx == o.idx && npc == o.npc; }
 };
 using Key = std::tuple<int, int, int, int>;
-Key keyOf(const Site& s) { return {s.pos.x, s.pos.y, s.pos.z, s.idx}; }
+Key keyOf(const Site& s) { return s.npc ? Key{INT32_MIN, (int)(s.npc & 0x7fffffff), 0, -7} : Key{s.pos.x, s.pos.y, s.pos.z, s.idx}; }
 
 // the face of a cube block's front (the breaker panel, a power board, the waystation's stalls): the screen in its picture
 // (26 x 22 of its 32, a pixel above the middle) on the face its front is drawn on
@@ -145,7 +146,7 @@ ScreenState& stateOf(const Site& s) {
 }
 
 AppCtx ctxOf(GameSession& s, const Site& site, bool remote) {
-  AppCtx c; c.s = &s; c.pos = site.pos; c.stall = site.stall; c.remote = remote; c.usingPad = s.app.input.usingPad();
+  AppCtx c; c.s = &s; c.pos = site.pos; c.stall = site.stall; c.remote = remote; c.usingPad = s.app.input.usingPad(); c.npc = site.npc;
   if (site.kind == SiteKind::Computer && s.level && s.player) c.hasComp = compNear(*s.level, s.player->realm, site.pos, c.comp);
   return c;
 }
@@ -260,7 +261,11 @@ public:
     Input& in = a.input;
     WS& g = G();
     // still there?
-    {
+    if (site.npc) {   // (a settler's sheet: while they're there)
+      Entity* e = s->level ? s->level->entity(site.npc) : nullptr;
+      if (!e || e->removed) { a.popScreen(); return; }
+      g.eng = site;
+    } else {
       std::vector<Site> S; sitesOf(s->world(), site.pos, S);
       bool found = false; for (const Site& x : S) if (x.idx == site.idx && x.kind == site.kind) { site.face = x.face; site.px = x.px; found = true; }
       if (!found) { a.popScreen(); return; }
@@ -325,6 +330,7 @@ public:
       TouchUi ui = pass(*s, site, st, g.ptr, true);
       touch(*s, site, g.ptr);
       if (ui.passUse) { G().injectUse = 2; a.popScreen(); return; }
+      if (st.wantClose) { st.wantClose = false; a.popScreen(); return; }   // (the sheet's Goodbye)
       if (st.wantType) { st.wantType = false; st.typing = true; }
     }
     if (in.padButtonPressed(3) && currentApp(st) == SApp::Prog) st.typing = !st.typing;   // Y: the pad's keyboard
@@ -546,6 +552,32 @@ bool worldScreenOpen(App& a, const std::string& kind, const ivec3* pos, const st
   return false;
 }
 
+bool worldScreenTalk(App& a, u32 npc) {
+  if (!worldScreensOn(a)) return false;
+  GameSession& s = *a.session;
+  Player& p = *s.player;
+  WS& g = G();
+  if (g.engaged) return true;
+  Entity* e = s.level ? s.level->entity(npc) : nullptr;
+  if (!e) return false;
+  // the sheet beside them, at their shoulder's height, square to you and a little to your right of them
+  const vec3 eye = vec3(p.pos) + vec3(0, p.eye, 0);
+  vec3 to = e->pos - eye; to.y = 0;
+  if (glm::length(to) < 0.05f) to = vec3(0, 0, -1);
+  to = glm::normalize(to);
+  const vec3 right = glm::normalize(glm::cross(to, vec3(0, 1, 0)));
+  const vec3 mid = e->pos + vec3(0, 1.45f, 0) + right * 0.62f - to * 0.15f;
+  Site site; site.ok = true; site.npc = npc; site.kind = SiteKind::Talk; site.idx = 0;
+  site.pos = ivec3(glm::floor(mid));
+  site.face.c = mid - vec3(site.pos);
+  site.face.right = right * 0.5f; site.face.up = vec3(0, 0.36f, 0);
+  site.px = pictureSize(site.face);
+  ScreenState& st = stateOf(site);
+  st.filter = 0; st.wantClose = false;
+  engage(a, site, 0, false);
+  return true;
+}
+
 std::string worldScreenDebug() {
   WS& g = G();
   const Site& s = g.engaged ? g.eng : g.point;
@@ -606,13 +638,13 @@ std::vector<ScreenPaintJob> worldScreensJobs() {
   WS& g = G();
   for (size_t i = 0; i < g.shown.size(); i++) {
     const Site& s = g.shown[i].first;
-    out.push_back({s.pos, s.idx, s.face, s.px, g.shown[i].second, s.kind, s.stall, g.shownOwner[i] == 0});
+    out.push_back({s.pos, s.idx, s.face, s.px, g.shown[i].second, s.kind, s.stall, g.shownOwner[i] == 0, s.npc});
   }
   return out;
 }
 void worldScreensPaintOne(GameSession& s, const ScreenPaintJob& j, ImDrawList* dl, double time) {
   WS& g = G();
-  Site site; site.ok = true; site.pos = j.pos; site.idx = j.idx; site.face = j.face; site.px = j.px; site.kind = j.kind; site.stall = j.stall;
+  Site site; site.ok = true; site.pos = j.pos; site.idx = j.idx; site.face = j.face; site.px = j.px; site.kind = j.kind; site.stall = j.stall; site.npc = j.npc;
   ScreenState& st = j.mine ? stateOf(site) : g.others[keyOf(site)];
   TouchUi ui; ui.dl = dl; ui.size = j.px; ui.ptr = j.ptr; ui.time = time;
   AppCtx c = ctxOf(s, site, !j.mine);

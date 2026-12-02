@@ -24,7 +24,7 @@ public:
     // the pictures first (each is drawn into a target of its own), then onto the faces
     std::vector<std::pair<unsigned, mat4>> draw;
     for (const ScreenPaintJob& j : jobs) {
-      char key[64]; std::snprintf(key, sizeof key, "wscr:%d,%d,%d,%d", j.pos.x, j.pos.y, j.pos.z, j.idx);
+      char key[64]; if (j.npc) std::snprintf(key, sizeof key, "wscr:npc%u", j.npc); else std::snprintf(key, sizeof key, "wscr:%d,%d,%d,%d", j.pos.x, j.pos.y, j.pos.z, j.idx);
       const CanvasPic pic = canvasPaint(key, ++ver, (int)j.px.x, (int)j.px.y, [&](ImDrawList* dl, ImVec2) { worldScreensPaintOne(s, j, dl, f.time); });
       if (!pic.tex) continue;
       const vec3 n = screenNormal(j.face);

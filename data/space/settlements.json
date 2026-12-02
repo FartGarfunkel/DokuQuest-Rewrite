@@ -1,0 +1,2471 @@
+{
+ "_doc": "Settlements on the rolled worlds (tools/port/settlements.py writes it; gen/settlements.cpp lays them out, sim/settlements.cpp lives in them): the numbers, each people's way of building, which peoples on which worlds, the rooms (baked plans: floor, wall and ceiling layers), the buildings, the roles and their trade lines (prices in coins: sells at the market's base x 1.3, buys at x 0.75), the quests, the pay, the standing ladder, and what the folk say.",
+ "version": 1,
+ "numbers": {
+  "cell": 900,
+  "margin": 150,
+  "inhabited": [
+   0.0,
+   0.55,
+   0.8,
+   0.92
+  ],
+  "chance": [
+   0.0,
+   0.3,
+   0.45,
+   0.6
+  ],
+  "first": {
+   "dist": [
+    230,
+    420
+   ]
+  },
+  "padClear": 150,
+  "flatness": 14,
+  "skirt": 16,
+  "mixChance": 0.25,
+  "mixShare": 0.3,
+  "sizes": {
+   "hamlet": {
+    "w": 5,
+    "r": 30,
+    "plaza": 5,
+    "houses": [
+     3,
+     4
+    ],
+    "kinds": [
+     "tavern_small",
+     "hall_small",
+     "holy"
+    ],
+    "folk": [
+     2,
+     3
+    ],
+    "guards": 1,
+    "stalls": 1
+   },
+   "village": {
+    "w": 4,
+    "r": 40,
+    "plaza": 6,
+    "houses": [
+     4,
+     6
+    ],
+    "kinds": [
+     "tavern",
+     "hall",
+     "workshop",
+     "storehouse",
+     "holy",
+     "lore"
+    ],
+    "folk": [
+     3,
+     5
+    ],
+    "guards": 2,
+    "stalls": 2
+   },
+   "town": {
+    "w": 1,
+    "r": 50,
+    "plaza": 7,
+    "houses": [
+     7,
+     9
+    ],
+    "kinds": [
+     "tavern",
+     "hall",
+     "workshop",
+     "storehouse",
+     "holy",
+     "lore"
+    ],
+    "folk": [
+     6,
+     8
+    ],
+    "guards": 3,
+    "stalls": 4
+   }
+  },
+  "street": {
+   "half": 1,
+   "setback": 1,
+   "gap": 2,
+   "lampEvery": 9
+  }
+ },
+ "cultures": {
+  "human": {
+   "name": "Human",
+   "wall": "stone_bricks",
+   "upper": "spruce_planks",
+   "post": "spruce_log",
+   "beam": "stripped_spruce_log",
+   "floor": "spruce_planks",
+   "found": "cobblestone",
+   "plaza": "cobblestone",
+   "street": "dirt_path",
+   "window": "glass_pane",
+   "roof": "red",
+   "pitch": 1,
+   "lamp": "sv_wall_lantern",
+   "banner": "red",
+   "rug": "red",
+   "holy": "shrine",
+   "lore": "alchemy",
+   "cloth": [
+    "#7a3b2a",
+    "#c8a060",
+    "#3b4a6a",
+    "#5a4030"
+   ],
+   "syl": [
+    [
+     "Ash",
+     "Bram",
+     "Thorn",
+     "Elder",
+     "Mill",
+     "Oak",
+     "Stone",
+     "Fern",
+     "Hollow",
+     "Wick"
+    ],
+    [
+     "ford",
+     "stead",
+     "wick",
+     "by",
+     "holm",
+     "mere",
+     "dale",
+     "ton"
+    ]
+   ]
+  },
+  "elf": {
+   "name": "Elf",
+   "wall": "marble_bricks",
+   "upper": "birch_planks",
+   "post": "birch_log",
+   "beam": "birch_log",
+   "floor": "birch_planks",
+   "found": "polished_diorite",
+   "plaza": "polished_diorite",
+   "street": "gravel",
+   "window": "glass_pane",
+   "roof": "moss",
+   "pitch": 1,
+   "lamp": "sv_wall_lantern",
+   "banner": "green",
+   "rug": "green",
+   "holy": "shrine",
+   "lore": "mage",
+   "cloth": [
+    "#4e7a4a",
+    "#d8d0a8",
+    "#6a8aa0",
+    "#3a5a3a"
+   ],
+   "syl": [
+    [
+     "Ael",
+     "Sel",
+     "Ithe",
+     "Lun",
+     "Mir",
+     "Ora",
+     "Vae",
+     "Nym",
+     "Tal",
+     "Eri"
+    ],
+    [
+     "wen",
+     "thel",
+     "lin",
+     "riel",
+     "dor",
+     "las",
+     "nor",
+     "sae"
+    ]
+   ]
+  },
+  "dwarf": {
+   "name": "Dwarf",
+   "wall": "slate_bricks",
+   "upper": "slate_bricks",
+   "post": "polished_basalt",
+   "beam": "dark_oak_log",
+   "floor": "polished_andesite",
+   "found": "cobblestone",
+   "plaza": "stone_bricks",
+   "street": "gravel",
+   "window": "iron_bars",
+   "roof": "dark",
+   "pitch": 2,
+   "lamp": "sv_wall_lantern",
+   "banner": "orange",
+   "rug": "orange",
+   "holy": "crypt",
+   "lore": "mage",
+   "cloth": [
+    "#6a4a2a",
+    "#8a6a3a",
+    "#4a4a52",
+    "#7a2a1a"
+   ],
+   "syl": [
+    [
+     "Khaz",
+     "Dur",
+     "Bar",
+     "Grim",
+     "Thor",
+     "Brun",
+     "Kar",
+     "Mor",
+     "Dun",
+     "Hel"
+    ],
+    [
+     "hold",
+     "deep",
+     "forge",
+     "gate",
+     "helm",
+     "hammer",
+     "stone",
+     "vault"
+    ]
+   ]
+  },
+  "halfling": {
+   "name": "Halfling",
+   "wall": "packed_mud",
+   "upper": "planks",
+   "post": "log",
+   "beam": "log",
+   "floor": "planks",
+   "found": "cobblestone",
+   "plaza": "cobblestone",
+   "street": "dirt_path",
+   "window": "glass_pane",
+   "roof": "thatch",
+   "pitch": 1,
+   "lamp": "sv_wall_lantern",
+   "banner": "yellow",
+   "rug": "yellow",
+   "holy": "shrine",
+   "lore": "alchemy",
+   "cloth": [
+    "#8a6a30",
+    "#4e6a3a",
+    "#a04a2a",
+    "#c8b080"
+   ],
+   "syl": [
+    [
+     "Bramble",
+     "Honey",
+     "Clover",
+     "Apple",
+     "Butter",
+     "Moss",
+     "Barley",
+     "Hazel",
+     "Nettle",
+     "Tansy"
+    ],
+    [
+     "bottom",
+     "burrow",
+     "hill",
+     "brook",
+     "field",
+     "nook",
+     "combe",
+     "green"
+    ]
+   ]
+  },
+  "gnome": {
+   "name": "Gnome",
+   "wall": "bricks",
+   "upper": "cherry_planks",
+   "post": "dark_oak_log",
+   "beam": "dark_oak_log",
+   "floor": "cherry_planks",
+   "found": "smooth_stone",
+   "plaza": "smooth_stone",
+   "street": "gravel",
+   "window": "glass_pane",
+   "roof": "copper",
+   "pitch": 1,
+   "lamp": "sv_wall_lantern",
+   "banner": "blue",
+   "rug": "blue",
+   "holy": "shrine",
+   "lore": "mage",
+   "cloth": [
+    "#3a5a8a",
+    "#c86a3a",
+    "#6a8a3a",
+    "#d8c070"
+   ],
+   "syl": [
+    [
+     "Tink",
+     "Fizz",
+     "Cog",
+     "Wim",
+     "Pip",
+     "Nim",
+     "Gim",
+     "Bix",
+     "Zib",
+     "Quill"
+    ],
+    [
+     "wick",
+     "spring",
+     "sprocket",
+     "ble",
+     "top",
+     "whistle",
+     "gate",
+     "bell"
+    ]
+   ]
+  },
+  "goliath": {
+   "name": "Goliath",
+   "wall": "tuff_bricks",
+   "upper": "polished_tuff",
+   "post": "polished_basalt",
+   "beam": "dark_oak_log",
+   "floor": "polished_tuff",
+   "found": "tuff",
+   "plaza": "tuff_bricks",
+   "street": "gravel",
+   "window": "iron_bars",
+   "roof": "slate",
+   "pitch": 2,
+   "lamp": "sv_wall_lantern",
+   "banner": "cyan",
+   "rug": "cyan",
+   "holy": "crypt",
+   "lore": "mage",
+   "cloth": [
+    "#5a5a62",
+    "#8a7a5a",
+    "#3a4a5a",
+    "#a05a3a"
+   ],
+   "syl": [
+    [
+     "Kor",
+     "Vath",
+     "Ul",
+     "Gar",
+     "Tor",
+     "Mak",
+     "Rok",
+     "Thun",
+     "Bal",
+     "Ard"
+    ],
+    [
+     "ahn",
+     "rak",
+     "tor",
+     "gul",
+     "dun",
+     "mar",
+     "kesh",
+     "ruk"
+    ]
+   ]
+  },
+  "plumed": {
+   "name": "Plumed",
+   "wall": "white_terracotta",
+   "upper": "acacia_planks",
+   "post": "acacia_log",
+   "beam": "acacia_log",
+   "floor": "acacia_planks",
+   "found": "smooth_sandstone",
+   "plaza": "smooth_sandstone",
+   "street": "sand",
+   "window": "glass_pane",
+   "roof": "clay",
+   "pitch": 1,
+   "lamp": "sv_wall_lantern",
+   "banner": "orange",
+   "rug": "orange",
+   "holy": "shrine",
+   "lore": "mage",
+   "cloth": [
+    "#c86a3a",
+    "#e8d8b0",
+    "#3a6a8a",
+    "#8a3a3a"
+   ],
+   "syl": [
+    [
+     "Kee",
+     "Ari",
+     "Pell",
+     "Cira",
+     "Tiri",
+     "Sky",
+     "Quel",
+     "Aya",
+     "Fen",
+     "Rhee"
+    ],
+    [
+     "perch",
+     "nest",
+     "wind",
+     "roost",
+     "crest",
+     "spire",
+     "aerie",
+     "call"
+    ]
+   ]
+  },
+  "leafkin": {
+   "name": "Leafkin",
+   "wall": "mangrove_planks",
+   "upper": "jungle_planks",
+   "post": "jungle_log",
+   "beam": "jungle_log",
+   "floor": "jungle_planks",
+   "found": "rooted_dirt",
+   "plaza": "moss_block",
+   "street": "coarse_dirt",
+   "window": "glass_pane",
+   "roof": "moss",
+   "pitch": 1,
+   "lamp": "al_wall_light",
+   "banner": "green",
+   "rug": "green",
+   "holy": "shrine",
+   "lore": "alchemy",
+   "cloth": [
+    "#4a7a3a",
+    "#8a6a3a",
+    "#a0b060",
+    "#5a3a2a"
+   ],
+   "syl": [
+    [
+     "Root",
+     "Bloom",
+     "Sap",
+     "Briar",
+     "Fern",
+     "Moss",
+     "Thicket",
+     "Bud",
+     "Willow",
+     "Glade"
+    ],
+    [
+     "heart",
+     "hollow",
+     "ring",
+     "grove",
+     "bower",
+     "shade",
+     "spring",
+     "reach"
+    ]
+   ]
+  },
+  "finfolk": {
+   "name": "Finfolk",
+   "wall": "prismarine_bricks",
+   "upper": "dark_prismarine",
+   "post": "dark_prismarine",
+   "beam": "stripped_spruce_log",
+   "floor": "smooth_stone",
+   "found": "prismarine",
+   "plaza": "prismarine",
+   "street": "sand",
+   "window": "glass_pane",
+   "roof": "sea",
+   "pitch": 1,
+   "lamp": "al_wall_light",
+   "banner": "cyan",
+   "rug": "cyan",
+   "holy": "shrine",
+   "lore": "alchemy",
+   "cloth": [
+    "#3a7a8a",
+    "#a0c8c0",
+    "#2a4a6a",
+    "#c8b070"
+   ],
+   "syl": [
+    [
+     "Mar",
+     "Coral",
+     "Shoal",
+     "Tide",
+     "Pearl",
+     "Kelp",
+     "Sal",
+     "Ondi",
+     "Nere",
+     "Brine"
+    ],
+    [
+     "reach",
+     "deep",
+     "shelf",
+     "pool",
+     "sound",
+     "haven",
+     "drift",
+     "cove"
+    ]
+   ]
+  },
+  "vulpin": {
+   "name": "Vulpin",
+   "wall": "polished_granite",
+   "upper": "spruce_planks",
+   "post": "dark_oak_log",
+   "beam": "dark_oak_log",
+   "floor": "dark_oak_planks",
+   "found": "cobblestone",
+   "plaza": "cobblestone",
+   "street": "dirt_path",
+   "window": "glass_pane",
+   "roof": "dark",
+   "pitch": 1,
+   "lamp": "sv_wall_lantern",
+   "banner": "orange",
+   "rug": "red",
+   "holy": "shrine",
+   "lore": "alchemy",
+   "cloth": [
+    "#a04a2a",
+    "#e0c890",
+    "#3a3a3a",
+    "#6a8a6a"
+   ],
+   "syl": [
+    [
+     "Russet",
+     "Ember",
+     "Vix",
+     "Tod",
+     "Rufa",
+     "Brush",
+     "Kit",
+     "Sable",
+     "Fallow",
+     "Copper"
+    ],
+    [
+     "den",
+     "hollow",
+     "run",
+     "earth",
+     "brake",
+     "cross",
+     "lea",
+     "ridge"
+    ]
+   ]
+  },
+  "simian": {
+   "name": "Simian",
+   "wall": "desert_stone_bricks",
+   "upper": "bamboo_planks",
+   "post": "jungle_log",
+   "beam": "jungle_log",
+   "floor": "bamboo_planks",
+   "found": "sandstone",
+   "plaza": "smooth_sandstone",
+   "street": "coarse_dirt",
+   "window": "glass_pane",
+   "roof": "thatch",
+   "pitch": 1,
+   "lamp": "sv_wall_lantern",
+   "banner": "yellow",
+   "rug": "orange",
+   "holy": "crypt",
+   "lore": "alchemy",
+   "cloth": [
+    "#8a6a3a",
+    "#c8a050",
+    "#5a3a2a",
+    "#3a6a5a"
+   ],
+   "syl": [
+    [
+     "Mog",
+     "Banda",
+     "Oru",
+     "Kesa",
+     "Tamu",
+     "Rafi",
+     "Juma",
+     "Ako",
+     "Zuri",
+     "Nala"
+    ],
+    [
+     "tree",
+     "rock",
+     "falls",
+     "crown",
+     "canopy",
+     "stair",
+     "top",
+     "ledge"
+    ]
+   ]
+  },
+  "frogkin": {
+   "name": "Frogkin",
+   "wall": "mud_bricks",
+   "upper": "mangrove_planks",
+   "post": "mangrove_log",
+   "beam": "mangrove_log",
+   "floor": "mangrove_planks",
+   "found": "packed_mud",
+   "plaza": "packed_mud",
+   "street": "coarse_dirt",
+   "window": "glass_pane",
+   "roof": "thatch",
+   "pitch": 1,
+   "lamp": "sv_wall_lantern",
+   "banner": "green",
+   "rug": "yellow",
+   "holy": "shrine",
+   "lore": "alchemy",
+   "cloth": [
+    "#5a7a3a",
+    "#a08a4a",
+    "#3a5a4a",
+    "#c8a050"
+   ],
+   "syl": [
+    [
+     "Bog",
+     "Reed",
+     "Croak",
+     "Lily",
+     "Mire",
+     "Pod",
+     "Glub",
+     "Fen",
+     "Puddle",
+     "Rush"
+    ],
+    [
+     "bank",
+     "pool",
+     "mire",
+     "marsh",
+     "hollow",
+     "wade",
+     "mere",
+     "bottom"
+    ]
+   ]
+  },
+  "automaton": {
+   "name": "Automaton",
+   "wall": "polished_andesite",
+   "upper": "smooth_stone",
+   "post": "polished_basalt",
+   "beam": "polished_basalt",
+   "floor": "smooth_stone",
+   "found": "smooth_stone",
+   "plaza": "smooth_stone",
+   "street": "gravel",
+   "window": "glass_pane",
+   "roof": "copper",
+   "pitch": 2,
+   "lamp": "st_wall_light",
+   "banner": "cyan",
+   "rug": "cyan",
+   "holy": "crypt",
+   "lore": "mage",
+   "cloth": [
+    "#5a6a7a",
+    "#c0a060",
+    "#3a4a5a",
+    "#8a9aa0"
+   ],
+   "syl": [
+    [
+     "Unit",
+     "Axle",
+     "Cog",
+     "Gear",
+     "Core",
+     "Relay",
+     "Volt",
+     "Ferro",
+     "Plex",
+     "Node"
+    ],
+    [
+     " Seven",
+     " Nine",
+     " Prime",
+     "works",
+     " Array",
+     "line",
+     " Hub",
+     " Station"
+    ]
+   ]
+  }
+ },
+ "roofs": {
+  "red": {
+   "block": "settle_roof_red",
+   "top": "roof_tiles",
+   "under": "spruce_planks",
+   "trim": "dark_oak_planks"
+  },
+  "dark": {
+   "block": "settle_roof_dark",
+   "top": "dark_roof_tiles",
+   "under": "dark_oak_planks",
+   "trim": "dark_oak_planks"
+  },
+  "thatch": {
+   "block": "settle_roof_thatch",
+   "top": "thatch",
+   "under": "planks",
+   "trim": "spruce_planks"
+  },
+  "moss": {
+   "block": "settle_roof_moss",
+   "top": "moss_block",
+   "under": "birch_planks",
+   "trim": "jungle_planks"
+  },
+  "copper": {
+   "block": "settle_roof_copper",
+   "top": "exposed_cut_copper",
+   "under": "dark_oak_planks",
+   "trim": "cut_copper"
+  },
+  "slate": {
+   "block": "settle_roof_slate",
+   "top": "slate_bricks",
+   "under": "dark_oak_planks",
+   "trim": "polished_basalt"
+  },
+  "clay": {
+   "block": "settle_roof_clay",
+   "top": "orange_terracotta",
+   "under": "acacia_planks",
+   "trim": "acacia_planks"
+  },
+  "sea": {
+   "block": "settle_roof_sea",
+   "top": "dark_prismarine",
+   "under": "spruce_planks",
+   "trim": "prismarine_bricks"
+  }
+ },
+ "biomePeoples": {
+  "lush": {
+   "human": 4,
+   "elf": 3,
+   "halfling": 3,
+   "leafkin": 2,
+   "vulpin": 2,
+   "gnome": 1,
+   "plumed": 1
+  },
+  "arid": {
+   "simian": 3,
+   "plumed": 3,
+   "human": 2,
+   "goliath": 2,
+   "vulpin": 1,
+   "dwarf": 1
+  },
+  "frozen": {
+   "dwarf": 3,
+   "goliath": 3,
+   "human": 2,
+   "vulpin": 2,
+   "automaton": 1
+  },
+  "ocean": {
+   "finfolk": 5,
+   "human": 2,
+   "plumed": 2,
+   "frogkin": 1
+  },
+  "volcanic": {
+   "dwarf": 4,
+   "goliath": 3,
+   "automaton": 2,
+   "gnome": 1
+  },
+  "toxic": {
+   "automaton": 4,
+   "frogkin": 3,
+   "leafkin": 1,
+   "gnome": 1
+  },
+  "crystal": {
+   "gnome": 3,
+   "elf": 2,
+   "automaton": 2,
+   "dwarf": 2,
+   "plumed": 1
+  },
+  "fungal": {
+   "frogkin": 3,
+   "leafkin": 3,
+   "halfling": 2,
+   "gnome": 2
+  },
+  "barren": {
+   "goliath": 3,
+   "automaton": 3,
+   "dwarf": 2,
+   "simian": 1
+  },
+  "dead": {},
+  "exotic": {
+   "plumed": 2,
+   "leafkin": 2,
+   "finfolk": 2,
+   "elf": 2,
+   "vulpin": 2,
+   "simian": 2,
+   "frogkin": 1,
+   "automaton": 1
+  }
+ },
+ "floor": {
+  "T": "sv_table",
+  "F": "sv_table_feast",
+  "W": "sv_table_work",
+  "c": "sv_chair",
+  "s": "sv_stool",
+  "b": "sv_bench",
+  "C": "sv_counter",
+  "R": "sv_barrel",
+  "r": "sv_barrel_table",
+  "K": "sv_keg",
+  "X": "sv_crate",
+  "Y": "sv_crates",
+  "Q": "sv_sacks",
+  "w": "sv_firewood",
+  "D": "sv_bookcase",
+  "k": "sv_trunk",
+  "H": "sv_hearth",
+  "p": "sv_plant",
+  "l": "sv_candles",
+  "z": "sv_bed",
+  "Z": "sv_bed",
+  "u": "rug",
+  "N": "sv_anvil",
+  "G": "sv_forge",
+  "J": "sv_workbench",
+  "V": "sv_cauldron",
+  "A": "sv_alch_table",
+  "O": "sv_crystal_ball",
+  "o": "sv_rune_circle",
+  "E": "sv_lectern",
+  "L": "sv_altar",
+  "U": "sv_statue",
+  "P": "sv_coffin",
+  "v": "sv_urn",
+  "n": "sv_bones"
+ },
+ "wall": {
+  "S": "sv_shelf",
+  "P": "sv_potion_shelf",
+  "k": "sv_tool_rack",
+  "h": "sv_herbs",
+  "m": "lamp",
+  "B": "banner",
+  "i": "sv_ivy"
+ },
+ "ceil": {
+  "*": "sv_chandelier",
+  "x": "sv_cobweb"
+ },
+ "rooms": {
+  "tavern": [
+   {
+    "h": 5,
+    "worker": "innkeeper",
+    "key": "C",
+    "focus": [
+     5,
+     4
+    ],
+    "inn": true,
+    "floor": [
+     "KRK.K.pH.zz",
+     ".........ZZ",
+     "CCCCC.s.c..",
+     "sss..cFc.FR",
+     ".....cFc.c.",
+     "r..b..u....",
+     "p.uTb.uuc.r",
+     "X..b...uF.l",
+     "YQ.......pR"
+    ],
+    "wall": [
+     "S.B.S..B...",
+     "m.........m",
+     "...........",
+     "...........",
+     "B.........B",
+     "...........",
+     "m.........m",
+     "...........",
+     "..m.....m.."
+    ],
+    "ceil": [
+     "...........",
+     "...........",
+     "...........",
+     "...........",
+     "..*....*...",
+     "...........",
+     "...........",
+     "...........",
+     "..........."
+    ]
+   },
+   {
+    "h": 5,
+    "worker": "innkeeper",
+    "key": "C",
+    "focus": [
+     5,
+     4
+    ],
+    "inn": true,
+    "floor": [
+     "zz.pH.KRKKR",
+     "ZZ.........",
+     "....s.CCCCC",
+     "RF.c..s.sss",
+     ".Fc.c......",
+     ".c..T.r..pr",
+     "r..bTb..u..",
+     "...b..uu.Fc",
+     "pY.......FQ"
+    ],
+    "wall": [
+     "...B..S.B.S",
+     "m.........m",
+     "...........",
+     "...........",
+     "B.........B",
+     "...........",
+     "m.........m",
+     "...........",
+     "..m.....m.."
+    ],
+    "ceil": [
+     "...........",
+     "...........",
+     "...........",
+     "...........",
+     "...*....*..",
+     "...........",
+     "...........",
+     "...........",
+     "..........."
+    ]
+   }
+  ],
+  "tavern_small": [
+   {
+    "h": 4,
+    "worker": "innkeeper",
+    "key": "C",
+    "focus": [
+     4,
+     3
+    ],
+    "inn": true,
+    "floor": [
+     "KRKpH.lzz",
+     ".......ZZ",
+     "CCCC.....",
+     "sss..cFc.",
+     ".....cFc.",
+     "r..u....R",
+     "pY.....Qp"
+    ],
+    "wall": [
+     "S.B.....B",
+     "m.......m",
+     ".........",
+     ".........",
+     "B.......B",
+     ".........",
+     ".m.....m."
+    ],
+    "ceil": [
+     ".........",
+     ".........",
+     ".........",
+     "....*....",
+     ".........",
+     ".........",
+     "........."
+    ]
+   }
+  ],
+  "hall": [
+   {
+    "h": 5,
+    "worker": "leader",
+    "key": "W",
+    "focus": [
+     4,
+     1
+    ],
+    "bed": 1,
+    "floor": [
+     "Dl..c..lz",
+     "D...W...Z",
+     "..cFFFc..",
+     "H.cFFFc.k",
+     ".........",
+     "p.uuuuu.p",
+     "R.......R"
+    ],
+    "wall": [
+     "..B...B..",
+     "S.......m",
+     ".........",
+     ".........",
+     "m.......m",
+     ".........",
+     ".B.....B."
+    ],
+    "ceil": [
+     ".........",
+     ".........",
+     "....*....",
+     ".........",
+     ".........",
+     ".........",
+     "........."
+    ]
+   }
+  ],
+  "hall_small": [
+   {
+    "h": 4,
+    "worker": "leader",
+    "key": "W",
+    "focus": [
+     3,
+     1
+    ],
+    "bed": 1,
+    "floor": [
+     "D.c.pzk",
+     "..W..Z.",
+     "H.....R",
+     ".cFc...",
+     "p.u...p"
+    ],
+    "wall": [
+     "S.B....",
+     "m.....m",
+     ".......",
+     "B.....B",
+     ".m...m."
+    ],
+    "ceil": [
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     "......."
+    ]
+   }
+  ],
+  "workshop": [
+   {
+    "h": 4,
+    "worker": "smith",
+    "key": "N",
+    "floor": [
+     "G.R.YXQ",
+     ".......",
+     "N..JJ.R",
+     "......X",
+     "w.....k",
+     "R.....p",
+     "XQ...wY"
+    ],
+    "wall": [
+     ".k..S..",
+     "m.....m",
+     ".......",
+     "k.....k",
+     ".......",
+     "m.....m",
+     "......."
+    ],
+    "ceil": [
+     ".......",
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     "......."
+    ]
+   },
+   {
+    "h": 4,
+    "worker": "smith",
+    "key": "N",
+    "floor": [
+     "QXY.R.G",
+     ".......",
+     "R.JJ..N",
+     "X......",
+     "k.....w",
+     "p.....R",
+     "Yw...QX"
+    ],
+    "wall": [
+     "..S..k.",
+     "m.....m",
+     ".......",
+     "k.....k",
+     ".......",
+     "m.....m",
+     "......."
+    ],
+    "ceil": [
+     ".......",
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     "......."
+    ]
+   }
+  ],
+  "storehouse": [
+   {
+    "h": 4,
+    "worker": "keeper",
+    "key": "W",
+    "floor": [
+     "YQYXYQY",
+     ".......",
+     "Y.RR..Q",
+     "X.....X",
+     "Q.R.R.Y",
+     "w..Wc..",
+     "wR...XQ"
+    ],
+    "wall": [
+     ".......",
+     "S.....S",
+     ".......",
+     "m.....m",
+     ".......",
+     "S.....S",
+     "......."
+    ],
+    "ceil": [
+     "x.....x",
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     "x.....x"
+    ]
+   }
+  ],
+  "shrine": [
+   {
+    "h": 5,
+    "worker": "priest",
+    "key": "L",
+    "focus": [
+     3,
+     1
+    ],
+    "floor": [
+     "lp.U.pl",
+     "...L...",
+     "v..u..v",
+     "...u...",
+     "bb.u.bb",
+     "...u...",
+     "bb.u.bb",
+     "...u...",
+     "l.....l"
+    ],
+    "wall": [
+     ".B...B.",
+     ".......",
+     "m.....m",
+     ".......",
+     "B.....B",
+     ".......",
+     "m.....m",
+     ".......",
+     "......."
+    ],
+    "ceil": [
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     "......."
+    ]
+   }
+  ],
+  "crypt": [
+   {
+    "h": 4,
+    "worker": "priest",
+    "key": "L",
+    "focus": [
+     3,
+     1
+    ],
+    "floor": [
+     "vl.U.lv",
+     "...L...",
+     "P.....P",
+     "n......",
+     "P.....P",
+     "......n",
+     "P.....P",
+     "v.....v",
+     "l.....l"
+    ],
+    "wall": [
+     ".i...i.",
+     ".......",
+     "m.....m",
+     "i......",
+     ".......",
+     "......i",
+     "m.....m",
+     ".......",
+     "......."
+    ],
+    "ceil": [
+     "x.....x",
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     ".......",
+     ".......",
+     "x.....x"
+    ]
+   }
+  ],
+  "alchemy": [
+   {
+    "h": 4,
+    "worker": "alchemist",
+    "key": "V",
+    "floor": [
+     "D.XVX.D",
+     ".......",
+     "A.....R",
+     "As.u..l",
+     "...u..Q",
+     "p.....k",
+     "Y.....p"
+    ],
+    "wall": [
+     ".P...P.",
+     "h.....h",
+     ".......",
+     ".......",
+     "m.....m",
+     ".......",
+     "h.....h"
+    ],
+    "ceil": [
+     ".......",
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     "......."
+    ]
+   }
+  ],
+  "mage": [
+   {
+    "h": 4,
+    "worker": "mage",
+    "key": "O",
+    "floor": [
+     "DD.O.DD",
+     ".......",
+     "E..o..k",
+     ".......",
+     "Wc...lu",
+     "......p",
+     "D.....D"
+    ],
+    "wall": [
+     "..B.B..",
+     "m.....m",
+     ".......",
+     "S.....S",
+     ".......",
+     "m.....m",
+     "......."
+    ],
+    "ceil": [
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     ".......",
+     "x.....x"
+    ]
+   }
+  ],
+  "house": [
+   {
+    "h": 4,
+    "bed": 1,
+    "floor": [
+     "zk..D",
+     "Z..c.",
+     "...T.",
+     "....p",
+     "R...w"
+    ],
+    "wall": [
+     "..S..",
+     "m...m",
+     ".....",
+     ".....",
+     "....."
+    ],
+    "ceil": [
+     ".....",
+     ".....",
+     "..*..",
+     ".....",
+     "....."
+    ]
+   },
+   {
+    "h": 4,
+    "bed": 1,
+    "floor": [
+     "D..kz",
+     ".c..Z",
+     ".T...",
+     "p....",
+     "w...R"
+    ],
+    "wall": [
+     "..S..",
+     "m...m",
+     ".....",
+     ".....",
+     "....."
+    ],
+    "ceil": [
+     ".....",
+     ".....",
+     "..*..",
+     ".....",
+     "....."
+    ]
+   },
+   {
+    "h": 4,
+    "bed": 1,
+    "floor": [
+     "zl.Hp",
+     "Z....",
+     "..u..",
+     "cT..X",
+     "....R"
+    ],
+    "wall": [
+     ".S...",
+     "m...m",
+     ".....",
+     ".....",
+     "....."
+    ],
+    "ceil": [
+     ".....",
+     ".....",
+     "..*..",
+     ".....",
+     "....."
+    ]
+   }
+  ],
+  "house_l": [
+   {
+    "h": 4,
+    "bed": 2,
+    "floor": [
+     "zk...kz",
+     "Z.....Z",
+     "..cTc..",
+     ".......",
+     "p..u..H",
+     "R.....w"
+    ],
+    "wall": [
+     "...S...",
+     "m.....m",
+     ".......",
+     ".......",
+     ".......",
+     "......."
+    ],
+    "ceil": [
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     "......."
+    ]
+   },
+   {
+    "h": 4,
+    "bed": 2,
+    "floor": [
+     "zz.D.pH",
+     "ZZ.....",
+     "...cTc.",
+     "u......",
+     "k.....X",
+     "R.....Q"
+    ],
+    "wall": [
+     "..S....",
+     "m.....m",
+     ".......",
+     ".......",
+     ".......",
+     "......."
+    ],
+    "ceil": [
+     ".......",
+     ".......",
+     "...*...",
+     ".......",
+     ".......",
+     "......."
+    ]
+   }
+  ]
+ },
+ "buildings": {
+  "tavern": {
+   "sign": "sv_sign_tavern",
+   "name": "the tavern"
+  },
+  "tavern_small": {
+   "sign": "sv_sign_tavern",
+   "name": "the tavern"
+  },
+  "hall": {
+   "sign": "sv_sign_hall",
+   "name": "the leader's hall"
+  },
+  "hall_small": {
+   "sign": "sv_sign_hall",
+   "name": "the leader's hall"
+  },
+  "workshop": {
+   "sign": "sv_sign_smith",
+   "name": "the smithy"
+  },
+  "storehouse": {
+   "sign": "sv_sign_store",
+   "name": "the storehouse"
+  },
+  "shrine": {
+   "sign": "sv_sign_shrine",
+   "name": "the shrine"
+  },
+  "crypt": {
+   "sign": "sv_sign_shrine",
+   "name": "the crypt"
+  },
+  "alchemy": {
+   "sign": "sv_sign_alchemy",
+   "name": "the apothecary's"
+  },
+  "mage": {
+   "sign": "sv_sign_mage",
+   "name": "the scholar's house"
+  },
+  "house": {
+   "name": "a house"
+  },
+  "house_l": {
+   "name": "a house"
+  }
+ },
+ "roles": {
+  "leader": {
+   "title": "Elder",
+   "work": "hall",
+   "quests": [
+    "defend",
+    "hunt",
+    "find"
+   ],
+   "questChance": 1.0,
+   "lines": [
+    {
+     "item": "tech:suit",
+     "n": 1,
+     "sells": true,
+     "price": 70,
+     "standing": 3
+    },
+    {
+     "item": "tech:tool",
+     "n": 1,
+     "sells": true,
+     "price": 60,
+     "standing": 3
+    },
+    {
+     "item": "tech:ship",
+     "n": 1,
+     "sells": true,
+     "price": 80,
+     "standing": 4
+    }
+   ]
+  },
+  "innkeeper": {
+   "title": "Innkeeper",
+   "work": "tavern",
+   "quests": [
+    "fetch",
+    "deliver"
+   ],
+   "questChance": 0.6,
+   "lines": [
+    {
+     "item": "bread",
+     "n": 3,
+     "sells": true,
+     "price": 3
+    },
+    {
+     "item": "mead",
+     "n": 1,
+     "sells": true,
+     "price": 4
+    },
+    {
+     "item": "ale_mug",
+     "n": 1,
+     "sells": true,
+     "price": 3
+    },
+    {
+     "item": "cooked_beef",
+     "n": 2,
+     "sells": true,
+     "price": 5
+    },
+    {
+     "item": "mushroom_stew",
+     "n": 1,
+     "sells": true,
+     "price": 4
+    },
+    {
+     "item": "pumpkin_pie",
+     "n": 1,
+     "sells": true,
+     "price": 5
+    },
+    {
+     "item": "room",
+     "n": 1,
+     "sells": true,
+     "price": 3
+    },
+    {
+     "item": "wheat",
+     "n": 8,
+     "sells": false,
+     "price": 6
+    },
+    {
+     "item": "sugar",
+     "n": 6,
+     "sells": false,
+     "price": 4
+    },
+    {
+     "item": "spice_tin",
+     "n": 1,
+     "sells": false,
+     "price": 2
+    },
+    {
+     "item": "vintage_cask",
+     "n": 1,
+     "sells": false,
+     "price": 9
+    }
+   ]
+  },
+  "smith": {
+   "title": "Smith",
+   "work": "workshop",
+   "quests": [
+    "fetch",
+    "hunt"
+   ],
+   "questChance": 0.6,
+   "lines": [
+    {
+     "item": "iron_sword",
+     "n": 1,
+     "sells": true,
+     "price": 14
+    },
+    {
+     "item": "iron_pickaxe",
+     "n": 1,
+     "sells": true,
+     "price": 14
+    },
+    {
+     "item": "iron_axe",
+     "n": 1,
+     "sells": true,
+     "price": 12
+    },
+    {
+     "item": "shield",
+     "n": 1,
+     "sells": true,
+     "price": 10
+    },
+    {
+     "item": "iron_helmet",
+     "n": 1,
+     "sells": true,
+     "price": 12
+    },
+    {
+     "item": "iron_chestplate",
+     "n": 1,
+     "sells": true,
+     "price": 20
+    },
+    {
+     "item": "iron_leggings",
+     "n": 1,
+     "sells": true,
+     "price": 17
+    },
+    {
+     "item": "iron_boots",
+     "n": 1,
+     "sells": true,
+     "price": 10
+    },
+    {
+     "item": "steel_sword",
+     "n": 1,
+     "sells": true,
+     "price": 28,
+     "standing": 2
+    },
+    {
+     "item": "steel_pickaxe",
+     "n": 1,
+     "sells": true,
+     "price": 28,
+     "standing": 2
+    },
+    {
+     "item": "iron_ingot",
+     "n": 4,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "copper_ingot",
+     "n": 4,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "steel_ingot",
+     "n": 2,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "iron_dust",
+     "n": 16,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "coal",
+     "n": 8,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "metal_plating",
+     "n": 4,
+     "sells": false,
+     "price": 9
+    }
+   ]
+  },
+  "trader": {
+   "title": "Trader",
+   "work": "stall",
+   "quests": [
+    "deliver",
+    "fetch",
+    "find"
+   ],
+   "questChance": 0.7,
+   "lines": [
+    {
+     "item": "spice_tin",
+     "n": 1,
+     "sells": true,
+     "price": 3
+    },
+    {
+     "item": "moonsilk_bolt",
+     "n": 1,
+     "sells": true,
+     "price": 8
+    },
+    {
+     "item": "vintage_cask",
+     "n": 1,
+     "sells": true,
+     "price": 16
+    },
+    {
+     "item": "dream_amber",
+     "n": 1,
+     "sells": true,
+     "price": 16,
+     "standing": 2
+    },
+    {
+     "item": "heirloom_tapestry",
+     "n": 1,
+     "sells": true,
+     "price": 26,
+     "standing": 3
+    },
+    {
+     "item": "leather",
+     "n": 4,
+     "sells": true,
+     "price": 16
+    },
+    {
+     "item": "wool",
+     "n": 4,
+     "sells": true,
+     "price": 10
+    },
+    {
+     "item": "paper",
+     "n": 8,
+     "sells": true,
+     "price": 10
+    },
+    {
+     "item": "ration_crate",
+     "n": 2,
+     "sells": false,
+     "price": 2
+    },
+    {
+     "item": "spice_tin",
+     "n": 1,
+     "sells": false,
+     "price": 2
+    },
+    {
+     "item": "seed_vault",
+     "n": 1,
+     "sells": false,
+     "price": 2
+    },
+    {
+     "item": "builder_idol",
+     "n": 1,
+     "sells": false,
+     "price": 4
+    },
+    {
+     "item": "star_pearl",
+     "n": 1,
+     "sells": false,
+     "price": 1
+    },
+    {
+     "item": "void_bloom",
+     "n": 1,
+     "sells": false,
+     "price": 15
+    },
+    {
+     "item": "cut_geode",
+     "n": 2,
+     "sells": false,
+     "price": 3
+    },
+    {
+     "item": "prism_geode",
+     "n": 1,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "neural_cache",
+     "n": 1,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "mind_crystal",
+     "n": 1,
+     "sells": false,
+     "price": 15
+    },
+    {
+     "item": "heart_alloy",
+     "n": 1,
+     "sells": false,
+     "price": 15
+    },
+    {
+     "item": "starforged_plate",
+     "n": 1,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "plasma_flask",
+     "n": 1,
+     "sells": false,
+     "price": 9
+    }
+   ]
+  },
+  "keeper": {
+   "title": "Storekeeper",
+   "work": "storehouse",
+   "quests": [
+    "fetch"
+   ],
+   "questChance": 0.8,
+   "lines": [
+    {
+     "item": "torch",
+     "n": 8,
+     "sells": true,
+     "price": 2
+    },
+    {
+     "item": "rope",
+     "n": 2,
+     "sells": true,
+     "price": 3
+    },
+    {
+     "item": "fuel_cell",
+     "n": 1,
+     "sells": true,
+     "price": 8
+    },
+    {
+     "item": "pack_canister",
+     "n": 2,
+     "sells": true,
+     "price": 5
+    },
+    {
+     "item": "biomass",
+     "n": 16,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "aerium",
+     "n": 8,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "salt_crystal",
+     "n": 8,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "iron_dust",
+     "n": 16,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "packed_biomass",
+     "n": 4,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "breathleaf",
+     "n": 4,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "sea_salt",
+     "n": 4,
+     "sells": false,
+     "price": 9
+    }
+   ]
+  },
+  "priest": {
+   "title": "Keeper of the Shrine",
+   "work": "holy",
+   "quests": [
+    "find",
+    "deliver"
+   ],
+   "questChance": 0.5,
+   "lines": [
+    {
+     "item": "candle",
+     "n": 2,
+     "sells": true,
+     "price": 2
+    },
+    {
+     "item": "book",
+     "n": 1,
+     "sells": true,
+     "price": 4
+    }
+   ]
+  },
+  "alchemist": {
+   "title": "Apothecary",
+   "work": "lore",
+   "quests": [
+    "fetch",
+    "hunt"
+   ],
+   "questChance": 0.6,
+   "lines": [
+    {
+     "item": "med_patch",
+     "n": 2,
+     "sells": true,
+     "price": 18
+    },
+    {
+     "item": "med_pack",
+     "n": 1,
+     "sells": true,
+     "price": 18
+    },
+    {
+     "item": "thermal_pack",
+     "n": 1,
+     "sells": true,
+     "price": 12
+    },
+    {
+     "item": "rad_flush",
+     "n": 1,
+     "sells": true,
+     "price": 13
+    },
+    {
+     "item": "toxin_filter",
+     "n": 1,
+     "sells": true,
+     "price": 10
+    },
+    {
+     "item": "honey_bottle",
+     "n": 1,
+     "sells": true,
+     "price": 5
+    },
+    {
+     "item": "trauma_kit",
+     "n": 1,
+     "sells": true,
+     "price": 39,
+     "standing": 2
+    },
+    {
+     "item": "breathleaf",
+     "n": 4,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "biomass",
+     "n": 8,
+     "sells": false,
+     "price": 6
+    },
+    {
+     "item": "aerium",
+     "n": 4,
+     "sells": false,
+     "price": 6
+    },
+    {
+     "item": "sea_frond",
+     "n": 4,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "glass_bottle",
+     "n": 4,
+     "sells": false,
+     "price": 1
+    }
+   ]
+  },
+  "mage": {
+   "title": "Scholar",
+   "work": "lore",
+   "quests": [
+    "find",
+    "fetch"
+   ],
+   "questChance": 0.6,
+   "lines": [
+    {
+     "item": "data_shard",
+     "n": 2,
+     "sells": true,
+     "price": 3
+    },
+    {
+     "item": "nav_matrix",
+     "n": 1,
+     "sells": true,
+     "price": 8
+    },
+    {
+     "item": "far_locator",
+     "n": 1,
+     "sells": true,
+     "price": 9
+    },
+    {
+     "item": "tech:tool",
+     "n": 1,
+     "sells": true,
+     "price": 55,
+     "standing": 2
+    },
+    {
+     "item": "amethyst_shard",
+     "n": 4,
+     "sells": false,
+     "price": 15
+    },
+    {
+     "item": "quartz",
+     "n": 4,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "emerald",
+     "n": 1,
+     "sells": false,
+     "price": 6
+    },
+    {
+     "item": "diamond",
+     "n": 1,
+     "sells": false,
+     "price": 15
+    },
+    {
+     "item": "fire_opal",
+     "n": 1,
+     "sells": false,
+     "price": 12
+    },
+    {
+     "item": "neural_cache",
+     "n": 1,
+     "sells": false,
+     "price": 9
+    },
+    {
+     "item": "mind_crystal",
+     "n": 1,
+     "sells": false,
+     "price": 15
+    }
+   ]
+  },
+  "guard": {
+   "title": "Guard",
+   "work": "patrol",
+   "quests": [
+    "hunt",
+    "defend"
+   ],
+   "questChance": 0.7,
+   "lines": [
+    {
+     "item": "arrow",
+     "n": 16,
+     "sells": true,
+     "price": 3
+    },
+    {
+     "item": "bow",
+     "n": 1,
+     "sells": true,
+     "price": 8
+    }
+   ]
+  },
+  "folk": {
+   "title": "",
+   "work": "chores",
+   "quests": [
+    "fetch",
+    "deliver",
+    "find"
+   ],
+   "questChance": 0.45,
+   "lines": []
+  }
+ },
+ "jobs": {
+  "tavern": "innkeeper",
+  "tavern_small": "innkeeper",
+  "hall": "leader",
+  "hall_small": "leader",
+  "workshop": "smith",
+  "storehouse": "keeper",
+  "shrine": "priest",
+  "crypt": "priest",
+  "alchemy": "alchemist",
+  "mage": "mage"
+ },
+ "quests": {
+  "fetch": {
+   "need": [
+    6,
+    16
+   ],
+   "pay": [
+    6,
+    14
+   ],
+   "rep": 3,
+   "xp": 6,
+   "items": [
+    "biomass",
+    "aerium",
+    "salt_crystal",
+    "iron_dust",
+    "breathleaf",
+    "leather",
+    "wool",
+    "quartz",
+    "coal",
+    "iron_ingot",
+    "copper_ingot"
+   ],
+   "text": [
+    "We're short of {item}. Bring me {n} and I'll pay you well.",
+    "Could you find {n} {item}? The stores are near empty.",
+    "{n} {item}, that's all I ask. I'd go myself but there's work here."
+   ]
+  },
+  "hunt": {
+   "pay": [
+    14,
+    26
+   ],
+   "rep": 5,
+   "xp": 14,
+   "dist": [
+    70,
+    140
+   ],
+   "text": [
+    "A {beast} has been taking our stock. It was seen {dir} of here, {d} blocks out. Bring it down.",
+    "There's a {beast} prowling {dir} of the walls, maybe {d} blocks. It's grown bold. Hunt it.",
+    "Nobody goes {dir} any more: a great {beast} lairs out there, {d} blocks off. Deal with it and you'll have our thanks."
+   ]
+  },
+  "deliver": {
+   "pay": [
+    8,
+    18
+   ],
+   "rep": 4,
+   "xp": 8,
+   "text": [
+    "Take this parcel to {to} at {place}. Mind it's not opened.",
+    "{to} at {place} is waiting on this. Will you carry it?",
+    "A sealed parcel for {to}, in {place}. They'll pay you when it's in their hands."
+   ]
+  },
+  "defend": {
+   "pay": [
+    22,
+    38
+   ],
+   "rep": 8,
+   "xp": 20,
+   "raiders": [
+    3,
+    6
+   ],
+   "delay": [
+    25,
+    50
+   ],
+   "text": [
+    "Marauders have been camped near us for days. When they come, stand with us.",
+    "They'll be at the edge of town before long: raiders, after our stores. Help us hold.",
+    "We've had word of a raid. Our guards are few. Will you fight beside them?"
+   ]
+  },
+  "find": {
+   "pay": [
+    8,
+    16
+   ],
+   "rep": 4,
+   "xp": 10,
+   "dist": [
+    80,
+    700
+   ],
+   "text": [
+    "Our scouts saw {site} {dir} of here. Find it and tell me what's there.",
+    "There's {site} out {dir}, {d} blocks or so. Go and look, and come back to me.",
+    "Something's out {dir} of here: {site}, they say. See it with your own eyes for me."
+   ]
+  }
+ },
+ "pay": {
+  "gear": [
+   "iron_sword",
+   "iron_pickaxe",
+   "shield",
+   "iron_helmet",
+   "iron_boots",
+   "bow",
+   "steel_sword",
+   "med_pack",
+   "battery_dense",
+   "trauma_kit"
+  ],
+  "techChance": [
+   0.0,
+   0.1,
+   0.2,
+   0.35,
+   0.5,
+   0.6
+  ],
+  "gearChance": 0.35
+ },
+ "standing": {
+  "names": [
+   "Stranger",
+   "Visitor",
+   "Friend",
+   "Trusted",
+   "Honoured",
+   "Hero"
+  ],
+  "at": [
+   0,
+   10,
+   30,
+   60,
+   100,
+   160
+  ],
+  "discount": 0.05
+ },
+ "talk": {
+  "greet": [
+   "Welcome to {place}, traveller.",
+   "A new face! Welcome to {place}.",
+   "Well met. You're far from home, I'd say.",
+   "Mind your step: the streets of {place} are old.",
+   "Ah, the sky-walker. We saw your ship come down.",
+   "Peace on you. {place} is a quiet place, mostly."
+  ],
+  "role": {
+   "leader": [
+    "I keep {place} together, for my sins.",
+    "If you'd help us, I've work worth paying for.",
+    "Our people have lived here {age} years. We mean to stay."
+   ],
+   "innkeeper": [
+    "Sit, eat, drink. A bed's three coins a night.",
+    "Ale's fresh. The stew's... honest.",
+    "Travellers bring news. What's out there?"
+   ],
+   "smith": [
+    "Iron and steel, made by these hands.",
+    "Bring me ingots and I'll pay. Need a blade? I've a few.",
+    "Mind the forge, it bites."
+   ],
+   "trader": [
+    "Goods from every road. Have a look.",
+    "I'll buy what's rare and sell what's dear.",
+    "Trade's slow. Show me something worth the walk."
+   ],
+   "keeper": [
+    "Every sack and barrel counted. I buy what the land gives.",
+    "Biomass, aerium, salt: the stores always want more.",
+    "Mind the crates, they're stacked high."
+   ],
+   "priest": [
+    "Sit a while. The shrine is open to all.",
+    "The old ones watch over {place}.",
+    "Light a candle, if you've a mind to."
+   ],
+   "alchemist": [
+    "Salves, packs, tinctures. What ails you?",
+    "Bring me herbs and I'll make you something worth having.",
+    "Don't touch the green one."
+   ],
+   "mage": [
+    "The stars have more to say than people think.",
+    "I study what the old builders left. You've seen their stones?",
+    "Knowledge has a price. So do my wares."
+   ],
+   "guard": [
+    "Keep your weapon sheathed in town.",
+    "Quiet watch tonight, I hope.",
+    "If you hear a horn, it's raiders. Stand with us."
+   ],
+   "folk": [
+    "Lovely day for it.",
+    "Have you been to the tavern? Best ale for a hundred blocks.",
+    "I've lived in {place} all my life.",
+    "Strange beasts out past the fields lately."
+   ]
+  },
+  "night": [
+   "It's late, friend. Come back in the morning.",
+   "Mm? Sleeping...",
+   "The tavern's open late, if you need a bed."
+  ],
+  "world": [
+   "This world gives little, but we make do.",
+   "The {biome} land here is kinder than it looks.",
+   "Storms come off the hills some days. Stay inside when they do."
+  ],
+  "thanks": [
+   "Thank you. You've done {place} a good turn.",
+   "You're a friend of {people} now.",
+   "Well done. Here's what I promised."
+  ],
+  "notYet": [
+   "Not yet, I see. Come back when it's done.",
+   "You've not finished, have you?"
+  ],
+  "busy": [
+   "I've nothing for you today. Ask the others.",
+   "Nothing needs doing that I can't do myself. Today, anyway."
+  ],
+  "room": [
+   "The beds upstairs are yours for the night. Sleep well.",
+   "Pick any bed in the corner. Don't snore."
+  ],
+  "parcel": [
+   "For me? At last. Here, for your trouble.",
+   "From {from}? Good. You've earned this."
+  ]
+ },
+ "colours": [
+  "red",
+  "blue",
+  "green",
+  "yellow",
+  "cyan",
+  "orange",
+  "purple"
+ ]
+}

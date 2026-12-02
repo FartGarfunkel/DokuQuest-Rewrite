@@ -27,8 +27,8 @@ namespace dq {
 
 class GameSession;
 
-enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, StarMap, Count };
-enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug, Stars };
+enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, StarMap, Talk, Count };
+enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug, Stars, Talk, Wares, Work };
 const std::vector<SApp>& siteApps(SiteKind k);
 const char* siteKindName(SiteKind k);
 const char* appName(SApp a);
@@ -46,7 +46,8 @@ struct ScreenState {
   std::string note; double noteAt = -10;   // a word on the screen after a press ("COURSE SET")
   bool wantType = false;      // set by a pass: the PROG app's Type button (a pad's on-screen keyboard)
   int zoom = 0;               // STARS: how far out the map shows (0 the reach, 1 wider, 2 the widest)
-  int filter = 0;             // FAB: which kind of thing the list shows (its place in the kinds it has: 0 all)
+  int filter = 0;             // FAB: which kind of thing the list shows (its place in the kinds it has: 0 all); TALK: which of their lines
+  bool wantClose = false;     // set by a pass: the sheet's Goodbye (the screen lets it go)
 };
 SApp currentApp(const ScreenState& st);
 void screenAppStep(ScreenState& st, int dir);   // LB / RB
@@ -59,7 +60,11 @@ struct AppCtx {
   std::string stall;          // the trade screens' stall: depot, terminal, shipyard
   bool remote = false;        // someone else's screen, shown (nothing pressed)
   bool usingPad = false;      // hints in the pad's words
+  u32 npc = 0;                // a settler's talk sheet: whose (ui/settle_talk.cpp)
 };
+//   Talk       a settlement's folk's sheet beside them (no block: their own): TALK, WARES, WORK (ui/settle_talk.cpp)
+void settleTalkApp(TouchUi& ui, ScreenState& st, AppCtx& c, float y, SApp app);   // ui/settle_talk.cpp
+void settleTalkSaid(u32 npc, const std::string& s);
 // lays out (and with ui.dl draws) the screen's app; a tap (ui.tap at ui.ptr) presses what's under it
 void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c);
 // the screens' looks by kind

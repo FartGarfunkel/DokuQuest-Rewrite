@@ -16,6 +16,8 @@
 #include "sim/villagers.h"
 #include "sim/station_folk.h"
 #include "render/folk_look.h"
+#include "sim/settlements.h"
+#include "ui/world_screens.h"
 #include "sim/attack_moves.h"
 #include "core/registry.h"
 #include <cstdlib>
@@ -141,7 +143,7 @@ public:
       if (FK) seed = FK->value("s", 0u);
       auto spec = resolveCharacter(FK ? folkSkinRef(*FK) : npcSkinRef(seed, job));
       const CharModel& M = charModel(*spec);
-      const int P = N ? N->value("p", 0) : FK && FK->value("sit", false) ? (int)NP_SIT : 0;
+      const int P = N ? N->value("p", 0) : FK ? (FK->value("p", 0) | (FK->value("sit", false) ? (int)NP_SIT : 0)) : 0;   // (a settlement's folk: their pose, sim/settlements.h)
       const bool sleep = P & NP_SLEEP, sit = P & NP_SIT;
       u8 l = w.getLight(ifloor(pos.x), ifloor(pos.y + 1), ifloor(pos.z));
       VoxelLight light{(l >> 4) / 15.f, (l & 15) / 15.f};
@@ -159,8 +161,9 @@ public:
       ps.sit = sit; ps.sleep = sleep; ps.time = (float)time + (float)(seed % 50);
       ps.deathT = c->deathTime > 0 ? std::min(1.f, c->deathTime * 2) : 0;
       ps.wave = P & NP_WAVE ? 1.f : 0.f; ps.talk = P & NP_TALK; ps.fold = P & NP_FOLD; ps.read = P & NP_READ;
-      if (N && N->contains("wk") && (*N)["wk"].is_string()) {   // at the trade's work: the body acts it (render/char_anim.cpp charWorkAngles)
-        ps.work = charWorkOf((*N)["wk"].get<std::string>());
+      const json* WK = N ? N : FK;
+      if (WK && WK->contains("wk") && (*WK)["wk"].is_string()) {   // at the trade's work: the body acts it (render/char_anim.cpp charWorkAngles)
+        ps.work = charWorkOf((*WK)["wk"].get<std::string>());
         ps.workU = ps.swing > 0 ? ps.swing : 1.f; ps.swing = 0;
       }
       {   // standing about with nothing to do: the same idles as the players' (a look round, a stretch, a scratch...)
@@ -186,7 +189,7 @@ public:
       if (sleep) base = glm::translate(base, vec3(0, -0.2f, 0));
       CharRig R;
       charRig(M, ps, base, R, false, false);
-      if (ps.work == CW_HAMMER && N->contains("wa") && (*N)["wa"].is_array() && (*N)["wa"].size() == 3) {   // the iron on the anvil, glowing
+      if (ps.work == CW_HAMMER && N && N->contains("wa") && (*N)["wa"].is_array() && (*N)["wa"].size() == 3) {   // the iron on the anvil, glowing
         const ivec3 an((*N)["wa"][0].get<int>(), (*N)["wa"][1].get<int>(), (*N)["wa"][2].get<int>());
         if (reg().block(w.getBlock(an.x, an.y, an.z)).key.find("anvil") != std::string::npos) {
           const VoxelModel& ing = itemModel("iron_ingot");
@@ -200,7 +203,7 @@ public:
       }
       // guards in iron: the 3D outer layer goes under the armour
       std::string AR[4];
-      if (N && c->data.contains("npcArmor") && c->data["npcArmor"].is_array()) for (int i = 0; i < 4 && i < (int)c->data["npcArmor"].size(); i++) if (c->data["npcArmor"][i].is_string()) AR[i] = c->data["npcArmor"][i];
+      if ((N || FK) && c->data.contains("npcArmor") && c->data["npcArmor"].is_array()) for (int i = 0; i < 4 && i < (int)c->data["npcArmor"].size(); i++) if (c->data["npcArmor"][i].is_string()) AR[i] = c->data["npcArmor"][i];
       // Halloween: who dresses up is a hash of the id (stable, nothing stored): ~30% a carved pumpkin or jack-o'-lantern, and of the
       // rest about half a costume (render/halloween_costumes.h); the ghost sheet covers the arms and the body
       u32 hh = 0; bool hwPumpkin = false; Costume hwCos = Costume::None;
@@ -438,6 +441,7 @@ public:
         ui::textOutline(dl, ui::F_DISP, ImVec2(sp.x - ts.x / 2, y - ts.y + bob), mark == '?' ? ui::col::rgb(0x9ff07a) : ui::col::rgb(0xffd84a), m, 1 * z, ui::col::rgb(0x3a2a00));
       }
     }
+    drawSettlers(s, dl, project);
     // your jobs, top right (.quest-track)
     json& S = npcStats(me);
     float x1 = W - 10 * z, y0 = std::max({120 * z, g_storyTrackBottom, g_minimapBottom}), maxW = 260 * z;   // under the story line when it shows
@@ -456,9 +460,85 @@ public:
       ui::text(dl, ui::F_BIG, ImVec2(x1 - tc.x - 8 * z, y0 + 3 * z + (tt.y - tc.y) / 2), done ? ui::col::xp : ui::col::muted, cnt.c_str());
       y0 += h + 3 * z;
     }
+    if (me.data.is_object() && me.data.contains("settle") && me.data["settle"].contains("q") && me.data["settle"]["q"].is_object())   // (the settlements' jobs)
+      for (auto& [qid, q] : me.data["settle"]["q"].items()) {
+        if (n++ >= 6) break;
+        const bool done = settleQuestReady(lv, me, q);
+        const std::string title = ui::ellipsize(ui::F_MID, settleQuestStatus(lv, me, q), maxW - 26 * z);
+        const ImVec2 tt = ui::textSize(ui::F_MID, title.c_str());
+        const float w = std::min(maxW, tt.x + 20 * z), h = tt.y + 6 * z;
+        const ImVec2 a0(x1 - w, y0);
+        dl->AddRectFilled(a0, ImVec2(x1, y0 + h), IM_COL32(10, 15, 13, 158));
+        dl->AddRectFilled(a0, ImVec2(a0.x + 3 * z, y0 + h), done ? ui::col::xp : ui::col::gold);
+        ui::text(dl, ui::F_MID, ImVec2(a0.x + 11 * z, y0 + 3 * z), done ? ui::col::xp : ui::col::rgb(0xfff3d6), title.c_str());
+        y0 += h + 3 * z;
+      }
   }
 
 private:
+  // a settlement's folk (sim/settlements.h): their name and trade over their heads up close, a ! over anyone with work for
+  // you today and a ? over anyone you can hand a job in to, their word in a bubble when you come up to them (not while
+  // their sheet is up); your settlement jobs under the others, top right
+  std::unordered_map<u32, char> smarks; float smarkT = 0;
+  template <class Proj> void drawSettlers(GameSession& s, ImDrawList* dl, Proj project) {
+    Player& me = *s.player; Level& lv = *s.level;
+    const float z = ui::Z();
+    Camera& cam = s.frame.cam;
+    if ((smarkT -= ImGui::GetIO().DeltaTime) <= 0) {
+      smarkT = 1; smarks.clear();
+      for (auto& up : lv.entities()) {
+        auto* c = dynamic_cast<Creature*>(up.get()); const json* F = c ? settlerOf(*c) : nullptr;
+        if (!F || c->removed || std::hypot(c->pos.x - me.pos.x, c->pos.z - me.pos.z) > 26) continue;
+        const SettleRef R = settlementOf(*c);
+        if (!R.plan) continue;
+        const int fi = F->value("i", -1);
+        const auto mine = settleQuestsFrom(me, R.plan->id, fi);
+        bool ready = false;
+        if (me.data.is_object() && me.data.contains("settle")) for (const std::string& q : mine) if (me.data["settle"]["q"].contains(q) && settleQuestReady(lv, me, me.data["settle"]["q"][q])) ready = true;
+        for (const ItemStack& st : me.inv) if (!st.empty() && st.id == "settle_parcel" && st.tag.is_object() && st.tag.value("to", std::string()) == R.plan->id && st.tag.value("toFolk", -1) == fi) ready = true;
+        if (ready) smarks[c->id] = '?';
+        else if (mine.empty() && !settleOffer(lv, me, *R.plan, fi, c->realm).is_null()) smarks[c->id] = '!';
+      }
+    }
+    const bool talking = worldScreenEngaged();
+    for (auto& up : lv.entities()) {
+      auto* c = dynamic_cast<Creature*>(up.get()); const json* F = c ? settlerOf(*c) : nullptr;
+      if (!F || c->removed || !c->alive() || c->realm != me.realm || (F->value("p", 0) & NP_SLEEP)) continue;
+      const float d = std::hypot(c->pos.x - (float)cam.pos.x, c->pos.z - (float)cam.pos.z);
+      auto mk = smarks.find(c->id); const char mark = mk == smarks.end() ? 0 : mk->second;
+      if (d > 24 || (d > 8 && !mark)) continue;
+      ImVec2 sp; if (!project(c->pos + vec3(0, 2.15f, 0), sp)) continue;
+      float y = sp.y;
+      if (d < 4.5f && !talking) {   // their word as you come up
+        const std::string saying = settleLine(lv, *c, 0);
+        const float wrap = 230 * z;
+        const ImVec2 ts = ui::textSize(ui::F_MID, saying.c_str(), wrap);
+        const float pad = 7 * z, by = y - 50 * z - ts.y - pad * 2 - 10 * z;
+        const ImVec2 b0(sp.x - ts.x / 2 - pad, by), b1(sp.x + ts.x / 2 + pad, by + ts.y + pad * 2);
+        const ImU32 fill = IM_COL32(250, 246, 236, 235), edge = IM_COL32(60, 45, 30, 220);
+        dl->AddRectFilled(b0, b1, fill, 8 * z);
+        dl->AddRect(b0, b1, edge, 8 * z, 0, 1.5f * z);
+        const ImVec2 t0(sp.x - 7 * z, b1.y - 1), t1(sp.x + 7 * z, b1.y - 1), t2(sp.x, b1.y + 9 * z);
+        dl->AddTriangleFilled(t0, t1, t2, fill);
+        dl->AddLine(t0, t2, edge, 1.5f * z); dl->AddLine(t1, t2, edge, 1.5f * z);
+        ui::text(dl, ui::F_MID, ImVec2(b0.x + pad, b0.y + pad), IM_COL32(40, 30, 20, 255), saying.c_str(), wrap);
+      }
+      if (d <= 8) {
+        const std::string nm = F->value("n", std::string()), jt = settleRoleTitle(F->value("k", std::string("settle_folk")).substr(7));
+        const ImVec2 t2 = ui::textSize(ui::F_SMALL, jt.c_str()), t1 = ui::textSize(ui::F_MID, nm.c_str());
+        if (!jt.empty()) { y -= t2.y; ui::textShadow(dl, ui::F_SMALL, ImVec2(sp.x - t2.x / 2, y), ui::col::gold, jt.c_str(), ImVec2(1, 1) * z, ui::col::black); }
+        y -= t1.y + 2 * z;
+        dl->AddRectFilled(ImVec2(sp.x - t1.x / 2 - 6 * z, y), ImVec2(sp.x + t1.x / 2 + 6 * z, y + t1.y), IM_COL32(0, 0, 0, 107), 2 * z);
+        ui::textShadow(dl, ui::F_MID, ImVec2(sp.x - t1.x / 2, y), ui::col::white, nm.c_str(), ImVec2(1, 1) * z, ui::col::black);
+      }
+      if (mark) {
+        char m[2] = {mark, 0};
+        const float bob = std::sin((float)time * 5.2f) * 2 * z;
+        const ImVec2 ts = ui::textSize(ui::F_DISP, m);
+        ui::textOutline(dl, ui::F_DISP, ImVec2(sp.x - ts.x / 2, y - ts.y + bob), mark == '?' ? ui::col::rgb(0x9ff07a) : ui::col::rgb(0xffd84a), m, 1 * z, ui::col::rgb(0x3a2a00));
+      }
+    }
+  }
   struct Bubble { int k = -1; double at = 0; };   // a line said: when it started (its number in npc.say)
   std::unordered_map<u32, Bubble> bubbles;
   struct Look { float hy = 0, pitch = 0; u64 seen = 0; float idleT = 0; double lastT = -1; };   // idleT: standing about (lifelike idles)

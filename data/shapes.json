@@ -22495,6 +22495,1000 @@
     "side": "sk_metal_dark",
     "end": "sk_metal_dark"
    }
+  ],
+  "sv_table_box": [
+   {
+    "b": [
+     0.16,
+     0.0,
+     0.16,
+     15.84,
+     9.84,
+     15.84
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_table_feast_box": [
+   {
+    "b": [
+     0.16,
+     0.0,
+     0.16,
+     15.84,
+     12.48,
+     15.84
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_table_work_box": [
+   {
+    "b": [
+     0.16,
+     0.0,
+     0.16,
+     15.84,
+     12.41,
+     15.84
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_chair_box": [
+   {
+    "b": [
+     4.0,
+     0.0,
+     4.08,
+     12.0,
+     15.84,
+     12.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_stool_box": [
+   {
+    "b": [
+     4.32,
+     0.0,
+     4.32,
+     11.68,
+     7.2,
+     11.68
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_bench_box": [
+   {
+    "b": [
+     0.16,
+     0.0,
+     5.28,
+     15.84,
+     6.64,
+     10.72
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_counter_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     1.92,
+     16.0,
+     15.92,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_barrel_box": [
+   {
+    "b": [
+     1.26,
+     0.0,
+     1.26,
+     14.74,
+     15.36,
+     14.74
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_barrel_table_box": [
+   {
+    "b": [
+     1.26,
+     0.0,
+     1.26,
+     14.74,
+     15.44,
+     14.74
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_keg_box": [
+   {
+    "b": [
+     2.08,
+     0.0,
+     1.28,
+     13.92,
+     12.0,
+     15.81
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_crate_box": [
+   {
+    "b": [
+     1.12,
+     0.0,
+     1.12,
+     14.88,
+     13.52,
+     14.88
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_crates_box": [
+   {
+    "b": [
+     0.8,
+     0.0,
+     1.25,
+     15.87,
+     14.16,
+     13.6
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_sacks_box": [
+   {
+    "b": [
+     1.6,
+     0.0,
+     3.36,
+     14.4,
+     9.6,
+     13.92
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_firewood_box": [
+   {
+    "b": [
+     0.64,
+     0.0,
+     1.12,
+     15.36,
+     9.28,
+     14.88
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_shelf_box": [
+   {
+    "b": [
+     0.48,
+     0.96,
+     0.32,
+     15.52,
+     16.0,
+     5.12
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_bookcase_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.64,
+     16.0,
+     16.0,
+     12.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_trunk_box": [
+   {
+    "b": [
+     0.8,
+     0.0,
+     3.04,
+     15.2,
+     8.96,
+     13.15
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_chandelier_box": [
+   {
+    "b": [
+     2.08,
+     8.24,
+     2.08,
+     13.92,
+     16.0,
+     13.92
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_wall_lantern_box": [
+   {
+    "b": [
+     6.48,
+     5.04,
+     0.16,
+     9.52,
+     10.88,
+     6.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_candles_box": [
+   {
+    "b": [
+     4.8,
+     0.0,
+     4.8,
+     11.2,
+     4.88,
+     11.2
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_lamp_post_box": [
+   {
+    "b": [
+     6.08,
+     0.0,
+     6.08,
+     9.92,
+     16.0,
+     13.6
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_hearth_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.0,
+     16.0,
+     16.0,
+     14.4
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_plant_box": [
+   {
+    "b": [
+     3.84,
+     0.0,
+     4.48,
+     12.16,
+     13.44,
+     11.52
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_ivy_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.48,
+     15.68,
+     16.0,
+     1.48
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_cobweb_box": [
+   {
+    "b": [
+     0.32,
+     8.0,
+     0.48,
+     15.68,
+     16.0,
+     11.2
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_herbs_box": [
+   {
+    "b": [
+     0.96,
+     7.52,
+     0.96,
+     15.04,
+     13.89,
+     2.88
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_anvil_box": [
+   {
+    "b": [
+     4.48,
+     0.0,
+     4.48,
+     14.52,
+     10.32,
+     11.52
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_forge_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.32,
+     15.36,
+     16.0,
+     13.92
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_workbench_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.96,
+     16.0,
+     11.2,
+     15.04
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_tool_rack_box": [
+   {
+    "b": [
+     0.64,
+     4.0,
+     0.4,
+     15.36,
+     13.6,
+     1.92
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_cauldron_box": [
+   {
+    "b": [
+     1.92,
+     0.0,
+     1.92,
+     14.08,
+     14.49,
+     14.08
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_alch_table_box": [
+   {
+    "b": [
+     0.16,
+     0.0,
+     0.16,
+     15.84,
+     14.91,
+     15.84
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_potion_shelf_box": [
+   {
+    "b": [
+     0.48,
+     0.96,
+     0.32,
+     15.52,
+     15.04,
+     4.48
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_crystal_ball_box": [
+   {
+    "b": [
+     3.94,
+     0.0,
+     3.85,
+     12.06,
+     13.76,
+     12.15
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_rune_circle_box": [
+   {
+    "b": [
+     0.58,
+     0.0,
+     0.58,
+     15.42,
+     1.0,
+     15.42
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_lectern_box": [
+   {
+    "b": [
+     3.84,
+     0.0,
+     4.79,
+     12.16,
+     13.16,
+     11.21
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_altar_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     1.28,
+     16.0,
+     14.0,
+     13.12
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_statue_box": [
+   {
+    "b": [
+     3.2,
+     0.0,
+     3.2,
+     12.8,
+     15.36,
+     12.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_coffin_box": [
+   {
+    "b": [
+     1.76,
+     0.0,
+     0.0,
+     14.24,
+     9.44,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_urn_box": [
+   {
+    "b": [
+     4.42,
+     0.0,
+     4.42,
+     11.58,
+     8.96,
+     11.58
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_bones_box": [
+   {
+    "b": [
+     2.64,
+     0.0,
+     3.63,
+     12.04,
+     3.04,
+     12.35
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_well_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.0,
+     16.0,
+     16.0,
+     16.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_notice_board_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     6.32,
+     16.0,
+     16.0,
+     10.32
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_rug_red_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.64,
+     15.68,
+     1.0,
+     15.36
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_banner_red_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.8,
+     15.52,
+     15.2,
+     1.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_stall_red_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.29,
+     16.0,
+     16.0,
+     15.98
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_rug_blue_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.64,
+     15.68,
+     1.0,
+     15.36
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_banner_blue_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.8,
+     15.52,
+     15.2,
+     1.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_stall_blue_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.29,
+     16.0,
+     16.0,
+     15.98
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_rug_green_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.64,
+     15.68,
+     1.0,
+     15.36
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_banner_green_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.8,
+     15.52,
+     15.2,
+     1.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_stall_green_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.29,
+     16.0,
+     16.0,
+     15.98
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_rug_yellow_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.64,
+     15.68,
+     1.0,
+     15.36
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_banner_yellow_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.8,
+     15.52,
+     15.2,
+     1.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_stall_yellow_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.29,
+     16.0,
+     16.0,
+     15.98
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_rug_cyan_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.64,
+     15.68,
+     1.0,
+     15.36
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_banner_cyan_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.8,
+     15.52,
+     15.2,
+     1.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_stall_cyan_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.29,
+     16.0,
+     16.0,
+     15.98
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_rug_orange_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.64,
+     15.68,
+     1.0,
+     15.36
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_banner_orange_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.8,
+     15.52,
+     15.2,
+     1.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_stall_orange_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.29,
+     16.0,
+     16.0,
+     15.98
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_rug_purple_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     0.64,
+     15.68,
+     1.0,
+     15.36
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_banner_purple_box": [
+   {
+    "b": [
+     0.48,
+     0.0,
+     0.8,
+     15.52,
+     15.2,
+     1.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_stall_purple_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.29,
+     16.0,
+     16.0,
+     15.98
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_sign_tavern_box": [
+   {
+    "b": [
+     7.36,
+     6.72,
+     0.32,
+     8.64,
+     14.72,
+     9.28
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_sign_smith_box": [
+   {
+    "b": [
+     7.36,
+     6.72,
+     0.32,
+     8.64,
+     14.72,
+     9.28
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_sign_alchemy_box": [
+   {
+    "b": [
+     7.36,
+     6.72,
+     0.32,
+     8.64,
+     14.72,
+     9.28
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_sign_mage_box": [
+   {
+    "b": [
+     7.36,
+     6.72,
+     0.32,
+     8.64,
+     14.72,
+     9.28
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_sign_store_box": [
+   {
+    "b": [
+     7.36,
+     6.72,
+     0.32,
+     8.64,
+     14.72,
+     9.28
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_sign_hall_box": [
+   {
+    "b": [
+     7.36,
+     6.72,
+     0.32,
+     8.64,
+     14.72,
+     9.28
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "sv_sign_shrine_box": [
+   {
+    "b": [
+     7.36,
+     6.72,
+     0.32,
+     8.64,
+     14.72,
+     9.28
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
   ]
  }
 }

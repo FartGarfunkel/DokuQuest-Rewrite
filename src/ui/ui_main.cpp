@@ -111,6 +111,11 @@ static void onScreenOpen(App& a, const json& args) {
   else if (kind == "ship_builder") make = [] { return makeShipBuilderScreen(); };   // the station workshop's ship builder (ui/ship_builder_screen.cpp)
   else if (kind == "computer" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeComputerScreen(p); }; }   // a ship computer's program (ui/computer_screen.cpp)
   else if (kind == "keys" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeKeysScreen(p); }; }           // typing to it
+  else if (kind == "settleTalk") {   // a settlement's folk: their sheet beside them (ui/settle_talk.cpp)
+    const u32 id = o.value("id", 0u);
+    if (worldScreenTalk(a, id)) return;
+    hudToast("Turn the screens in the world on (Options) to talk with the settlements' folk", "warn"); return;
+  }
   else if (kind == "folk") { const u32 id = o.value("id", 0u); make = [id] { return makeFolkScreen(id); }; }   // talking to a station's people (ui/folk_screen.cpp)
   else if (kind == "jobs" || kind == "trade" || kind == "terminal" || kind == "bank") {   // a station's screen apps (ui/station_apps.h)
     std::vector<StationAppState> apps;
