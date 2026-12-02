@@ -721,6 +721,8 @@ static void rigBlend(Creature& m, Pose& P) {
 
 static std::unordered_map<std::string, RigAnimFn>& rigAnims() { static std::unordered_map<std::string, RigAnimFn> m; return m; }
 void registerRigAnim(const std::string& rig, RigAnimFn f) { rigAnims()[rig] = f; }
+static std::unordered_map<std::string, RigAnimFn>& rigPosts() { static std::unordered_map<std::string, RigAnimFn> m; return m; }
+void registerRigPost(const std::string& post, RigAnimFn f) { rigPosts()[post] = f; }
 
 static void rigPoseImpl(Creature& m, const RigModel& M, const mat4& base);
 void rigPose(Creature& m, const RigModel& M, const mat4& base) {
@@ -747,7 +749,10 @@ static void rigPoseImpl(Creature& m, const RigModel& M, const mat4& base) {
   else if (k == "frog") animFrog(m, M, P);
   else if (k == "ghast" || k == "aerwhale" || k == "zephyr" || k == "aechor" || k == "shulker") animRealm(m, M, P);
   if (M.pitch0) P.pitch += M.pitch0;
-  if (!M.post.empty()) applyPost(m, M, P);
+  if (!M.post.empty()) {
+    applyPost(m, M, P);
+    if (auto cp = rigPosts().find(M.post); cp != rigPosts().end()) { RigAnimOut o{P.P, P.has, P.lift, P.pitch, P.roll, &P.T}; cp->second(m, M, o); }
+  }
   // the enderman: in anger the head lifts off its jaw and the mouth gapes; the jaw turns with the head
   if (int hi = M.find("head"), ji = M.find("jaw"); M.key == "enderman" && hi >= 0 && ji >= 0) {
     if (P.has[hi]) { P.has[ji] = 1; P.P[ji] = P.P[hi]; }
@@ -822,6 +827,9 @@ bool rigPartShown(const Creature& m, const RigPart& p) {
     if (f == "hasSting") return m.hasSting; if (f == "pollen") return m.pollen; if (f == "angry") return m.angryT > 0; if (f == "baby") return m.baby;
     if (f == "charging") return m.puffed;   // a zephyr's puffed cheeks
     if (f == "stag") return m.stag; if (f == "sheared") return m.sheared; if (f == "rattling") return m.rattling; if (f == "coiled") return m.coiled;
+    // a fragment guardian's states (sim/guardian_fight.cpp): standing open to blows after its great move; roaring at a phase's change
+    if (f == "exposed") return m.data.is_object() && m.data.contains("gExposed") && m.data["gExposed"].is_number() && m.data["gExposed"].get<float>() > 0;
+    if (f == "roaring") return m.data.is_object() && m.data.contains("gPhaseT") && m.data["gPhaseT"].is_number() && m.data["gPhaseT"].get<float>() > 0;
     return false;
   };
   if (!p.only.empty() && !state(p.only)) return false;
