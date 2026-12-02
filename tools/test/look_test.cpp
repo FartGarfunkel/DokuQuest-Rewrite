@@ -12,6 +12,7 @@
 #include "core/registry.h"
 #include "assets/suit_model.h"
 #include "assets/look_parts.h"
+#include "render/char_layer.h"
 #include "assets/char_lowpoly.h"
 #include "assets/tileset.h"
 #include "assets/pack_armor.h"
@@ -387,6 +388,55 @@ static void checkParts() {
   CHECK(underHat == 0, "under a hat nothing stands up through it");
 }
 
+// the owner's two suit fixes: through the visor the helmet's inside shows behind the head (not the world through its
+// back); and every view of the hands (the hand view, the tablet, the stations) shows the suit's gloves
+static void checkSuitFixes() {
+  printf("the suit: its helmet's inside, its gloves in every hand view\n");
+  TileSet ts;
+  VoxelModel h;
+  buildSuitPiece("patchwork", "helmet", 4, ts, h);
+  int inside = 0, insideBack = 0;
+  for (size_t q = 0; q + 3 < h.data.verts.size(); q += 4) {
+    vec3 v[4];
+    for (int k = 0; k < 4; k++) v[k] = h.frame.toModel(vec3(h.data.verts[q + k].x, h.data.verts[q + k].y, h.data.verts[q + k].z));
+    const vec3 n = glm::cross(v[1] - v[0], v[2] - v[0]) + glm::cross(v[2] - v[0], v[3] - v[0]);
+    const vec3 c = (v[0] + v[1] + v[2] + v[3]) * 0.25f;
+    const vec3 out(c.x, 0, c.z);
+    if (glm::length(out) < 4.7f || c.y < -1.0f || c.y > 9.5f || glm::length(n) < 1e-6f) continue;   // (on the bowl, not the ear pieces or the crown)
+    if (glm::dot(n, out) < 0) { inside++; if (c.z > 1.0f) insideBack++; }
+  }
+  CHECK(inside > 0 && insideBack > 0, "the helmet's bowl has its inside (padding facing in: %d planes, %d behind the head)", inside, insideBack);
+  // the hands: whatever draws them (the hand view's arm, a limb on guard, the body) takes the same worn look
+  Player p;
+  p.suit[0] = ItemStack("patchwork_helmet", 1); p.suit[1] = ItemStack("patchwork_suit", 1); p.suit[2] = ItemStack("patchwork_boots", 1);
+  const u32 g = suitGloveColour("patchwork");
+  auto spec = playerSpec(p);
+  const u8* hand = spec->skin.at(44, 31);   // the right arm's front, its lowest row: the hand
+  const u8* end = spec->skin.at(45, 17);    // its end (the fingertips)
+  auto isGlove = [&](const u8* q) { return q[0] == (g & 255) && q[1] == ((g >> 8) & 255) && q[2] == ((g >> 16) & 255); };
+  CHECK(isGlove(hand) && isGlove(end), "suited, the player's own look has gloved hands (the hand view, the tablet and the stations draw from it)");
+  // the first-person arm (the hand view, the tablet's grips, the stations, the bow, the map) is built from that look
+  auto gloveTexels = [&](const SkinImage& sk) {
+    VoxelMeshData md; VoxelFrame fr;
+    lowPolyArm(sk, md, fr);
+    int n = 0;
+    if (md.tex) for (int y = 0; y < md.tex->h; y++) for (int x = 0; x < md.tex->w; x++) {
+      const u8* q = md.tex->at(x, y);
+      if (q[3] >= 128 && std::abs(q[0] - (int)(g & 255)) + std::abs(q[1] - (int)((g >> 8) & 255)) + std::abs(q[2] - (int)((g >> 16) & 255)) < 24) n++;
+    }
+    return n;
+  };
+  Player bare;
+  const int gArm = gloveTexels(spec->skin), bArm = gloveTexels(playerSpec(bare)->skin);
+  CHECK(gArm > 20 && gArm > bArm + 20, "the first-person arm built from it is gloved (%d glove texels, %d bare)", gArm, bArm);
+  CHECK(!isGlove(playerSpec(bare)->skin.at(44, 31)), "unsuited the hands are bare");
+  Player gl;
+  if (gl.clothes.size() < CL_COUNT) gl.clothes.resize(CL_COUNT);
+  gl.clothes[CL_HANDS] = garmentStack(makeGarment("gloves"));
+  gl.clothesSet = true;
+  CHECK(diff(playerSpec(gl)->skin.at(44, 31), playerSpec(bare)->skin.at(44, 31)) > 30, "clothes' gloves show on the hands too");
+}
+
 int main(int argc, char** argv) {
   std::string ud = "build/test-look-userdir";
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) ud = argv[++i];
@@ -402,6 +452,7 @@ int main(int argc, char** argv) {
   checkSuit();
   checkWearing();
   checkParts();
+  checkSuitFixes();
   printf("look: %d passed, %d failed\n", passes, fails);
   return fails;
 }
