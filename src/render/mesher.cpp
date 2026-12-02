@@ -1383,7 +1383,7 @@ void buildSectionMesh(const MeshInput& in, MeshOutput& out, const MesherOptions&
           if (c.coatAt(x, y, z) & 0x0F) emitSnowCaps(c, out.cutout, id, x, y, z, cm);
           break;
         }
-        if (T.leaves && emitLeafCluster(c, out.cutout, id, x, y, z, meta)) break;   // faceted leaf clumps (render/tree_mesh.h); Low: a cube
+        if (T.leaves && emitLeafCluster(c, out.cutout, id, x, y, z, meta)) break;   // sprigs of leaves (render/tree_mesh.h); Low: a cube
         if (T.logLike && !T.branch && emitTrunkLog(c, out.opaque, id, x, y, z, meta)) break;   // a tree's log, round (render/tree_mesh.h)
         if (surroundedCovered(c, x, y, z)) break;   // every opaque neighbour must itself be carved: a plain neighbour would leave the shared plane undrawn on both sides
         if (const int sp = ores->specks(id); sp >= 0) {   // an ore: drawn as the rock round it, its specks over that

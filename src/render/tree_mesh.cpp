@@ -243,39 +243,40 @@ bool emitLeafCluster(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x,
   if (tile < 0) return false;
   if (T.tint) { c.tint = c.cornerTint((float)x + 1, (float)z + 1, T.tint == 2 ? 1 : 0); c.tintKind = (u8)(1 + (T.tint == 2 ? 1 : 0)); }
   const int wx = c.wx0 + x, wy = c.wy0 + y, wz = c.wz0 + z;
-  // a faceted clump of leaves, bigger than its cell so a crown's clumps run together into one lumpy canopy: each facet one
-  // colour of the species' own leaf picture (lighter on top, darker under), tinted by the climate, swaying with the leaves.
-  // A leaf in a crown's skin (one face out) a plainer clump than one standing clear.
-  const okit::Palette& pal = okit::cachedPalette(c, tile);
+  // leaves as leaves: a few sprigs about the cell, each a fan of leaves out from its twig, every leaf a pointed cut of the
+  // species' own leaf picture (its pixels and its holes, alpha-cut), tinted by the climate as the block is and swaying with
+  // the foliage; small enough that the sky shows between them. Leaning out the way the crown is open; a leaf in a crown's
+  // skin (one face out) has fewer sprigs than one standing clear.
   const vec3 mid(x + 0.5f, y + 0.5f, z + 0.5f);
   const u8 mat = Mat::Cutout | Mat::NoRelief;
-  // (three bands, never two: two made each clump a double pyramid, and a crown a field of points in rows; set off its
-  // cell's middle and sized by its place so the rows break up, its underside flatter than its top)
-  const int lat = 3, lon = open >= 3 ? 6 : 5;
-  const vec3 ctr = mid + vec3(h01(wx, wy, wz, 30) - 0.5f, (h01(wx, wy, wz, 40) - 0.5f) * 0.5f, h01(wx, wy, wz, 50) - 0.5f) * 0.38f;
-  const vec3 rad(0.58f + 0.2f * h01(wx, wy, wz, 60), 0.5f + 0.14f * h01(wx, wy, wz, 61), 0.58f + 0.2f * h01(wx, wy, wz, 62));
-  const float twist = h01(wx, wy, wz, 9) * TAU_F;
-  auto pt = [&](int i, int j) {
-    const float th = 3.14159265f * i / lat, ph = TAU_F * j / lon + twist + (i & 1) * (TAU_F * 0.5f / lon);
-    const float k = 1.f + (h01(wx * 7 + i, wy * 5 + j, wz, 70) - 0.5f) * 0.22f * (i > 0 && i < lat);   // (lumpy)
-    const float down = -std::cos(th) < 0 ? 0.72f : 1.f;
-    return ctr + vec3(std::sin(th) * std::cos(ph) * rad.x * k, -std::cos(th) * rad.y * k * down, std::sin(th) * std::sin(ph) * rad.z * k);
-  };
-  for (int i = 0; i < lat; i++) for (int j = 0; j < lon; j++) {
-    const vec3 q[4] = {pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)};
-    vec3 n = glm::cross(q[1] - q[0], q[2] - q[0]) + glm::cross(q[2] - q[0], q[3] - q[0]);
-    if (glm::dot(n, n) < 1e-10f) continue;
-    n = glm::normalize(n);
-    const vec3 out = (q[0] + q[1] + q[2] + q[3]) * 0.25f - ctr;
-    if (glm::dot(n, out) < 0) n = -n;
-    const float up = n.y * 0.5f + 0.5f;
-    const vec2 uv = pal.at(std::clamp(0.18f + 0.62f * up + (h01(wx + i, wy + j, wz, 80) - 0.5f) * 0.16f, 0.f, 1.f));
-    const float sh = std::clamp(n.y >= 0 ? 0.8f + 0.2f * n.y : 0.8f + 0.3f * n.y, 0.45f, 1.f);
-    MV v[4];
-    for (int k = 0; k < 4; k++) v[k] = {q[k], uv, sky, bl, sh, Sway::Leaves};
-    const vec3 wn = glm::cross(v[1].p - v[0].p, v[2].p - v[0].p);
-    if (glm::dot(wn, out) < 0) std::swap(v[1], v[3]);
-    c.quad(d, v, tile, NORMAL_NONE, mat);
+  vec3 outw(0);
+  for (int f = 0; f < 6; f++) {
+    const int ax = x + NX[f], ay = y + NY[f], az = z + NZ[f];
+    const BlockId nb = c.at(ax, ay, az);
+    if (!R.tLeaves[nb] && !c.fillsCell(ax, ay, az)) outw += vec3((float)NX[f], (float)NY[f], (float)NZ[f]);
+  }
+  if (glm::dot(outw, outw) > 1e-4f) outw = glm::normalize(outw);
+  const int sprigs = std::min(4, (c.opt.foliage >= 2 ? 2 : 1) + (open + 1) / 2), leavesPer = 5;
+  for (int s = 0; s < sprigs; s++) {
+    const vec3 ctr = mid + outw * 0.14f + vec3(h01(wx, wy, wz, 30 + s) - 0.5f, h01(wx, wy, wz, 40 + s) - 0.5f, h01(wx, wy, wz, 50 + s) - 0.5f) * 0.4f;
+    const float yaw0 = h01(wx, wy, wz, 9 + s) * TAU_F;
+    for (int j = 0; j < leavesPer; j++) {
+      const float yaw = yaw0 + TAU_F * j / leavesPer + (h01(wx + j, wy, wz + s, 60) - 0.5f) * 0.6f;
+      const float pitch = -0.35f + 1.05f * h01(wx, wy + j, wz + s, 61) + glm::dot(outw, vec3(0, 1, 0)) * 0.25f;   // (most of them up and out)
+      const vec3 dir(std::cos(yaw) * std::cos(pitch), std::sin(pitch), std::sin(yaw) * std::cos(pitch));
+      const float L = 0.34f + 0.15f * h01(wx + s, wy, wz + j, 62), W = L * (0.38f + 0.12f * h01(wx, wy + s, wz + j, 63));
+      vec3 side = glm::cross(dir, vec3(0, 1, 0));
+      if (glm::dot(side, side) < 1e-4f) side = vec3(1, 0, 0);
+      side = glm::normalize(side);
+      const vec3 base = ctr + dir * 0.03f, m = ctr + dir * (L * 0.42f), tip = ctr + dir * L;
+      // (its own window of the picture: a leaf's worth of it, a different one each leaf)
+      const float u0 = 0.5f * h01(wx + j, wy + s, wz, 64), v0 = 0.5f * h01(wx, wy + j, wz + s, 65), us = 0.5f;
+      const float up = std::clamp(0.5f + 0.5f * glm::normalize(glm::cross(side, dir)).y, 0.f, 1.f);
+      const float sh = 0.72f + 0.28f * (0.5f + 0.5f * dir.y) * (0.6f + 0.4f * up);
+      MV v[4] = {{base, {u0 + us * 0.5f, v0 + us}, sky, bl, sh, Sway::Leaves}, {m + side * W, {u0 + us, v0 + us * 0.55f}, sky, bl, sh, Sway::Leaves},
+                 {tip, {u0 + us * 0.5f, v0}, sky, bl, sh, Sway::Leaves}, {m - side * W, {u0, v0 + us * 0.55f}, sky, bl, sh, Sway::Leaves}};
+      c.quad2(d, v, tile, NORMAL_NONE, mat);
+    }
   }
   c.tint = 0xFFFFFF; c.tintKind = 0;
   (void)meta;
