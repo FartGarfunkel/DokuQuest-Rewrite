@@ -1198,6 +1198,11 @@ bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out) {
   return true;
 }
 int shipRepairsDone(Level& lv) { return shipLevel(lv); }
+bool shipNewcomerSpot(Level& lv, int& realm, vec3& at) {
+  if (!shipWorld(lv)) return false;
+  realm = REALM_SHIP; at = padStand(lv);
+  return true;
+}
 bool shipPowered(Level& lv) { return shipPower(lv); }
 
 // ---- for testing (sim/ship_debug.cpp: /ship, and the computer's DEBUG page in creative) ----
