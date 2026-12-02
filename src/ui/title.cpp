@@ -60,8 +60,11 @@ static bool glassTab(const char* label, ImVec2 p, float w, float h, float slide,
   return hit;
 }
 
+class TitleScreen;
+static TitleScreen* g_title = nullptr;   // (the title open now: its view drawn behind the menus over it)
 class TitleScreen : public Screen {
 public:
+  ~TitleScreen() override { if (g_title == this) g_title = nullptr; }
   const char* id() const override { return "title"; }
   bool showsWorld() const override { return false; }
   bool pausesGame() const override { return false; }
@@ -70,6 +73,7 @@ public:
   float slide[6] = {};
   bool focusPending = true, newsChecked = false; double newsAt = -1;
   void onOpen(App& a) override {
+    g_title = this;
     splash = SPLASHES[(size_t)(unixMillis() / 7) % (sizeof SPLASHES / sizeof SPLASHES[0])];
     if (!a.session) {
       MenuPlace mp = lastMenuPlace(a.savesDir(), a.settings.playerName);
@@ -201,5 +205,9 @@ public:
 };
 
 std::unique_ptr<Screen> makeTitleScreen() { return std::make_unique<TitleScreen>(); }
+void drawTitleBackdrop(App& a) {
+  if (!g_title || a.session || a.topScreen() == g_title || !g_title->scene.ok()) return;
+  g_title->scene.render(a);
+}
 
 } // namespace dq

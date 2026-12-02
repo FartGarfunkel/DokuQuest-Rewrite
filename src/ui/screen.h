@@ -29,6 +29,9 @@ public:
 
 // Built-in screen factories (implemented in ui/*.cpp)
 std::unique_ptr<Screen> makeTitleScreen();
+// the title's live view (render/menu_scene.h) drawn behind a menu opened from the title (the worlds, Options...: their
+// glass over it); nothing in a world or with the title itself on top (it draws its own)
+void drawTitleBackdrop(App& a);
 std::unique_ptr<Screen> makePauseScreen();
 // the voxel character creator and the skin editor (ui/creator_screen.cpp, ui/skineditor_screen.cpp)
 std::unique_ptr<Screen> makeCreatorScreen();

@@ -169,6 +169,15 @@ std::vector<LayoutIssue> layoutIssues(ImGuiContext* ctx, ImDrawData* dd, ImVec2 
   return out;
 }
 
+namespace { bool g_mainAsked = false, g_mainDone = false; std::vector<std::string> g_mainIssues; }
+void layoutAskMain() { g_mainAsked = true; g_mainDone = false; }
+void layoutAfterRender(ImDrawData* dd, ImVec2 size) {
+  if (!g_mainAsked) return;
+  g_mainAsked = false; g_mainDone = true; g_mainIssues.clear();
+  for (const LayoutIssue& i : layoutIssues(ImGui::GetCurrentContext(), dd, ImVec2(0, 0), size)) g_mainIssues.push_back(layoutIssueLine(i));
+}
+bool layoutMainFound(std::vector<std::string>& issues) { if (!g_mainDone) return false; issues = g_mainIssues; return true; }
+
 std::string layoutIssueLine(const LayoutIssue& i) {
   char buf[96]; std::snprintf(buf, sizeof buf, " at %.0f,%.0f..%.0f,%.0f", i.a.x, i.a.y, i.b.x, i.b.y);
   return i.kind + ": \"" + i.text + "\"" + buf;

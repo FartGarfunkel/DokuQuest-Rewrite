@@ -105,10 +105,18 @@ const ClassicTex& classicTex() {
 }
 }
 
+// the scroll bars of a paged screen: the launcher's black and grey, or the tablet's glass (pushed: popped with the screen's colours)
+static void pushScrollColours() {
+  const bool g = glassFlat();
+  ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, g ? IM_COL32(4, 24, 56, 90) : IM_COL32(0, 0, 0, 255));
+  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, g ? IM_COL32(90, 190, 255, 170) : IM_COL32(192, 192, 192, 255));
+  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, g ? IM_COL32(130, 215, 255, 210) : IM_COL32(212, 212, 212, 255));
+  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, g ? IM_COL32(170, 235, 255, 240) : IM_COL32(230, 230, 230, 255));
+}
 // the launcher's dirt (64 design pixels a tile, anchored to the screen), darkened by `dark` (0..1)
 void classicDirt(ImDrawList* dl, ImVec2 a, ImVec2 b, float tilePx, float dark) {
   if (b.x <= a.x || b.y <= a.y) return;
-  if (onGlass()) return;   // (on the tablet: the glass is the background)
+  if (onGlass()) return;   // (on the tablet the glass is the background; a flat menu in the glass draws its screen of it whole: Paged::drawBands, beginPlain, Panel::begin)
   const ClassicTex& t = classicTex();
   dl->AddImage((ImTextureID)(intptr_t)t.dirt, a, b, ImVec2(a.x / tilePx, a.y / tilePx), ImVec2(b.x / tilePx, b.y / tilePx));
   if (dark > 0) dl->AddRectFilled(a, b, IM_COL32(0, 0, 0, (int)(dark * 255)));
@@ -156,7 +164,7 @@ bool classicButton(const char* lbl, ImVec2 size, bool disabled, FontId f) {
                  : disabled ? IM_COL32(160, 160, 160, 255) : hot ? IM_COL32(255, 255, 160, 255) : IM_COL32(224, 224, 224, 255);
   ImVec2 ts = textSize(f, tx.c_str());
   ImVec2 tp(std::floor((a.x + b.x - ts.x) * 0.5f), std::floor((a.y + b.y - ts.y) * 0.5f) - 1);
-  text(dl, f, ImVec2(tp.x + w2 * 0.75f, tp.y + w2 * 0.75f), IM_COL32(56, 56, 56, 255), tx.c_str());
+  if (!onGlass()) text(dl, f, ImVec2(tp.x + w2 * 0.75f, tp.y + w2 * 0.75f), IM_COL32(56, 56, 56, 255), tx.c_str());   // (on the glass the writing's own soft shadow: ui/theme.cpp text)
   text(dl, f, tp, tc, tx.c_str());
   if (clicked) playClick();
   return clicked;
@@ -206,6 +214,12 @@ void tooltipBox(ImDrawList* dl, ImVec2 p, const std::string& t, float maxW) {
   p.x = std::min(p.x, io.x - ts.x - pad * 2 - 4 * z); p.y = std::min(p.y, io.y - ts.y - pad * 2 - 4 * z);
   p.x = std::max(p.x, 2 * z); p.y = std::max(p.y, 2 * z);
   ImVec2 b(p.x + ts.x + pad * 2, p.y + ts.y + pad * 2);
+  if (onGlass()) {   // (the tablet's glass: a deep pane with its lit edge, as its own tips)
+    dl->AddRectFilled(p, b, IM_COL32(4, 22, 52, 236), 5 * z);
+    glowRect(dl, p, b, 5 * z, IM_COL32(120, 220, 255, 220), std::max(1.f, z), 2.f * z);
+    text(dl, F_BODY, ImVec2(p.x + pad, p.y + pad), GLASS_TEXT, t.c_str(), maxW);
+    return;
+  }
   dl->AddRectFilled(p, b, IM_COL32(16, 0, 16, 240));
   float bw = std::max(1.f, 1.5f * z);
   dl->AddRectFilledMultiColor(ImVec2(p.x + bw, p.y + bw), ImVec2(p.x + 2 * bw, b.y - bw), IM_COL32(80, 0, 255, 80), IM_COL32(80, 0, 255, 80), IM_COL32(40, 0, 127, 80), IM_COL32(40, 0, 127, 80));
@@ -297,10 +311,7 @@ void Paged::begin(App& a, const char* id, const std::string& title, const std::v
   ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, 0);
   ImGui::PushStyleColor(ImGuiCol_WindowBg, 0);
   ImGui::PushStyleColor(ImGuiCol_ChildBg, 0);
-  ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, IM_COL32(0, 0, 0, 255));
-  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, IM_COL32(192, 192, 192, 255));
-  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, IM_COL32(212, 212, 212, 255));
-  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, IM_COL32(230, 230, 230, 255));
+  pushScrollColours();
   ImGui::Begin(id, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove |
     ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus);
   ImGui::PushFont(font(F_MID));
@@ -363,15 +374,15 @@ void Paged::beginPlain(App& a, const char* id, const std::string& title) {
   ImGui::PushStyleVar(ImGuiStyleVar_ScrollbarRounding, 0);
   ImGui::PushStyleColor(ImGuiCol_WindowBg, 0);
   ImGui::PushStyleColor(ImGuiCol_ChildBg, 0);
-  ImGui::PushStyleColor(ImGuiCol_ScrollbarBg, IM_COL32(0, 0, 0, 255));
-  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrab, IM_COL32(192, 192, 192, 255));
-  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabHovered, IM_COL32(212, 212, 212, 255));
-  ImGui::PushStyleColor(ImGuiCol_ScrollbarGrabActive, IM_COL32(230, 230, 230, 255));
+  pushScrollColours();
   ImGui::Begin(id, nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoMove |
     ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoBringToFrontOnFocus);
   ImGui::PushFont(font(F_MID));
   ImDrawList* dl = ImGui::GetWindowDrawList();
-  menuDirt(dl, ImVec2(0, 0), ImVec2(W, H), 32 * U, IM_COL32(64, 64, 64, 255));
+  if (glassFlat()) {   // (the tablet's glass: one screen of it over the world or the title's view)
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 8, 22, 110));
+    glassScreen(dl, ImVec2(std::round(4 * U), std::round(4 * U)), ImVec2(W - std::round(4 * U), H - std::round(4 * U)), 8 * U);
+  } else menuDirt(dl, ImVec2(0, 0), ImVec2(W, H), 32 * U, IM_COL32(64, 64, 64, 255));
   ImVec2 ts = textSize(F_BIG, title.c_str());
   shadowText(dl, F_BIG, ImVec2(std::round(W * 0.5f - ts.x * 0.5f), std::round(20 * U - ts.y * 0.5f)), C_WHITE, title.c_str());
 }
@@ -397,6 +408,19 @@ void Paged::takeFocus() {
 void Paged::drawBands(App& app) {
   ImDrawList* dl = ImGui::GetWindowDrawList();
   const float U = unit, tile = 32 * U;
+  if (glassFlat()) {   // the tablet's glass: one screen of it, the title over its top band, lit rules between the bands
+    const float m = std::round(4 * U);
+    dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(0, 8, 22, 110));
+    glassScreen(dl, ImVec2(m, m), ImVec2(W - m, H - m), 8 * U);
+    auto rule = [&](float y) {
+      dl->AddRectFilledMultiColor(ImVec2(m + 8 * U, y), ImVec2(W * 0.5f, y + std::max(1.f, U * 0.5f)), IM_COL32(110, 210, 255, 0), IM_COL32(110, 210, 255, 170), IM_COL32(110, 210, 255, 170), IM_COL32(110, 210, 255, 0));
+      dl->AddRectFilledMultiColor(ImVec2(W * 0.5f, y), ImVec2(W - m - 8 * U, y + std::max(1.f, U * 0.5f)), IM_COL32(110, 210, 255, 170), IM_COL32(110, 210, 255, 0), IM_COL32(110, 210, 255, 0), IM_COL32(110, 210, 255, 170));
+    };
+    rule(top); rule(bottom);
+    if (leftW > 0) dl->AddRectFilledMultiColor(ImVec2(leftW + 4 * U, top + 6 * U), ImVec2(leftW + 4 * U + std::max(1.f, U * 0.5f), bottom - 6 * U), IM_COL32(110, 210, 255, 40), IM_COL32(110, 210, 255, 40), IM_COL32(110, 210, 255, 140), IM_COL32(110, 210, 255, 140));
+    (void)tile; (void)app;
+    return;
+  }
   {   // the launcher's dirt in and out of a world (the Options tab look)
     menuDirt(dl, ImVec2(0, top), ImVec2(W, bottom), tile, IM_COL32(32, 32, 32, 255));
     menuDirt(dl, ImVec2(0, 0), ImVec2(W, top), tile, IM_COL32(64, 64, 64, 255));
