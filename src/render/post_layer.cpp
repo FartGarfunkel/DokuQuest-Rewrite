@@ -20,6 +20,7 @@
 //  * the built-in shader levels (Settings > Shaders: off, low, medium, high, ultra; assets/shaders/post.glsl):
 //    a film grade and vignette, then bloom, then sun rays and sharpening. These run after the hand.
 //    The pack's #version 120 GLSL is brought up to 330 core here (texture2D, varying, gl_FragData, gl_TexCoord, ftransform...).
+#include "render/eye_exposure.h"
 #include "client/session.h"
 #include "sim/celestial.h"
 #include "render/item_layers.h"
@@ -3434,6 +3435,7 @@ private:
 
 // Built-in grade, bloom and sun rays. After the hand, so the arm is in the picture. The pack is not:
 // it has already drawn underneath the arm.
+EyeExposure g_eyeExposure;   // (render/eye_exposure.h)
 class GradeLayer : public RenderLayer {
 public:
   const char* name() const override { return "grade"; }
@@ -3460,6 +3462,7 @@ private:
   static constexpr int NB = 5;   // the bloom chain: half, quarter, ... a thirty-second of the screen
   Target scene, bloom[NB], lum, expA, expB;
   bool expFlip = false, expFresh = true; double lastT = -1;
+  GLuint expPbo[2] = {0, 0}; bool expPboUsed[2] = {false, false}; int expPboI = 0;   // (the exposure read back a frame late)
   void tri() { glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, 3); }
   void run(GameSession& s, const FrameCtx& f, int level, const GLint* vp, GLint outFbo) {
     if (!tried) { tried = true; post = std::make_unique<Shader>(); if (!post->load("post.glsl", "post.glsl")) post.reset(); }
@@ -3523,8 +3526,22 @@ private:
       post->set("uStep", 7); post->set("uLumLod", 6.f); post->set("uExpMax", EXPMAX[level]);
       post->set("uAdapt", 1.f - std::exp(-dt * 1.4f));
       tri();
+      {   // the exposure for the rest of the game (render/eye_exposure.h): this frame's into one buffer, the last one's out of the other
+        if (!expPbo[0]) { glGenBuffers(2, expPbo); for (GLuint b : expPbo) { glBindBuffer(GL_PIXEL_PACK_BUFFER, b); glBufferData(GL_PIXEL_PACK_BUFFER, 16, nullptr, GL_STREAM_READ); } }
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, expPbo[expPboI]);
+        glReadPixels(0, 0, 1, 1, GL_RGBA, GL_FLOAT, nullptr);
+        expPboUsed[expPboI] = true;
+        const int other = expPboI ^ 1;
+        if (expPboUsed[other]) {
+          glBindBuffer(GL_PIXEL_PACK_BUFFER, expPbo[other]);
+          if (const float* v = (const float*)glMapBufferRange(GL_PIXEL_PACK_BUFFER, 0, 16, GL_MAP_READ_BIT)) { if (v[0] > 0.1f && v[0] < 8.f) g_eyeExposure.now = v[0]; glUnmapBuffer(GL_PIXEL_PACK_BUFFER); }
+        }
+        glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+        expPboI = other;
+        g_eyeExposure.on = true; g_eyeExposure.hi = EXPMAX[level]; g_eyeExposure.lo = 0.82f;
+      }
       glActiveTexture(GL_TEXTURE2); glBindTexture(GL_TEXTURE_2D, to.tex);
-    } else expFresh = true;
+    } else { expFresh = true; g_eyeExposure.on = false; g_eyeExposure.now = 1; }
     // ---- where the sun is on the screen (sun rays, the lens flare) ----
     float rays = 0, flare = 0; vec2 sunUV(0.5f);
     const SkyEnv& env = skyOf(f);
@@ -3569,6 +3586,7 @@ private:
   }
 };
 
+const EyeExposure& eyeExposure() { return g_eyeExposure; }
 void registerPostLayer() {
   registerRenderLayer([](GameSession&) { return std::make_shared<PostLayer>(); });
   registerRenderLayer([](GameSession&) { return std::make_shared<GradeLayer>(); });

@@ -5,6 +5,7 @@
 #include "sim/content.h"
 #include "sim/village_life.h"
 #include "sim/ship.h"
+#include "sim/ship_fly.h"
 #include "sim/station_kind.h"
 #include "sim/commands.h"
 #include "gen/space_bodies.h"
@@ -324,8 +325,10 @@ bool wayFitGate(World& w, WayStone& s) {
   return true;
 }
 
-std::string wayCanPlace(Level& lv, const Player& p, int realm, ivec3 pos, int facing) {
-  (void)p;
+namespace { std::string canPlaceAt(Level& lv, int realm, ivec3 pos, int facing); }
+std::string wayCanPlace(Level& lv, const Player& p, int realm, ivec3 pos, int facing) { (void)p; return canPlaceAt(lv, realm, pos, facing); }
+namespace {
+std::string canPlaceAt(Level& lv, int realm, ivec3 pos, int facing) {
   if (facing >= 0) if (World* w = lv.worldIfOpen(realm)) if (w->isLoaded(pos.x, pos.y, pos.z)) {
     int sd = 1, sz = 0;
     if (!wayGateRoom(*w, pos, facing, sd, sz)) return "No room for its gate here: it opens beside the stone or before it, 2 blocks wide and 3 tall";
@@ -339,6 +342,7 @@ std::string wayCanPlace(Level& lv, const Player& p, int realm, ivec3 pos, int fa
   if (wayStationStone(lv, realm, st) && near(st)) return "The station's own waystone stands too near";
   return "";
 }
+}  // namespace
 
 std::string wayPlaced(Level& lv, Player& p, ivec3 pos) {
   World& w = lv.world(p.realm);
@@ -455,6 +459,111 @@ bool wayOpenGate(Level& lv, Player& p, const std::string& hereId, const std::str
   return true;
 }
 
+// ---------------------------------------------------------------------------------------------------- the ship comes along
+namespace { WayShipHook& shipHook() { static WayShipHook h; return h; } }
+void setWayShipHook(WayShipHook h) { shipHook() = std::move(h); }
+
+bool wayShipFollow(Level& lv, Player& p, const WayStone& to, std::string* said) {
+  std::string w;
+  auto out = [&](bool moved, const std::string& m) { if (said) *said = m; if (!m.empty()) toast(lv, p, m, moved ? "good" : ""); return moved; };
+  if (lv.isRemote() || to.realm == REALM_SHIP) return false;   // (aboard it already)
+  if (shipHook() && shipHook()(lv, p, to, w)) return out(true, w);   // (their own ship: a traveller's)
+  if (!lv.info.data.is_object() || !lv.info.data.contains("ship") || !lv.info.data["ship"].is_object()) return false;   // (no ship in this world)
+  const bool station = isStationRealm(to.realm);
+  const bool world = to.realm == REALM_MAIN ? to.place == "home" : bodyOfRealm(to.realm) != nullptr;
+  if (!station && !world) return out(false, "Your ship can't follow you there: it stays where it is");
+  for (Player* o : levelPlayers(lv, true)) if (o != &p && o->realm == REALM_SHIP && !o->dead) return out(false, "Your ship stays where it is: " + o->name + " is aboard");
+  if (!shipFlyable(lv, &w)) return out(false, "Your ship stays where it is: " + w);
+  const glm::dvec3 here = glm::dvec3(to.pos) + glm::dvec3(0.5, 0, 0.5);
+  if (station) {
+    if (shipOrbitKey(lv) == to.place && shipPoseOf(lv).mode == FlyMode::Orbit) return false;   // (docked there already)
+    json& rec = lv.info.data["ship"];
+    rec["orbit"] = to.place; rec.erase("travel");
+    shipFlightToOrbit(lv);   // (docked: on the build pad, sim/ship_workshop.h)
+    galaxyMarkVisited(objAt(lv.info.data, "galaxy"), wayStarOfPlace(lv, to.place), lv.info.day);
+    DQ_LOG("waystone hop: the ship docks at %s with %s", to.place.c_str(), p.name.c_str());
+    return out(true, "Your ship came with you: it's docked on the pad");
+  }
+  // a world: already standing (or coming down) in it near the stone, it stays; else it comes down by the stone, out in front of
+  // it where the gate isn't (the landing finder spirals out from there to a flat clear spot)
+  const ShipPose& s = shipPoseOf(lv);
+  if ((s.mode == FlyMode::Landed || s.mode == FlyMode::Air) && s.realm == to.realm && glm::length(glm::dvec2(s.p.x - here.x, s.p.z - here.z)) < 160) return false;
+  const vec3 f = wayFront(to.facing);
+  const glm::dvec3 at = here + glm::dvec3(f.x, 0, f.z) * 26.0;
+  if (!shipFlightTouchdown(lv, to.place, at.x, at.z, true, &w)) return out(false, "Your ship can't follow you there: " + w);
+  galaxyMarkVisited(objAt(lv.info.data, "galaxy"), wayStarOfPlace(lv, to.place), lv.info.day);
+  DQ_LOG("waystone hop: the ship comes down at %s (%.0f, %.0f) with %s", to.place.c_str(), at.x, at.z, p.name.c_str());
+  return out(true, "Your ship came with you: it's coming down by the waystone");
+}
+
+// ---------------------------------------------------------------------------------------------------- refits
+std::vector<WayStone> wayShipStones(Level& lv) {
+  std::vector<WayStone> out;
+  for (auto& [id, r] : netRec(lv).items()) if (r.is_object() && r.value("r", 0) == REALM_SHIP) out.push_back(fromJson(id, r));
+  return out;
+}
+
+void wayAfterShipRefit(Level& lv, const std::vector<WayStone>& before, int z0, int dz) {
+  if (before.empty() || lv.isRemote()) return;
+  World& w = lv.world(REALM_SHIP);
+  const Registry& R = reg();
+  auto tell = [&](const WayStone& s, const std::string& m) {
+    for (Player* p : levelPlayers(lv, true)) if (p->realm == REALM_SHIP || p->name == s.owner) toast(lv, *p, m, "warn");
+    DQ_LOG("ship refit: %s: %s", s.id.c_str(), m.c_str());
+  };
+  auto clearCell = [&](ivec3 q) { const BlockId b = w.getBlock(q.x, q.y, q.z); if (b == stoneBlock() || b == topBlock()) { w.setBlock(q.x, q.y, q.z, AIR, 0, SetFlags::Urgent); w.setBlockEntity(q.x, q.y, q.z, json()); } };
+  for (WayStone s : before) {
+    // where its row went (a module in: the rows aft of it moved aft; out: moved fore, the module's own rows gone)
+    ivec3 q = s.pos;
+    if (dz > 0 && s.pos.z >= z0) q.z += dz;
+    if (dz < 0 && s.pos.z >= z0) q.z += dz;
+    const bool lostRow = dz < 0 && s.pos.z >= z0 + dz && s.pos.z < z0;
+    json* e = w.blockEntity(q.x, q.y, q.z);
+    const bool standing = !lostRow && w.getBlock(q.x, q.y, q.z) == stoneBlock() && e && e->is_object() && e->value("wayId", std::string()) == s.id;
+    for (std::string k = wayGateAt(lv, s.id); !k.empty(); k = wayGateAt(lv, s.id)) wayCloseGate(lv, k);   // (its gate's ends were where it stood)
+    if (standing) {
+      if (w.getBlock(q.x, q.y + 1, q.z) != topBlock()) wayGrowTop(w, q.x, q.y, q.z);
+      WayStone n = s; n.pos = q;
+      if (w.getBlock(q.x, q.y + 1, q.z) == topBlock() && wayFitGate(w, n)) {
+        wayRegister(lv, n);
+        if (q != s.pos) DQ_LOG("ship refit: %s moved with its row to %d %d %d", s.id.c_str(), q.x, q.y, q.z);
+        continue;
+      }
+    }
+    // its cell taken, or no room left for its gate: set down again nearby, else back to its owner
+    clearCell(q); clearCell(q + ivec3(0, 1, 0)); clearCell(s.pos); clearCell(s.pos + ivec3(0, 1, 0));
+    netRec(lv).erase(s.id);   // (out of the spacing check while a new spot is found)
+    float best = 1e9f; ivec3 at(0); int facing = s.facing;
+    for (int dy = -2; dy <= 2; dy++) for (int dzz = -14; dzz <= 14; dzz++) for (int dx = -14; dx <= 14; dx++) {
+      const ivec3 c = q + ivec3(dx, dy, dzz);
+      const float d = std::sqrt((float)(dx * dx + dzz * dzz)) + std::abs(dy) * 2.f;
+      if (d >= best) continue;
+      const BlockId a = w.getBlock(c.x, c.y, c.z), b = w.getBlock(c.x, c.y + 1, c.z), fl = w.getBlock(c.x, c.y - 1, c.z);
+      if ((a && !R.tReplaceable[a]) || (b && !R.tReplaceable[b]) || !fl || !R.tSolid[fl]) continue;
+      for (int k = 0; k < 4; k++) {
+        const int f = (s.facing + k) & 3;
+        if (!canPlaceAt(lv, REALM_SHIP, c, f).empty()) continue;
+        best = d; at = c; facing = f; break;
+      }
+    }
+    if (best < 1e8f) {
+      w.setBlock(at.x, at.y, at.z, stoneBlock(), (u8)facing, SetFlags::Urgent);
+      w.setBlock(at.x, at.y + 1, at.z, topBlock(), (u8)facing, SetFlags::Urgent);
+      w.setBlockEntity(at.x, at.y, at.z, {{"type", "waystone"}, {"wayId", s.id}, {"name", s.name}});
+      WayStone n = s; n.pos = at; n.facing = facing;
+      wayFitGate(w, n);
+      wayRegister(lv, n);
+      tell(s, "The refit needed the ship's waystone's spot: it stands " + std::to_string((int)std::lround(best)) + " blocks from there now");
+      continue;
+    }
+    wayForget(lv, s.id);
+    bool given = false;
+    for (Player* p : levelPlayers(lv, true)) if (p->name == s.owner && !p->ghost) { giveOrDrop(lv, *p, ItemStack("waystone", 1)); given = true; break; }
+    if (!given) dropItem(lv, REALM_SHIP, ItemStack("waystone", 1), vec3(q) + vec3(0.5f, 0.5f, 0.5f));
+    tell(s, given ? std::string("The refit left no room aboard for the ship's waystone: it's back in your bag") : std::string("The refit left no room aboard for the ship's waystone: it lies where it stood"));
+  }
+}
+
 void wayOpenOrSend(Level& lv, Player& p, const std::string& hereId, const std::string& toId) {
   if (lv.isRemote()) { contentAction(lv, p, "way", {{"op", "open"}, {"here", hereId}, {"to", toId}}); return; }
   wayOpenGate(lv, p, hereId, toId);
@@ -491,6 +600,7 @@ public:
   void tick(Level& l, double dt) override {
     applyGates(l);
     if (l.isRemote()) { learnStations(l, true); return; }
+    hops(l);
     // the gates: kept open while anyone is near either end
     std::vector<std::string> close;
     for (auto& [k, g] : gateRec(l).items()) {
@@ -540,6 +650,35 @@ private:
   double scanT = 0;
   std::map<std::string, std::string> applied;   // virtual portals set up from the gates' record (id -> its record)
   std::map<std::string, float> idle;            // each gate's seconds left with nobody near
+  std::map<u32, int> lastRealm;                 // each player's realm as last seen (a hop: it changed at a gate's far end)
+
+  // a player come through a gate into another realm (theirs changed, and they stand at the gate's end there): their ship
+  // follows (the host sees a guest's as well as its own players')
+  void hops(Level& l) {
+    std::map<u32, int> seen;
+    for (Player* p : levelPlayers(l, true)) {
+      seen[p->id] = p->realm;
+      auto it = lastRealm.find(p->id);
+      if (it == lastRealm.end() || it->second == p->realm) continue;
+      const int from = it->second;
+      for (auto& [k, g] : gateRec(l).items()) {
+        if (!g.is_object()) continue;
+        for (const char* e : {"a", "b"}) {
+          const char* o = e[0] == 'a' ? "b" : "a";
+          const json& P = g.value(std::string("p") + e, json());
+          if (g.value(std::string("r") + e, -1) != p->realm || g.value(std::string("r") + o, -1) != from || !P.is_array() || P.size() != 3) continue;
+          if (glm::distance(p->pos, vec3(P[0].get<float>(), P[1].get<float>(), P[2].get<float>())) > 5.f) continue;
+          WayStone to;
+          if (!wayStone(l, g.value(e, std::string()), to, p)) continue;
+          if (l.events) l.events->emit("wayHop", json::array({p->name, from, p->realm, to.id}));
+          wayShipFollow(l, *p, to);
+          goto next;
+        }
+      }
+      next:;
+    }
+    lastRealm = std::move(seen);
+  }
 
   // a station's waystone is in your network the first time you're aboard it (and in the world's)
   void learnStations(Level& l, bool remote) {
@@ -595,7 +734,7 @@ std::string wayCommand(CommandSource& src, const std::vector<std::string>& args)
   // the stone nearest you (within reach)
   auto nearest = [&](WayStone& out) {
     float best = 1e9f; bool got = false;
-    const float reach = sub == "front" || sub == "list" ? 96.f : 12.f;   // (front: walk up to the nearest in sight)
+    const float reach = sub == "front" || sub == "list" ? 96.f : 24.f;   // (front: walk up to the nearest in sight; the rest: the one you're by)
     auto consider = [&](const WayStone& s) { const float d = glm::distance(footOf(s), p->pos); if (s.realm == p->realm && d < best && d < reach) { best = d; out = s; got = true; } };
     for (auto& [id, r] : netRec(lv).items()) if (r.is_object()) consider(fromJson(id, r));
     WayStone st; if (wayStationStone(lv, p->realm, st)) consider(st);
@@ -645,6 +784,13 @@ std::string wayCommand(CommandSource& src, const std::vector<std::string>& args)
     WayStone s; wayStone(lv, wayStoneId(p->realm, at), s, p);
     return e.empty() ? "A waystone set down at " + std::to_string(at.x) + " " + std::to_string(at.y) + " " + std::to_string(at.z) + " (its gate " + (s.side == 0 ? "before it" : s.side > 0 ? "on its right" : "on its left") + (s.size ? ", compact)" : ")") : e;
   }
+  if (sub == "faceship") {   // turn to the world's ship where it stands in this world (playtests: the ship come along)
+    const ShipPose& sp = shipPoseOf(lv);
+    if ((sp.mode != FlyMode::Landed && sp.mode != FlyMode::Air) || sp.realm != p->realm) return "The ship isn't in this world";
+    const glm::dvec3 d = sp.p - glm::dvec3(p->pos);
+    p->yaw = (float)std::atan2(-d.x, -d.z); p->pitch = (float)std::atan2(d.y + 4, std::hypot(d.x, d.z)) * 0.5f;
+    return "Facing the ship, " + std::to_string((int)std::hypot(d.x, d.z)) + " blocks off (" + (sp.mode == FlyMode::Landed ? "landed" : "coming down") + ")";
+  }
   if (!atOne) return "No waystone near";
   if (sub == "open" && args.size() >= 2) {
     const auto D = wayDests(lv, *p, here.id);
@@ -689,7 +835,7 @@ std::string wayCommand(CommandSource& src, const std::vector<std::string>& args)
     if (PortalSystem* ps = portalSystem(lv)) ps->forget(p->id);
     return "Before " + here.name;
   }
-  return "Use: /way list | place | open <n|name> | close | approach [dist] | front";
+  return "Use: /way list | place | open <n|name> | close | approach [dist] | front | faceship";
 }
 
 }  // namespace
