@@ -7,6 +7,7 @@
 //     of thick blades, a fern is its whole picture as two thick crossed slabs, sugar cane real stalks, kelp a swaying stem with leaves;
 //   * vines and lily pads are voxel plates; settings.plantDetail decides near/all/off (flat planes).
 #include "render/mesh_ctx.h"
+#include "render/mesh_home_flora.h"
 #include "common/noise.h"
 #include <mutex>
 #include <atomic>
@@ -665,6 +666,7 @@ static void emitCrossBody(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, i
   const BlockDef& self = c.R.block(id);
   const BlockTraits& T = traits(id);
   const std::string& key = self.key;
+  if (emitHomeFlora(c, d, id, x, y, z, meta)) return;   // the home world's small plants low-poly (render/mesh_home_flora.h)
   if (key == "sunflower" && (meta & 1)) emitSunflowerHead(c, d, x, y, z);
   float yy = (float)y;
   if (c.R.tShape[c.at(x, y - 1, z)] == ShapeKind::Path) yy -= 1 / 16.f;   // crops sit down into farmland
@@ -674,7 +676,7 @@ static void emitCrossBody(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, i
   // pointed dripstone: a column of them is one spike, its picture by where in the column each is: the tip at the
   // free end (a merged tip where it meets one from the other side), the frustum behind it, the base where it's fixed, the middle
   // between; up or down by the way it points (meta & 1 hanging). The pack's lone "pointed_dripstone" picture was a block of it.
-  if (key == "pointed_dripstone" && c.opt.detail) { emitDripstone(c, d, id, x, y, z, meta); return; }   // (a solid spike: render/mesh_plants.cpp emitDripstone)
+  if (key == "pointed_dripstone" && c.tiles && c.opt.foliage > 0) { emitDripstone(c, d, id, x, y, z, meta); return; }   // (a solid spike, near or far: render/mesh_plants.cpp emitDripstone)
   if (key == "pointed_dripstone") {
     const bool down = meta & 1; const int dir = down ? -1 : 1;
     auto same = [&](int yy2) { return c.at(x, yy2, z) == id && ((c.metaAt(x, yy2, z) & 1) != 0) == down; };
@@ -816,6 +818,7 @@ void emitCross(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y
 // vines (against their wall) and lily pads (flat on the water) as voxel plates
 bool emitVoxelLeafPlate(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z, u8 meta) {
   if (!c.tiles) return false;
+  if (emitHomeFlora(c, d, id, x, y, z, meta)) return true;   // (low-poly: render/mesh_home_flora.h)
   const BlockTraits& T = traits(id);
   int tile = c.R.block(id).faces[0];
   auto P = plantTemplate(c.tiles, tile);

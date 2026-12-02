@@ -426,11 +426,11 @@ void WeatherFxLayer::ambient(GameSession& s, WeatherSystem* W, double step) {
     int x = ifloor(p.x + (rnd() - 0.5f) * 34), y = ifloor(p.y + rnd() * 22 - 4), z = ifloor(p.z + (rnd() - 0.5f) * 34);
     BlockId id = w.getBlock(x, y, z);
     if (!R.tLeaves[id] || w.getBlock(x, y - 1, z) != AIR) continue;
-    if (rnd() > step * (3 + gust * 6)) continue;
+    if (rnd() > step * (1.2f + gust * 4)) continue;   // (a few: one now and then, not a snow of chips)
     float sp = strength * (0.9f + gust * 1.8f);
     Particle q; q.p = vec3(x + rnd(), y - 0.02f, z + rnd()); q.v = vec3(-std::sin(dir) * sp, -0.5f - rnd() * 0.3f, -std::cos(dir) * sp);
-    q.life = 7 + rnd() * 4; q.max = 11; q.size = 0.075f + rnd() * 0.03f; q.tile = (u16)P.tile(LEAF[id < leafTile.size() ? leafTile[id] : 0]);
-    q.light = w.getLight(x, y - 1, z); q.grav = 0.02f; q.flutter = 1.1f + gust; q.ph = rnd() * 6;
+    q.life = 7 + rnd() * 4; q.max = 11; q.size = 0.04f + rnd() * 0.016f; q.tile = (u16)P.tile(LEAF[id < leafTile.size() ? leafTile[id] : 0]);   // (small: a leaf, not a chip)
+    q.light = w.getLight(x, y - 1, z); q.grav = 0.06f; q.flutter = 1.3f + gust; q.ph = rnd() * 6;   // (always on its way down, fluttering)
     P.add(q);
   }
   if (gust > 0.3f && rnd() < step * gust * 3) {

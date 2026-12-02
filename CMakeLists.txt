@@ -489,6 +489,13 @@ add_executable(test_creature_integrity tools/test/creature_integrity_test.cpp)
 target_link_libraries(test_creature_integrity PRIVATE dqclient)
 add_test(NAME creature_integrity COMMAND test_creature_integrity)
 add_dependencies(test_creature_integrity dq_runtime_data)
+# the home world's small plants on the plant kit (tools/test/home_flora_test.cpp): every one meshed alone in the low-poly
+# facets of its own picture, on its ground, as tall as its kind, crops growing by stage, tinted, swaying; the flat cross
+# with foliage detail Low; no GL
+add_executable(test_home_flora tools/test/home_flora_test.cpp)
+target_link_libraries(test_home_flora PRIVATE dqclient)
+add_test(NAME home_flora COMMAND test_home_flora)
+add_dependencies(test_home_flora dq_runtime_data)
 # tools and weapons in the low-poly look (tools/test/lowpoly_tools_test.cpp): every kind builds low-poly within its budget,
 # in planes and bevels, painted from its picture; mixed tools' sections, hafts and gems; the voxel look unchanged; no GL
 add_executable(test_lowpoly_tools tools/test/lowpoly_tools_test.cpp)

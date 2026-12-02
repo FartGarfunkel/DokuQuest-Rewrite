@@ -129,9 +129,11 @@ vec3 curl(Plant& P, vec3 foot, vec3 dir, vec3 ax, float len, float curlA, float 
   return p;
 }
 
-// ---- the parts ----
+} // namespace
+
+// ---- the parts (okit: the home world's small plants are built from them too, render/mesh_home_flora.cpp) ----
 // a leaf of its kind from foot along dir (len long, w wide)
-void leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 foot, vec3 dir, float len, float w, PlaceRand R, int salt, bool sway) {
+void okit::leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 foot, vec3 dir, float len, float w, PlaceRand R, int salt, bool sway) {
   if (kind == "none") return;
   if (kind == "frond") {   // a stem up and out, curling over, leaflets down both sides
     vec3 p = foot, dd = dir;
@@ -145,13 +147,24 @@ void leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 foot, 
     }
     return;
   }
-  if (kind == "lump") { lumpBall(P, foot + dir * len, vec3(0.08f + 0.05f * R(salt)) * w, 2, 5, pal.at(0.45f), pal.at(0.65f), pal.at(0.85f), sway); return; }
+  if (kind == "lump") {
+    if (P.textured) {   // (the home world's: a little clump of leaves from its own picture, not a ball of one colour)
+      const vec3 c0 = foot + dir * len;
+      const float r = (0.08f + 0.05f * R(salt)) * w;
+      for (int j = 0; j < 4; j++) {
+        const float a = R(salt + j + 3) * TAU_F;
+        leafBlade(P, c0 - dir * (r * 0.4f), glm::normalize(dir * 0.6f + vec3(std::cos(a), 0.3f * R(salt + j + 9), std::sin(a))), r * 2.4f, r * 0.85f, 0.01f, pal.at(0.45f), pal.at(0.8f), sway);
+      }
+      return;
+    }
+    lumpBall(P, foot + dir * len, vec3(0.08f + 0.05f * R(salt)) * w, 2, 5, pal.at(0.45f), pal.at(0.65f), pal.at(0.85f), sway); return;
+  }
   if (kind == "broad") { leafBlade(P, foot, dir, len, 0.08f * w, 0.04f, pal.at(0.25f + 0.1f * R(salt)), pal.at(0.4f + 0.1f * R(salt + 1)), sway); return; }
   // a blade: narrow, the lighter colour toward its tip, some bent over
   leafBlade(P, foot, dir, len, (0.03f + 0.015f * R(salt)) * w, -0.06f * R(salt + 1), pal.at(0.3f + 0.3f * R(salt + 2)), pal.at(0.6f + 0.35f * R(salt + 3)), sway);
 }
 // a head of its kind at `at` (s: its size), on a stalk pointing along `up`
-void headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, vec3 up, float s, PlaceRand R, int salt, bool sway) {
+void okit::headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, vec3 up, float s, PlaceRand R, int salt, bool sway) {
   if (kind == "none" || kind.empty()) return;
   if (kind == "flower") {
     for (int i = 0; i < 5; i++) { const float pa = R(salt) * TAU_F + TAU_F * i / 5; leafBlade(P, at, glm::normalize(vec3(std::cos(pa), 0.35f, std::sin(pa)) + up * 0.2f), (0.1f + 0.03f * R(salt + 1)) * s, 0.045f * s, 0.02f * s, pal.vivid, pal.at(0.9f), sway); }
@@ -169,10 +182,20 @@ void headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, ve
     for (int i = 0; i < N; i++) {
       const float a0 = TAU_F * i / N + tw, a1 = TAU_F * (i + 1) / N + tw;
       auto rg = [&](float a, float rr, float yy) { return at + vec3(std::cos(a) * rr, yy * s, std::sin(a) * rr); };
-      const vec3 rim[4] = {rg(a0, Rc, -0.12f), rg(a1, Rc, -0.12f), rg(a1, Rc * 0.92f, 0.08f), rg(a0, Rc * 0.92f, 0.08f)}; P.face(rim, pal.at(0.7f), false);
-      const vec3 mid[4] = {rg(a0, Rc * 0.92f, 0.08f), rg(a1, Rc * 0.92f, 0.08f), rg(a1, Rc * 0.5f, 0.24f), rg(a0, Rc * 0.5f, 0.24f)}; P.face(mid, (i & 1) ? pal.vivid : pal.at(0.82f), false);
-      const vec3 crown[4] = {rg(a0, Rc * 0.5f, 0.24f), rg(a1, Rc * 0.5f, 0.24f), at + vec3(0, 0.3f * s, 0), at + vec3(0, 0.3f * s, 0)}; P.face(crown, pal.at(0.9f), false);
-      const vec3 gill[4] = {rg(a1, Rc, -0.12f), rg(a0, Rc, -0.12f), at + vec3(0, -0.02f, 0), at + vec3(0, -0.02f, 0)}; P.face(gill, pal.at(0.15f), false);
+      const vec3 rim[4] = {rg(a0, Rc, -0.12f), rg(a1, Rc, -0.12f), rg(a1, Rc * 0.92f, 0.08f), rg(a0, Rc * 0.92f, 0.08f)};
+      const vec3 mid[4] = {rg(a0, Rc * 0.92f, 0.08f), rg(a1, Rc * 0.92f, 0.08f), rg(a1, Rc * 0.5f, 0.24f), rg(a0, Rc * 0.5f, 0.24f)};
+      const vec3 crown[4] = {rg(a0, Rc * 0.5f, 0.24f), rg(a1, Rc * 0.5f, 0.24f), at + vec3(0, 0.3f * s, 0), at + vec3(0, 0.3f * s, 0)};
+      const vec3 gill[4] = {rg(a1, Rc, -0.12f), rg(a0, Rc, -0.12f), at + vec3(0, -0.02f, 0), at + vec3(0, -0.02f, 0)};
+      if (P.textured && P.win.x >= 0) {   // (the home world's: its cap seen from over it is its picture's cap, laid on)
+        auto uv = [&](vec3 p) { return vec2(P.win.x + (P.win.z - P.win.x) * std::clamp(0.5f + (p.x - at.x) / (2 * Rc), 0.f, 1.f),
+                                             P.win.y + (P.win.w - P.win.y) * std::clamp(0.5f + (p.z - at.z) / (2 * Rc), 0.f, 1.f)); };
+        for (const vec3* f : {rim, mid, crown, gill}) { const vec2 u[4] = {uv(f[0]), uv(f[1]), uv(f[2]), uv(f[3])}; P.faceUV(f, u, false); }
+        continue;
+      }
+      P.face(rim, pal.at(0.7f), false);
+      P.face(mid, (i & 1) ? pal.vivid : pal.at(0.82f), false);
+      P.face(crown, pal.at(0.9f), false);
+      P.face(gill, pal.at(0.15f), false);
     }
   } else if (kind == "crown") {   // a domed top (radius s) with a bloom
     lumpBall(P, at, vec3(s, 0.08f, s), 2, 8, pal.at(0.45f), pal.at(0.45f), pal.at(0.6f), false);
@@ -180,6 +203,7 @@ void headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, ve
   }
 }
 
+namespace {   // (the far worlds' trees: file-local, as on the main line)
 // ---- the far worlds' trees (tools/port/far_life.py): a trunk stacked a few blocks high, its bark the block's side picture
 // wrapped round it; at its top its branches, each ending in twigs that hold the leaves; the leaves are clumps of cards each
 // cut from the block's leaf picture (its top), never floating: every clump sits on a twig's end, every twig on a branch,
