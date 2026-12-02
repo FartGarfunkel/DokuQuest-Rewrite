@@ -35,6 +35,8 @@
 #include <cstring>
 #include <limits>
 #include <mutex>
+#include <unordered_map>
+#include "gen/far_sites.h"
 
 namespace dq {
 
@@ -288,6 +290,7 @@ public:
     plants(c, H, into);
     double HFa[16][16]; std::memcpy(HFa, HF, sizeof HFa);   // (an arena's floor flattens the land's own top under it)
     places(c, HFa);
+    sites(c);
     lair(c);
     landOf(c, HFa);   // (the smooth land fill: the ground near its height from its fraction; arches, blobs and hollows from their blocks)
   }
@@ -417,6 +420,12 @@ public:
             const int top = std::min(H[lz][lx] - 6, 250);
             if (top < 8) continue;
             for (int y = 4 + (int)(rnd() * (top - 4)); y < top; y++) if (open(lx, y, lz) && solid(lx, y - 1, lz)) { stand(f, lx, y, lz, h); break; }
+          } else if (f.on == 5) {   // the sea's floor: down through the water to the first ground, set there with the water kept round it
+            int y = topOf(lx, lz);
+            if (y < 0 || R.tLiquid[c.get(lx, y, lz)] != 1) continue;
+            while (y > 3 && R.tLiquid[c.get(lx, y, lz)] == 1) y--;
+            if (!solid(lx, y, lz) || R.tLiquid[c.get(lx, y + 1, lz)] != 1) continue;
+            c.set(lx, y + 1, lz, f.id, (u8)0x80);   // (waterlogged: world/shapes.h WLOG)
           } else if (f.on == 4) {   // under an island: the first rock over the open air above the deck
             int y = 3;
             while (y < 250 && c.get(lx, y, lz) != AIR) y++;
@@ -656,6 +665,69 @@ public:
     }
     padX = bx; padZ = bz;
   }
+  // ---- the places to find on a far world (gen/far_sites.h): any whose reach comes into this chunk, built as far as it does ----
+  const json* siteSpec() const {
+    if (!newLand || skyWorld()) return nullptr;
+    auto it = C.land.find("sites");
+    return it != C.land.end() && it->is_object() ? &*it : nullptr;
+  }
+  bool siteLand(int x, int z) const {   // (out of the sea, under no arch, not on a cliff)
+    ColumnSample s; sample(x, z, s);
+    if (s.floatBottom >= 0 || s.water >= 0 || s.height < 8 || s.height > 236) return false;
+    int dh = 0;
+    for (int k = 0; k < 8; k++) {
+      const double a = k * 0.785398;
+      ColumnSample q; sample(x + (int)std::lround(std::cos(a) * 5), z + (int)std::lround(std::sin(a) * 5), q);
+      if (q.water >= 0) return false;
+      dh = std::max(dh, std::abs(q.height - s.height));
+    }
+    return dh <= 4;
+  }
+  bool siteSeen(int x, int z) const {   // (from the landing ground: an eye over it to the mast's lamp, over the land between)
+    ColumnSample a, b; sample(padX, padZ, a); sample(x, z, b);
+    const double e = a.height + 2.6, t = b.height + 7.0, L = std::hypot((double)(x - padX), (double)(z - padZ));
+    const int n = std::max(4, (int)(L / 3));
+    for (int k = 1; k < n; k++) {
+      const double f = (double)k / n;
+      ColumnSample q; sample(padX + (int)std::lround((x - padX) * f), padZ + (int)std::lround((z - padZ) * f), q);
+      if (q.height + 0.5 > e + (t - e) * f) return false;
+    }
+    return true;
+  }
+  // (each place's answers kept: every chunk round a site asks the same few places again)
+  bool siteMemo(int x, int z, bool sight) const {
+    const u64 k = ((u64)(u32)x << 32) | (u32)z;
+    const u8 known = sight ? 4 : 1, yes = sight ? 8 : 2;
+    { std::lock_guard<std::mutex> lk(siteMx); auto it = siteMemoMap.find(k); if (it != siteMemoMap.end() && (it->second & known)) return (it->second & yes) != 0; }
+    const bool v = sight ? siteSeen(x, z) : siteLand(x, z);
+    std::lock_guard<std::mutex> lk(siteMx);
+    u8& m = siteMemoMap[k]; m |= known | (v ? yes : 0);
+    return v;
+  }
+  void sitesIn(int x0, int z0, int x1, int z1, std::vector<FarSite>& out) const override {
+    const json* S = siteSpec();
+    if (!S) return;
+    std::call_once(padOnce, [this] { findPad(); });
+    const std::function<bool(int, int)> seen = [this](int x, int z) { return siteMemo(x, z, true); };
+    farSitesIn(*S, padX, padZ, x0, z0, x1, z1, [this](int x, int z) { return siteMemo(x, z, false); }, out, &seen);
+  }
+  void sites(Chunk& c) const {
+    const json* S = siteSpec();
+    if (!S) return;
+    const int bx = c.cx * 16, bz = c.cz * 16;
+    std::vector<FarSite> v;
+    sitesIn(bx - FAR_SITE_REACH, bz - FAR_SITE_REACH, bx + 15 + FAR_SITE_REACH, bz + 15 + FAR_SITE_REACH, v);
+    if (v.empty()) return;
+    Put P{c, bx, bz};
+    SiteWriter W;
+    W.put = [&](int x, int y, int z, BlockId id, u8 m) { P.set(x, y, z, id, m); };
+    W.be = [&](int x, int y, int z, json e) { P.be(x, y, z, std::move(e)); };
+    W.ground = [&](int x, int z) { ColumnSample q; sample(x, z, q); return (int)q.height; };
+    W.get = [&](int x, int y, int z) -> BlockId { return P.in(x, z) && y >= 0 && y < 256 ? c.get(x - bx, y, z - bz) : AIR; };
+    W.seed = (u64)(u32)seed;
+    for (const FarSite& s : v) buildFarSite(s, *S, W);
+  }
+
   // ---- a boss's lair (gen/far_life.h): a ring of its world's spires and old bones round where it sleeps ----
   void lair(Chunk& c) const {
     const json& L = C.land;
@@ -748,10 +820,11 @@ private:
   BlockId deck = 0; double deckLevel = 92, deckAmp = 5, deckScale = 80;
   bool islands = false; int iCell = 72; double iChance = 0.8, iRMin = 9, iRMax = 24, iYMin = 108, iYMax = 168, iDepth = 1;
   std::vector<Flora> flora, decor, basics;
+  mutable std::mutex siteMx; mutable std::unordered_map<u64, u8> siteMemoMap;   // (sitesIn's answers by place)
   mutable std::once_flag padOnce; mutable int padX = 0, padZ = 0;   // (the landing ground: found once, the first time asked)
   static Flora floraOf(BlockId id, const json& f) {
     const std::string on = f.value("on", std::string("surface"));
-    Flora F{id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))};
+    Flora F{id, on == "ground" ? 1 : on == "cave" ? 2 : on == "crater" ? 3 : on == "under" ? 4 : on == "seabed" ? 5 : 0, f.value("per", 1.0), f.value("below", 999), std::max(1, f.value("cluster", 1))};
     if (f.contains("stack") && f["stack"].is_array() && f["stack"].size() == 2) { F.stackMin = std::max(1, f["stack"][0].get<int>()); F.stackMax = std::clamp(f["stack"][1].get<int>(), F.stackMin, 8); }
     if (f.contains("patch") && f["patch"].is_array() && f["patch"].size() == 2) { F.patchScale = f["patch"][0].get<double>(); F.patchMin = f["patch"][1].get<double>(); }
     F.above = f.value("above", 0); F.noCrater = f.value("noCrater", false);

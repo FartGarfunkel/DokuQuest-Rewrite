@@ -46,6 +46,7 @@ struct ScreenState {
   std::string note; double noteAt = -10;   // a word on the screen after a press ("COURSE SET")
   bool wantType = false;      // set by a pass: the PROG app's Type button (a pad's on-screen keyboard)
   int zoom = 0;               // STARS: how far out the map shows (0 the reach, 1 wider, 2 the widest)
+  int filter = 0;             // FAB: which kind of thing the list shows (its place in the kinds it has: 0 all)
 };
 SApp currentApp(const ScreenState& st);
 void screenAppStep(ScreenState& st, int dir);   // LB / RB

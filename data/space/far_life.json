@@ -691,6 +691,14 @@
   "far_ash_0",
   "far_ash_1"
  ],
+ "mires": [
+  "far_mire_0",
+  "far_mire_1",
+  "far_mire_2"
+ ],
+ "flats": {
+  "basalt": "far_basalt"
+ },
  "groundFor": {
   "grass": "turf",
   "moss": "moss",
@@ -1432,13 +1440,13 @@
    ],
    [
     "cow",
-    1.5,
+    0.6,
     "hide",
     "large"
    ],
    [
     "sheep",
-    1,
+    0.4,
     "fur",
     "medium"
    ],
@@ -1456,7 +1464,7 @@
    ],
    [
     "pig",
-    1,
+    0.4,
     "hide",
     "small"
    ],
@@ -1552,7 +1560,7 @@
   "hunter": [
    [
     "wolf",
-    3,
+    1,
     "fur",
     "medium"
    ],
@@ -1723,6 +1731,18 @@
     1,
     "scale",
     "tiny"
+   ],
+   [
+    "cubozoa",
+    1,
+    "membrane",
+    "small"
+   ],
+   [
+    "glow_squid",
+    1,
+    "membrane",
+    "small"
    ]
   ],
   "cave": [
@@ -1766,9 +1786,21 @@
    ],
    [
     "slime",
-    2,
+    1.5,
     "slime",
     "small"
+   ],
+   [
+    "gasbag_drifter",
+    2,
+    "membrane",
+    "medium"
+   ],
+   [
+    "aerwhale",
+    0.8,
+    "hide",
+    "large"
    ]
   ],
   "rooted": [
@@ -1800,6 +1832,10 @@
    ],
    "cave": [
     1,
+    1
+   ],
+   "drifter": [
+    0,
     1
    ]
   },
@@ -1880,7 +1916,7 @@
    ],
    "grazer": [
     1,
-    1
+    2
    ],
    "flyer": [
     1,
@@ -1974,17 +2010,29 @@
  },
  "parts": {
   "back": {
-   "none": 3,
+   "none": 2,
    "plates": 2,
    "spines": 2,
    "crystals": 1.2,
-   "sail": 0.6
+   "sail": 1,
+   "shell": 1
   },
   "crest": {
-   "none": 3,
+   "none": 2,
    "horns": 2,
-   "frill": 0.8,
-   "feelers": 0.8
+   "frill": 1.2,
+   "feelers": 0.8,
+   "eyestalks": 1,
+   "fin": 0.8
+  },
+  "face": {
+   "none": 3,
+   "tusks": 1.2,
+   "mandibles": 0.8
+  },
+  "tail": {
+   "none": 2.5,
+   "spikes": 1.5
   }
  },
  "sizes": {
@@ -2343,6 +2391,352 @@
    "dead": 1.5,
    "volcanic": 0.6,
    "crystal": 0.5
+  }
+ },
+ "recombine": {
+  "bodies": [
+   "gazelle",
+   "deer",
+   "moose",
+   "goat",
+   "camel",
+   "bison",
+   "elephant",
+   "boar",
+   "kangaroo",
+   "donkey",
+   "rabbit",
+   "armadillo",
+   "raccoon",
+   "mouse",
+   "panther",
+   "tiger",
+   "snow_leopard",
+   "brown_bear",
+   "polar_bear",
+   "crocodile",
+   "fox"
+  ],
+  "groups": {
+   "hoofed": [
+    "gazelle",
+    "deer",
+    "moose",
+    "goat",
+    "camel",
+    "bison",
+    "elephant",
+    "donkey",
+    "boar"
+   ],
+   "cat": [
+    "panther",
+    "tiger",
+    "snow_leopard",
+    "fox"
+   ],
+   "bear": [
+    "brown_bear",
+    "polar_bear"
+   ],
+   "small": [
+    "rabbit",
+    "armadillo",
+    "raccoon",
+    "mouse",
+    "kangaroo"
+   ],
+   "reptile": [
+    "crocodile"
+   ]
+  },
+  "head": 0.85,
+  "tail": 0.5,
+  "stilts": [
+   "gazelle",
+   "deer",
+   "camel",
+   "goat",
+   "donkey",
+   "moose"
+  ],
+  "stilt": 0.35,
+  "noHead": [
+   "elephant"
+  ],
+  "noTail": [
+   "crocodile",
+   "kangaroo",
+   "elephant"
+  ]
+ },
+ "sites": {
+  "cell": 168,
+  "margin": 30,
+  "chance": [
+   0.5,
+   0.62,
+   0.7,
+   0.75
+  ],
+  "found": 12,
+  "kinds": {
+   "outpost": 9,
+   "beacon": 7,
+   "depot": 5,
+   "monolith": 5,
+   "cave": 3,
+   "wreck": 3,
+   "pod": 2,
+   "crash": 1.5
+  },
+  "deadKinds": {
+   "monolith": 3
+  },
+  "first": {
+   "kind": "beacon",
+   "dist": [
+    46,
+    76
+   ]
+  },
+  "second": {
+   "dist": [
+    120,
+    230
+   ]
+  },
+  "kindsInfo": {
+   "outpost": {
+    "name": "Abandoned Outpost",
+    "loot": [
+     "far_abandoned_crate"
+    ],
+    "why": [
+     "A survey shelter, left in a hurry. Its locker is still shut.",
+     "Someone lived here once. The door was never closed."
+    ]
+   },
+   "beacon": {
+    "name": "Signal Beacon",
+    "loot": [],
+    "why": [
+     "A relay mast, still calling. Its console reads the signals it hears.",
+     "An old mast, its lamp still turning. Its console can find what else is out here."
+    ]
+   },
+   "depot": {
+    "name": "Supply Depot",
+    "loot": [
+     "crash_container_m",
+     "crash_container_s",
+     "crash_container_s"
+    ],
+    "why": [
+     "Cargo set down for a camp that never came.",
+     "A drop of supplies, sealed and waiting."
+    ]
+   },
+   "monolith": {
+    "name": "Monolith",
+    "loot": [
+     "far_abandoned_lootbox"
+    ],
+    "why": [
+     "A slab older than any map, its marks still lit. Something was left at its foot.",
+     "Ruins round a standing stone. Whoever raised it left an offering."
+    ]
+   },
+   "cave": {
+    "name": "Hidden Cache",
+    "loot": [
+     "far_abandoned_lootbox",
+     "crash_container_s"
+    ],
+    "why": [
+     "Someone dug in here to wait out the storms, and left their stores.",
+     "A hollow in the ground, lamps still lit below."
+    ]
+   },
+   "wreck": {
+    "name": "Probe Wreck",
+    "loot": [
+     "far_little_wreck"
+    ],
+    "why": [
+     "A survey probe broke up on landing. Its nav data may still read.",
+     "A little lander, burnt and broken. Its locker held."
+    ]
+   },
+   "pod": {
+    "name": "Drop Pod",
+    "loot": [
+     "far_drop_pod"
+    ],
+    "why": [
+     "A supply pod, dropped for someone who never came for it.",
+     "A pod came down here. Its hatch is open, its locker shut."
+    ]
+   },
+   "crash": {
+    "name": "Crash Site",
+    "loot": [
+     "crash_container_s",
+     "crash_container_s",
+     "crash_container_m"
+    ],
+    "why": [
+     "A ship came down hard here. Its cargo pods are still sealed.",
+     "Burnt furrows lead to a broken hull: its crew got out, its cargo did not."
+    ]
+   }
+  }
+ },
+ "tables": {
+  "far_abandoned_crate": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "item",
+     "chance": 50,
+     "ref": "a piece of tech to break down",
+     "item": "logic_core",
+     "min": 1,
+     "max": 1
+    },
+    {
+     "give": "item",
+     "chance": 50,
+     "ref": "salvaged data",
+     "item": "circuit_board",
+     "min": 1,
+     "max": 3
+    },
+    {
+     "give": "tech",
+     "chance": 50,
+     "ref": "a rolled tech module",
+     "target": "suit"
+    },
+    {
+     "give": "tech",
+     "chance": 15,
+     "ref": "a suit slot token (ours: a better suit module)",
+     "target": "suit",
+     "class": "B"
+    },
+    {
+     "give": "tech",
+     "chance": 15,
+     "ref": "a weapon slot token (ours: a better multitool module)",
+     "target": "tool",
+     "class": "B"
+    },
+    {
+     "give": "holdSlot",
+     "chance": 10,
+     "ref": "a ship slot token: the hold gains a slot",
+     "min": 1,
+     "max": 1
+    },
+    {
+     "give": "item",
+     "chance": 10,
+     "ref": "a locator to the next site",
+     "item": "far_locator",
+     "min": 1,
+     "max": 1
+    }
+   ]
+  },
+  "far_abandoned_lootbox": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "tech",
+     "chance": 50,
+     "ref": "a rolled tech module",
+     "target": "tool"
+    },
+    {
+     "give": "tech",
+     "chance": 15,
+     "ref": "a suit slot token (ours: a better suit module)",
+     "target": "suit",
+     "class": "B"
+    },
+    {
+     "give": "tech",
+     "chance": 10,
+     "ref": "a weapon slot token (ours: a better multitool module)",
+     "target": "tool",
+     "class": "B"
+    },
+    {
+     "give": "holdSlot",
+     "chance": 10,
+     "ref": "a ship slot token: the hold gains a slot",
+     "min": 1,
+     "max": 1
+    },
+    {
+     "give": "item",
+     "chance": 10,
+     "ref": "a locator to the next site",
+     "item": "far_locator",
+     "min": 1,
+     "max": 1
+    }
+   ]
+  },
+  "far_little_wreck": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "item",
+     "chance": 100,
+     "ref": "a piece of tech to break down",
+     "item": "logic_core",
+     "min": 1,
+     "max": 1
+    },
+    {
+     "give": "item",
+     "chance": 100,
+     "ref": "scrap goods",
+     "item": "ship_scrap",
+     "min": 2,
+     "max": 2
+    },
+    {
+     "give": "item",
+     "chance": 100,
+     "ref": "scrap tech",
+     "item": "circuit_board",
+     "min": 1,
+     "max": 1
+    },
+    {
+     "give": "item",
+     "chance": 50,
+     "ref": "a locator to the next site",
+     "item": "far_locator",
+     "min": 1,
+     "max": 1
+    }
+   ]
+  },
+  "far_drop_pod": {
+   "mode": "one",
+   "lines": [
+    {
+     "give": "tech",
+     "chance": 100,
+     "ref": "a suit slot token (ours: a better suit module)",
+     "target": "suit",
+     "class": "B"
+    }
+   ]
   }
  }
 }

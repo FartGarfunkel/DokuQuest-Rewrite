@@ -1,0 +1,53 @@
+{
+ "_doc": "What the asteroid fields' rocks give (tools/port/items_space.py; the rocks are the space-places stream's): by the rock's kind, item, how many (min, max) and how often (0-1). Cruise fuel from the common ice, metals by rarity (the reference's pale, yellow and white asteroid metals).",
+ "common": [
+  {
+   "item": "drift_silver",
+   "min": 3,
+   "max": 5,
+   "chance": 1
+  },
+  {
+   "item": "void_ice",
+   "min": 2,
+   "max": 4,
+   "chance": 0.5
+  }
+ ],
+ "fuel": [
+  {
+   "item": "void_ice",
+   "min": 3,
+   "max": 6,
+   "chance": 1
+  }
+ ],
+ "uncommon": [
+  {
+   "item": "drift_gold",
+   "min": 2,
+   "max": 4,
+   "chance": 1
+  },
+  {
+   "item": "drift_silver",
+   "min": 1,
+   "max": 3,
+   "chance": 0.5
+  }
+ ],
+ "rare": [
+  {
+   "item": "drift_platinum",
+   "min": 2,
+   "max": 4,
+   "chance": 1
+  },
+  {
+   "item": "drift_gold",
+   "min": 1,
+   "max": 2,
+   "chance": 0.5
+  }
+ ]
+}

@@ -32,6 +32,7 @@ import copy, json, pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import starting_system as SS
 import items_space_props as PROPS
+import money   # (one scale for the reference's money: tools/port/money.py)
 from PIL import Image
 
 TAG = 'itemsSpace'
@@ -78,9 +79,32 @@ HAZARD = [   # (the air gel is in BASICS)
     ('rad_flush', 'Rad Flush', "A flask that draws radiation out of you: a heart's worth of dose gone at once.", 'flask', 'dragon_breath', (190, 250, 90), {'hazardPack': {'dose': 30}, 'maxStack': 16}),
     ('toxin_filter', 'Toxin Filter', "A filter cartridge for the helmet: poison air breathes as thin air for two minutes.", 'cell', 'glass_bottle', (120, 200, 130), {'hazardPack': {'filter': 120}, 'maxStack': 16}),
     ('med_patch', 'Med Patch', "A patch of bonding gel and biomass that seals a wound: eight health back at once.", 'plate', 'paper', (232, 226, 214), {'hazardPack': {'heal': 8}, 'maxStack': 16}),
+    ('med_pack', 'Med Pack', "A sealed pack of gel, weave and sea frond: sixteen health back at once.", 'cell', 'potion', (236, 96, 96), {'hazardPack': {'heal': 16}, 'maxStack': 16}),
+    ('trauma_kit', 'Trauma Kit', "A field kit with a flux-warmed gel: thirty health back at once, and a heart's worth of radiation drawn off.", 'plate', 'book', (210, 60, 70), {'hazardPack': {'heal': 30, 'dose': 30}, 'maxStack': 8, 'rarity': 'rare'}),
+]
+# the multitool's batteries past the plain one (sim/multitool.h batteryChargeOf: "mtBattery"; drawn as the battery in a
+# class's colours, assets/item_lowpoly_multitool.cpp "batteryClass"): key, name, words, charge, class
+BATTERIES = [
+    ('battery_dense', 'Dense Battery', "A battery packed with salt charge: two and a half plain batteries' worth for a multitool.", 250, 1),
+    ('battery_flux', 'Flux Battery', "A battery round a flux core: six plain batteries' worth for a multitool.", 600, 2),
+    ('battery_lattice', 'Lattice Battery', "A battery grown on a logic lattice with drift platinum contacts: fifteen plain batteries' worth.", 1500, 3),
+]
+# the asteroid fields' finds (the space-places stream's rocks yield them: data/space/asteroid_items.json)
+ASTEROID = [
+    ('void_ice', 'Void Ice', "Frozen volatiles from the asteroid fields, colder than anything on a world. Refined, it makes fuel cells.", 'shard', 'amethyst_shard', (210, 240, 255), {'light': 2}),
+    ('drift_silver', 'Drift Silver', "Pale silver from the common asteroids. A refinery makes silver ingots of it.", 'lump', 'iron_nugget', (206, 212, 222), {}),
+    ('drift_gold', 'Drift Gold', "Gold from the asteroids' harder rocks, rich and soft. A refinery makes gold ingots of it.", 'lump', 'gold_nugget', (250, 206, 90), {}),
+    ('drift_platinum', 'Drift Platinum', "White platinum from the rare asteroids: the best contacts and the best price.", 'lump', 'raw_gold', (236, 242, 250), {'rarity': 'rare'}),
+]
+# a sea's own (on every open-galaxy world with water: on the sea floor)
+SEA = [
+    ('sea_salt', 'Sea Salt', "Salt grown in white beds on a sea floor. Refined, it makes brine crystal; with aerium, salt charge.", 'gem', 'quartz', (226, 234, 240), {}),
+    ('brine_crystal', 'Brine Crystal', "Sea salt refined to a sharp green crystal: the stronger rad flushes are made with it.", 'shard', 'prismarine_shard', (110, 210, 196), {}),
+    ('sea_frond', 'Sea Frond', "A frond of the sea weed that grows on the floors of other worlds' seas: it heals, and it refines to biomass.", 'bundle', 'kelp', (60, 150, 110), {}),
 ]
 # the trade goods: the seven economies' categories (sim/market.h), three tiers each (base value in coins, sim/market.h)
-TIER = [8, 22, 55]
+TIER_UNITS = [1000, 6000, 15000, 30000, 50000]   # the reference's trade goods' five tiers, in its units
+TIER = [money.coins_of_units(u) for u in TIER_UNITS]   # ours in coins on the one scale: 1, 2, 6, 12, 20
 TRADE = [   # key, name, category, tier, shape, picture, colour, words
     ('ore_concentrate', 'Ore Concentrate', 'minerals', 0, 'lump', 'raw_iron', (176, 130, 96), "Crushed ore washed rich, sacked for the smelters."),
     ('cut_geode', 'Cut Geode', 'minerals', 1, 'gem', 'emerald', (180, 120, 220), "A geode sawn open and polished: collectors pay well."),
@@ -103,6 +127,21 @@ TRADE = [   # key, name, category, tier, shape, picture, colour, words
     ('bonded_sheet', 'Bonded Sheet', 'alloys', 0, 'plate', 'paper', (160, 168, 180), "Metal sheets bonded in layers: lighter than plate, as strong."),
     ('lattice_bar', 'Lattice Bar', 'alloys', 1, 'ingot', 'gold_ingot', (150, 200, 230), "A bar of metal grown in a lattice: the shipyards build hulls of it."),
     ('heartsteel_billet', 'Heartsteel Billet', 'alloys', 2, 'ingot', 'netherite_ingot', (210, 90, 80), "Steel forged with prism alloy: the finest a station can buy."),
+    # tiers four and five (the reference's ladder has five)
+    ('prism_geode', 'Prism Geode', 'minerals', 3, 'gem', 'diamond', (200, 180, 255), "A geode lined with prism crystal, from a world near a star's heart."),
+    ('stellar_core_sample', 'Stellar Core Sample', 'minerals', 4, 'cell', 'glass_bottle', (255, 200, 120), "Rock from the deepest core of a world, still warm in its sealed tube."),
+    ('plasma_flask', 'Plasma Flask', 'energy', 3, 'flask', 'dragon_breath', (255, 120, 220), "Plasma held in a field flask: a station's reactor runs a week on one."),
+    ('sun_capsule', 'Sun Capsule', 'energy', 4, 'orb', 'fire_charge', (255, 230, 140), "A capsule of a star's own fire, caught at a jump's edge."),
+    ('neural_cache', 'Neural Cache', 'tech', 3, 'plate', 'map', (120, 180, 255), "A store of thought-patterns for the stations' cleverest machines."),
+    ('mind_crystal', 'Mind Crystal', 'tech', 4, 'shard', 'echo_shard', (160, 255, 230), "A crystal that thinks. Nobody's sure what about."),
+    ('hull_spine', 'Hull Spine Segment', 'components', 3, 'ingot', 'iron_ingot', (150, 160, 175), "A length of a big ship's spine, forged in one piece."),
+    ('jump_coil_assembly', 'Jump Coil Assembly', 'components', 4, 'orb', 'heart_of_the_sea', (120, 200, 255), "A whole jump coil, wound and tuned, crated for a shipyard."),
+    ('vintage_cask', 'Vintage Cask', 'commodities', 3, 'cell', 'honey_bottle', (170, 90, 60), "A cask of something old and fine from a far world's cellars."),
+    ('heirloom_tapestry', 'Heirloom Tapestry', 'commodities', 4, 'membrane', 'leather', (180, 60, 80), "A tapestry handed down for a hundred years, of a world's whole story."),
+    ('dream_amber', 'Dream Amber', 'exotics', 3, 'gem', 'emerald', (255, 170, 60), "Amber with something asleep inside it. It dreams; you can feel it."),
+    ('void_bloom', 'Void Bloom', 'exotics', 4, 'bulb', 'chorus_fruit', (120, 60, 200), "A flower that grows in no air at all, on the rim of a rift well."),
+    ('starforged_plate', 'Starforged Plate', 'alloys', 3, 'plate', 'netherite_scrap', (230, 200, 150), "Plate forged in a star's heat: the shipyards' armour."),
+    ('heart_alloy', 'Heart Alloy', 'alloys', 4, 'ingot', 'gold_ingot', (255, 130, 110), "Starheart alloyed with prism and heartsteel: there is nothing finer to buy or sell."),
 ]
 
 # ------------------------------------------------------------------ blocks: the deposits, the star metals' ores, the refiners
@@ -111,7 +150,11 @@ DEPOSITS = [   # key, name, copied from, picture source, colour, drop, counts, m
     ('aerium_cluster', 'Aerium Cluster', 'frost_bloom', 'block/amethyst_cluster', (150, 228, 244), 'aerium', [2, 4], {'light': 5}),
     ('salt_crust', 'Salt Crust', 'frost_bloom', 'block/amethyst_cluster', (240, 168, 70), 'salt_crystal', [2, 4], {'light': 0}),
     ('ironstone', 'Ironstone', 'rust_rock', 'block/tuff', (128, 92, 76), 'iron_dust', [3, 5], {}),
+    # a sea's own, on its floor, the water kept round them (gen/planet_gen.cpp "seabed")
+    ('salt_bed', 'Salt Bed', 'frost_bloom', 'block/amethyst_cluster', (225, 232, 240), 'sea_salt', [2, 4], {'wlog': True, 'light': 0}),
+    ('sea_frond_plant', 'Sea Frond', 'rust_reed', 'block/sugar_cane', (60, 150, 110), 'sea_frond', [1, 3], {'wlog': True, 'sound': 'grass'}),
 ]
+SEA_PLACE = [{"block": "salt_bed", "on": "seabed", "per": 0.5, "cluster": 3}, {"block": "sea_frond_plant", "on": "seabed", "per": 0.8, "cluster": 4}]
 ORE_OF = {'red': 'rubrite_ore', 'green': 'verdite_ore', 'blue': 'azurine_ore', 'violet': 'violite_ore'}
 BASICS_PLACE = [   # (planet_kinds.json resources.basics: gen/planet_gen.cpp places them on every open-galaxy world, per chunk, in little groups)
     {"block": "husk_scrub", "on": "surface", "per": 0.35, "cluster": 3},
@@ -146,6 +189,15 @@ CRAFT = [
     ('refinery', 1, ['metal_plating', 'metal_plating', 'metal_plating', 'metal_plating', 'wiring_loom', 'seal_strip', 'iron_ingot', 'iron_ingot']),
     ('multitool_battery', 3, ['metal_plating', 'salt_charge', 'copper_ingot']),
     ('pack_canister', 4, ['packed_biomass', 'aerium', 'metal_plating']),
+    # the batteries' tiers and the health packs' (the reference's consumables climb the same way)
+    ('battery_dense', 2, ['metal_plating', 'salt_charge', 'salt_charge', 'wiring_loom']),
+    ('battery_flux', 2, ['flux_core', 'metal_plating', 'metal_plating', 'salt_charge']),
+    ('battery_lattice', 2, ['logic_lattice', 'drift_platinum', 'drift_platinum', 'flux_core']),
+    ('med_pack', 2, ['bonding_gel', 'sea_frond', 'sea_frond', 'carbon_weave']),
+    ('med_pack', 1, ['med_patch', 'med_patch', 'bonding_gel']),
+    ('trauma_kit', 1, ['med_pack', 'flux_core', 'brine_crystal']),
+    ('trauma_kit', 1, ['med_pack', 'med_pack', 'flux_core', 'salt_charge']),
+    ('rad_flush', 3, ['brine_crystal', 'aerium', 'bonding_gel']),
 ]
 # refining (data/space/refining.json; sim/refiner.h): ins [(item, n)...], out (item, n), seconds, shape
 REFINE = [
@@ -166,6 +218,14 @@ REFINE = [
     ([('azurine_shard', 2)], ('prism_alloy', 4), 15, 'star metal'),
     ([('violite_shard', 2)], ('prism_alloy', 4), 15, 'star metal'),
     ([('starheart', 1)], ('prism_alloy', 8), 30, 'star metal'),
+    # the asteroid fields' finds and a sea's
+    ([('void_ice', 3)], ('fuel_cell', 2), 12, 'fuel'),
+    ([('drift_silver', 1)], ('silver_ingot', 1), 10, 'smelt'),
+    ([('drift_gold', 1)], ('gold_ingot', 1), 10, 'smelt'),
+    ([('drift_platinum', 2)], ('prism_alloy', 3), 20, 'refine'),
+    ([('sea_salt', 2)], ('brine_crystal', 1), 12, 'refine up'),
+    ([('sea_frond', 1)], ('biomass', 3), 8, 'refine down'),
+    ([('sea_salt', 1), ('aerium', 1)], ('salt_charge', 2), 12, 'concentrate (air)'),
     # two in: concentrate with air or with a catalyst
     ([('biomass', 2), ('aerium', 1)], ('packed_biomass', 2), 12, 'concentrate (air)'),
     ([('biomass', 1), ('salt_crystal', 1)], ('salt_charge', 1), 12, 'concentrate (catalyst)'),
@@ -186,18 +246,31 @@ REFINE = [
     ([('prism_alloy', 2), ('iron_ingot', 2), ('flux_core', 1)], ('heartsteel_billet', 1), 60, 'trade good'),
     ([('aerium', 3), ('packed_biomass', 2), ('salt_charge', 1)], ('star_battery', 1), 50, 'trade good'),
     ([('iron_dust', 4), ('salt_crystal', 2), ('packed_biomass', 1)], ('ore_concentrate', 2), 20, 'trade good'),
+    ([('star_battery', 1), ('flux_core', 1), ('aerium', 2)], ('plasma_flask', 1), 60, 'trade good'),
+    ([('lattice_bar', 2), ('flux_core', 1), ('salt_charge', 1)], ('starforged_plate', 1), 60, 'trade good'),
+    ([('heartsteel_billet', 1), ('starheart', 1), ('prism_alloy', 2)], ('heart_alloy', 1), 90, 'trade good'),
+    ([('logic_lattice', 1), ('nav_matrix', 1), ('aerium', 2)], ('mind_crystal', 1), 90, 'trade good'),
     # the trade goods broken down again (salvage: never a dead end)
 ] + [([(k, 1)], None, 8, 'break down') for k, *_ in TRADE]
 BREAK = {'minerals': ('iron_dust', 4), 'energy': ('packed_biomass', 2), 'tech': ('micro_chip', 1), 'components': ('metal_plating', 2),
          'commodities': ('biomass', 4), 'exotics': ('salt_charge', 2), 'alloys': ('prism_alloy', 1)}
-BREAK_MUL = [1, 2, 4]
+# a good broken down at the refinery gives about half its worth back in its kind's stuff, the dearest that fits (never more
+# than it's worth: no buying goods to break them for profit); a good worth a coin gives one of the cheapest
+BREAK_INTO = {'minerals': ['prism_alloy', 'salt_charge', 'iron_dust'], 'energy': ['flux_core', 'packed_biomass', 'biomass'],
+              'tech': ['micro_chip', 'copper_wire', 'iron_dust'], 'components': ['wiring_loom', 'metal_plating', 'iron_dust'],
+              'commodities': ['bonding_gel', 'biomass'], 'exotics': ['salt_charge', 'salt_crystal'], 'alloys': ['prism_alloy', 'metal_plating', 'iron_dust']}
 
 
 def tables(d):
+    worth = {k: b for k, c, b, raw in MARKET}
+    worth.update({'copper_wire': 3})
     out = {}
     for k, nm, cat, tier, *_ in TRADE:
-        it, n = BREAK[cat]
-        out[k] = (it, n * BREAK_MUL[tier])
+        base = TIER[tier]
+        for m in BREAK_INTO[cat]:
+            if worth[m] <= base * 0.5 or m == BREAK_INTO[cat][-1]:
+                out[k] = (m, max(1, int(base * 0.5 / worth[m])))
+                break
     return out
 
 
@@ -211,23 +284,33 @@ MARKET = [   # item, category, base coins, raw
     ('micro_chip', 'tech', 16, False), ('wiring_loom', 'components', 9, False), ('bonding_gel', 'components', 5, False),
     ('flux_core', 'tech', 40, False), ('logic_lattice', 'tech', 70, False),
     ('thermal_pack', 'tech', 9, False), ('rad_flush', 'tech', 10, False), ('toxin_filter', 'tech', 8, False), ('med_patch', 'commodities', 7, False),
+    ('med_pack', 'commodities', 14, False), ('trauma_kit', 'tech', 30, False), ('battery_dense', 'tech', 8, False), ('battery_flux', 'tech', 18, False),
+    ('battery_lattice', 'tech', 40, False), ('void_ice', 'energy', 3, True), ('drift_silver', 'minerals', 6, True), ('drift_gold', 'minerals', 12, True),
+    ('drift_platinum', 'minerals', 20, True), ('sea_salt', 'minerals', 3, True), ('brine_crystal', 'minerals', 7, False), ('sea_frond', 'commodities', 3, True),
 ] + [(k, cat, TIER[tier], False) for k, nm, cat, tier, *_ in TRADE]
+REF_UNITS = {k: TIER_UNITS[tier] for k, nm, cat, tier, *_ in TRADE}   # (the trade goods' values in the reference's units)
 STALLS = {   # stall -> (sells, buys): lines added to station.json's stalls (sim/station.cpp)
-    'depot': ([('air_gel', 2, 10), ('packed_biomass', 4, 10)], [('biomass', 8, 6), ('aerium', 4, 6)]),
-    'suit': ([('air_gel', 2, 10), ('thermal_pack', 2, 18), ('rad_flush', 1, 12), ('toxin_filter', 2, 16), ('med_patch', 2, 14)], [('salt_crystal', 4, 6)]),
-    'goods': ([('metal_plating', 4, 12), ('carbon_weave', 2, 8), ('seal_strip', 2, 8), ('wiring_loom', 1, 10), ('micro_chip', 1, 18)],
-              [('iron_dust', 8, 6), ('salt_crystal', 4, 6), ('ore_concentrate', 1, 10), ('fastener_kit', 1, 10), ('ration_crate', 1, 10)]),
-    'tools': ([('field_refiner', 1, 24)], [('metal_plating', 4, 10)]),
+    'depot': ([('air_gel', 2, 10), ('packed_biomass', 4, 10)], [('biomass', 8, 6), ('aerium', 4, 6), ('void_ice', 6, 8)]),
+    'suit': ([('air_gel', 2, 10), ('thermal_pack', 2, 18), ('rad_flush', 1, 12), ('toxin_filter', 2, 16), ('med_patch', 2, 14), ('med_pack', 1, 16)], [('salt_crystal', 4, 6), ('sea_salt', 4, 6)]),
+    'med': ([('med_patch', 2, 14), ('med_pack', 1, 16), ('trauma_kit', 1, 34)], [('sea_frond', 4, 6)]),
+    'shipyard': ([], [('hull_spine', 1, 118), ('jump_coil_assembly', 1, 190), ('drift_platinum', 2, 36)]),
+    'tools': ([('field_refiner', 1, 24), ('battery_dense', 2, 18)], [('metal_plating', 4, 10)]),
     'workshop': ([('refinery', 1, 32), ('field_refiner', 1, 24)], []),
-    'lounge': ([('rubrite_shard', 2, 30), ('prism_alloy', 1, 16)], [('star_pearl', 1, 9), ('cut_geode', 1, 26), ('builder_idol', 1, 66), ('heartsteel_billet', 1, 66)]),
-    'tech': ([('flux_core', 1, 48)], [('data_shard', 1, 10), ('micro_chip', 1, 12), ('logic_lattice', 1, 60)]),
+    'lounge': ([('rubrite_shard', 2, 30), ('prism_alloy', 1, 16), ('dream_amber', 1, 130)], [('star_pearl', 1, 9), ('cut_geode', 1, 26), ('builder_idol', 1, 66), ('heartsteel_billet', 1, 66),
+               ('dream_amber', 1, 120), ('void_bloom', 1, 200), ('starforged_plate', 1, 120), ('heart_alloy', 1, 200), ('vintage_cask', 1, 120), ('heirloom_tapestry', 1, 200)]),
+    'tech': ([('flux_core', 1, 48), ('battery_flux', 1, 45)], [('data_shard', 1, 10), ('micro_chip', 1, 12), ('logic_lattice', 1, 60), ('neural_cache', 1, 120), ('mind_crystal', 1, 200)]),
+    'goods': ([('metal_plating', 4, 12), ('carbon_weave', 2, 8), ('seal_strip', 2, 8), ('wiring_loom', 1, 10), ('micro_chip', 1, 18)],
+              [('iron_dust', 8, 6), ('salt_crystal', 4, 6), ('ore_concentrate', 1, 10), ('fastener_kit', 1, 10), ('ration_crate', 1, 10), ('drift_silver', 4, 22), ('drift_gold', 2, 22),
+               ('prism_geode', 1, 120), ('stellar_core_sample', 1, 200), ('plasma_flask', 1, 120), ('sun_capsule', 1, 200)]),
 }
 # wreck and crate loot (data/space/salvage.json tables, sim/ship_salvage.h): lines added to each table
 LOOT = {
     'little_wreck': [('metal_plating', 2, 4, 40), ('data_shard', 1, 1, 25), ('fastener_kit', 1, 1, 25), ('carbon_weave', 1, 2, 30)],
     'crash_container_s': [('ration_crate', 1, 1, 15), ('charge_bank', 1, 1, 15), ('air_gel', 2, 2, 20), ('thermal_pack', 1, 1, 12)],
-    'crash_container_m': [('sensor_array', 1, 1, 12), ('servo_pack', 1, 1, 12), ('spice_tin', 1, 1, 12), ('micro_chip', 1, 1, 10), ('med_patch', 2, 2, 15)],
-    'corvette_wreck': [('wiring_loom', 1, 2, 30), ('metal_plating', 3, 6, 50), ('nav_matrix', 1, 1, 6), ('gyro_assembly', 1, 1, 6)],
+    'crash_container_m': [('sensor_array', 1, 1, 12), ('servo_pack', 1, 1, 12), ('spice_tin', 1, 1, 12), ('micro_chip', 1, 1, 10), ('med_patch', 2, 2, 15),
+                          ('battery_dense', 1, 2, 10), ('med_pack', 1, 1, 8), ('plasma_flask', 1, 1, 3), ('vintage_cask', 1, 1, 3)],
+    'corvette_wreck': [('wiring_loom', 1, 2, 30), ('metal_plating', 3, 6, 50), ('nav_matrix', 1, 1, 6), ('gyro_assembly', 1, 1, 6), ('hull_spine', 1, 1, 4),
+                       ('jump_coil_assembly', 1, 1, 2), ('battery_flux', 1, 1, 8)],
 }
 
 
@@ -237,7 +320,9 @@ def pictures(d):
     out = {}
     def item(key, src, col):
         out['item/' + key] = SS.recolour(P.pic('item/' + src), col)
-    for key, nm, words, shape, src, col, more in BASICS + OTHER + COMPONENTS + HAZARD: item(key, src, col)
+    for key, nm, words, shape, src, col, more in BASICS + OTHER + COMPONENTS + HAZARD + ASTEROID + SEA: item(key, src, col)
+    # the batteries' tiers (their models are the battery's, in their class's colours: B emerald, A amethyst, S gold)
+    for key, nm, words, charge, cls in BATTERIES: item(key, 'glass_bottle', [(60, 200, 110), (170, 100, 230), (240, 200, 70)][cls - 1])
     for c, key, nm, ore, src, col, more in STAR_METALS:
         item(key, src, col)
         out['block/' + ORE_OF[c]] = SS.ore(P, 'block/' + ore, col)
@@ -312,13 +397,16 @@ def blocks_items(d, bj, items, names):
         for k, v in more.items():
             if k != 'maxStack': it[k] = v
         items[key] = it
-    for key, nm, words, shape, src, col, more in BASICS + OTHER + COMPONENTS + HAZARD: add(key, nm, words, shape, col, more)
+    for key, nm, words, shape, src, col, more in BASICS + OTHER + COMPONENTS + HAZARD + ASTEROID + SEA: add(key, nm, words, shape, col, more)
+    for key, nm, words, charge, cls in BATTERIES:
+        items[key] = {'key': key, 'name': nm, 'maxStack': 16, 'icon': key, 'desc': words + ' Used from your hand it tops up the multitool in your other hand; the weakest one in your bag goes in by itself when the tool runs dry.',
+                      'spaceModel': 'battery', 'mtBattery': charge, 'batteryClass': cls, 'rarity': ['uncommon', 'rare', 'epic'][cls - 1], TAG: True}
     for c, key, nm, ore, src, col, more in STAR_METALS: add(key, nm, METAL_WORDS[c], 'shard', col, dict(more, starMetal=c))
     items['heliotite_shard']['starMetal'] = 'amber'
     items['starheart']['starMetal'] = 'centre'
     for key, nm, cat, tier, shape, src, col, words in TRADE:
         add(key, nm, words + " A trade good (%s): sold at the trade terminals, cheap where it's made and dear where it's wanted; a refinery breaks it down." % cat,
-            shape, col, {'tradeGood': cat, 'rarity': ['common', 'uncommon', 'rare'][tier]})
+            shape, col, {'tradeGood': cat, 'rarity': ['common', 'uncommon', 'rare', 'rare', 'epic'][tier]})
     # the refiners: the field refiner (one hopper) and the refinery (three; the old cube refinery becomes it)
     PROPS.refiner_blocks(bj, bkeys, items, names, set_block, block_item)
     # the furniture themes
@@ -366,6 +454,14 @@ def basics_and_metals(d):
     for i, (c, key, nm, ore, src, col, more) in enumerate(STAR_METALS):
         metals[c] = {'ore': ORE_OF[c], 'metal': key, 'alloyPer2': [2, 3, 4, 4][i]}
     (d / 'space' / 'star_metals.json').write_text(json.dumps(metals, indent=1) + '\n')
+    # the asteroid fields' finds, for the space-places stream's rocks (its rock kinds -> what a mined rock gives)
+    (d / 'space' / 'asteroid_items.json').write_text(json.dumps({
+        '_doc': "What the asteroid fields' rocks give (tools/port/items_space.py; the rocks are the space-places stream's): by the rock's kind, "
+                "item, how many (min, max) and how often (0-1). Cruise fuel from the common ice, metals by rarity (the reference's pale, yellow and white asteroid metals).",
+        'common': [{'item': 'drift_silver', 'min': 3, 'max': 5, 'chance': 1}, {'item': 'void_ice', 'min': 2, 'max': 4, 'chance': 0.5}],
+        'fuel': [{'item': 'void_ice', 'min': 3, 'max': 6, 'chance': 1}],
+        'uncommon': [{'item': 'drift_gold', 'min': 2, 'max': 4, 'chance': 1}, {'item': 'drift_silver', 'min': 1, 'max': 3, 'chance': 0.5}],
+        'rare': [{'item': 'drift_platinum', 'min': 2, 'max': 4, 'chance': 1}, {'item': 'drift_gold', 'min': 1, 'max': 2, 'chance': 0.5}]}, indent=1) + '\n')
     # planet_kinds.json (laid out by hand: edited as text, line by line)
     p = d / 'space' / 'planet_kinds.json'
     lines = p.read_text().split('\n')
@@ -373,12 +469,13 @@ def basics_and_metals(d):
     for ln in lines:
         if ln.strip().startswith('"starMetal":'):
             ln = '  "starMetal": {"amber": "heliotite_ore", "red": "rubrite_ore", "green": "verdite_ore", "blue": "azurine_ore", "violet": "violite_ore"},'
-        if ln.strip().startswith('"basics":') or ln.strip().startswith('"starMetalNear":'): continue
+        if ln.strip().startswith('"basics":') or ln.strip().startswith('"starMetalNear":') or ln.strip().startswith('"seaBasics":'): continue
         if ln.strip().startswith('{"block": "starheart_ore"'): continue
         out.append(ln)
         if ln.strip().startswith('"starMetal":'):
             out.append('  "starMetalNear": {"amber": "heliotite_ore", "red": "ruby_ore", "green": "emerald_ore", "blue": "sapphire_ore", "violet": "nebulite_ore"},')
             out.append('  "basics": ' + json.dumps(BASICS_PLACE) + ',')
+            out.append('  "seaBasics": ' + json.dumps(SEA_PLACE) + ',')
     txt = '\n'.join(out)
     # the deep finds: the Centre's starheart, and the gems the colours used to give (kept, rarer)
     # the Centre's starheart: the last of the deep finds (after the others, so their rolls stay as they were)
@@ -393,13 +490,20 @@ def basics_and_metals(d):
 def market_and_stalls(d):
     p = d / 'space' / 'market.json'; mj = json.loads(p.read_text())
     keys = {k for k, *_ in MARKET}
-    mj['goods'] = [g for g in mj['goods'] if g['item'] not in keys] + [{'item': k, 'cat': c, 'base': b, 'raw': raw, TAG: True} for k, c, b, raw in MARKET]
+    mj['goods'] = [g for g in mj['goods'] if g['item'] not in keys] + [dict({'item': k, 'cat': c, 'base': b, 'raw': raw, TAG: True}, **({'ref': REF_UNITS[k]} if k in REF_UNITS else {})) for k, c, b, raw in MARKET]
+    mj['money'] = money.MONEY   # (the one scale the trade goods' worth came from: tools/port/money.py)
     p.write_text(json.dumps(mj, indent=1))
     p = d / 'space' / 'station.json'; st = json.loads(p.read_text())
+    tier = {k: t for k, nm, cat, t, *_ in TRADE}
+    def line_of(k, n, pr, sells):
+        if k in tier:   # (a trade good: priced from its worth on the one scale, a stall's sale dearer than its offer; the cheap ones by the handful)
+            n = {0: 4, 1: 2}.get(tier[k], 1)
+            pr = max(1, int(TIER[tier[k]] * n * (1.3 if sells else 1.15) + 0.5))
+        return {'item': k, 'n': n, 'price': pr, TAG: True}
     for stall, (sells, buys) in STALLS.items():
         s = st.setdefault(stall, {'sells': [], 'buys': []})
         for side, lines in (('sells', sells), ('buys', buys)):
-            s[side] = [l for l in s.get(side, []) if not l.get(TAG)] + [{'item': k, 'n': n, 'price': pr, TAG: True} for k, n, pr in lines]
+            s[side] = [l for l in s.get(side, []) if not l.get(TAG)] + [line_of(k, n, pr, side == 'sells') for k, n, pr in lines]
     p.write_text(json.dumps(st, indent=1, ensure_ascii=False))
     p = d / 'space' / 'salvage.json'; sj = json.loads(p.read_text())
     for t, lines in LOOT.items():
@@ -409,6 +513,35 @@ def market_and_stalls(d):
     p.write_text(json.dumps(sj, indent=1, ensure_ascii=False))
 
 
+def missing_eggs(d, items):
+    """a spawn egg for each creature that came in without one (the fragment trail's guardians, the far worlds' and home's
+    newer creatures), painted as tools/port/spawn_eggs.py paints every egg; the eggs there already are left as they are"""
+    import spawn_eggs as SE
+    pack = d / 'resourcepacks' / 'DokuQuest Base' / 'assets' / 'minecraft' / 'textures' / 'item'
+    base = Image.open(pack / 'spawn_egg.png').convert('RGBA').resize((32, 32), Image.NEAREST)
+    over = Image.open(pack / 'spawn_egg_overlay.png').convert('RGBA').resize((32, 32), Image.NEAREST)
+    mobs = json.loads((d / 'mobs.json').read_text()); tj = json.loads((d / 'tiles.json').read_text())
+    pm = json.loads((d / 'packmap.json').read_text()); sh = json.loads((d / 'itemshapes.json').read_text())
+    tiles, files = tj['names'], tj['files']
+    tj['res'] += [32] * max(0, tj['count'] - len(tj['res']))
+    inPm = {e[0] for e in pm}; itemTiles = set(sh['itemTiles'])
+    made = 0
+    for key, m in mobs.items():
+        if key in SE.SKIP or not isinstance(m, dict) or m.get('npc') or (key + '_spawn_egg') in items: continue
+        tname, rel = 'spawn_egg_' + key, 'textures/item/%s_spawn_egg.png' % key
+        c1, c2 = SE.colours(d, key, m.get('model', key), tiles, files)
+        SE.paint(base, over, c1, c2).save(d / rel)
+        if tname not in tiles: tiles[tname] = tj['count']; files.append(rel); tj['res'].append(32); tj['count'] += 1
+        if tname not in inPm: pm.append([tname, [], [key + '_spawn_egg']]); inPm.add(tname)
+        if tname not in itemTiles: sh['itemTiles'].append(tname); itemTiles.add(tname)
+        items[key + '_spawn_egg'] = {'key': key + '_spawn_egg', 'name': SE.title(key) + ' Spawn Egg', 'maxStack': 64, 'icon': tname, 'spawnEgg': key}
+        made += 1
+    (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':'), ensure_ascii=False))
+    (d / 'packmap.json').write_text(json.dumps(pm, separators=(',', ':'), ensure_ascii=False))
+    (d / 'itemshapes.json').write_text(json.dumps(sh, separators=(',', ':'), ensure_ascii=False))
+    return made
+
+
 def main(d):
     d = pathlib.Path(d)
     made = pictures(d)
@@ -416,6 +549,7 @@ def main(d):
     bj = json.loads((d / 'blocks.json').read_text()); items = json.loads((d / 'items.json').read_text())
     rj = json.loads((d / 'recipes.json').read_text())
     blocks_items(d, bj, items, names)
+    eggs = missing_eggs(d, items)
     recipes_patch(rj)
     ref = refining(d)
     basics_and_metals(d)
@@ -424,8 +558,8 @@ def main(d):
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
     (d / 'items.json').write_text(json.dumps(items, separators=(',', ':'), ensure_ascii=False))
     (d / 'recipes.json').write_text(json.dumps(rj, separators=(',', ':'), ensure_ascii=False))
-    n_items = len(BASICS) + len(OTHER) + len(COMPONENTS) + len(HAZARD) + len(STAR_METALS) + len(TRADE)
-    print('items_space: %d items, %d pictures, %d refining recipes, %d furniture props in %d themes' % (n_items, len(made), len(ref), PROPS.count(), len(PROPS.THEMES)))
+    n_items = len(BASICS) + len(OTHER) + len(COMPONENTS) + len(HAZARD) + len(STAR_METALS) + len(TRADE) + len(BATTERIES) + len(ASTEROID) + len(SEA)
+    print('items_space: %d items, %d pictures, %d refining recipes, %d furniture props in %d themes, %d spawn eggs painted for creatures without one' % (n_items, len(made), len(ref), PROPS.count(), len(PROPS.THEMES), eggs))
 
 
 if __name__ == '__main__':

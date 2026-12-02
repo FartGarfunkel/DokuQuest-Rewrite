@@ -81,6 +81,33 @@
      "chance": 6,
      "ref": "the space era's goods",
      "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "hull_spine",
+     "min": 1,
+     "max": 1,
+     "chance": 4,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "jump_coil_assembly",
+     "min": 1,
+     "max": 1,
+     "chance": 2,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "battery_flux",
+     "min": 1,
+     "max": 1,
+     "chance": 8,
+     "ref": "the space era's goods",
+     "itemsSpace": true
     }
    ]
   },
@@ -160,10 +187,10 @@
     {
      "give": "item",
      "item": "gold_coin",
-     "min": 20,
-     "max": 20,
+     "min": 2,
+     "max": 2,
      "chance": 100,
-     "ref": "twenty of the tech currency"
+     "ref": "twenty of the tech currency (nanites)"
     },
     {
      "give": "none",
@@ -461,6 +488,42 @@
      "min": 2,
      "max": 2,
      "chance": 15,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "battery_dense",
+     "min": 1,
+     "max": 2,
+     "chance": 10,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "med_pack",
+     "min": 1,
+     "max": 1,
+     "chance": 8,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "plasma_flask",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
+     "ref": "the space era's goods",
+     "itemsSpace": true
+    },
+    {
+     "give": "item",
+     "item": "vintage_cask",
+     "min": 1,
+     "max": 1,
+     "chance": 3,
      "ref": "the space era's goods",
      "itemsSpace": true
     }
@@ -785,5 +848,9 @@
   "rackModule": "cargo_rack",
   "racksMost": 10,
   "broken": 6
+ },
+ "money": {
+  "unitsPerCoin": 2500,
+  "nanitesPerCoin": 10
  }
 }
