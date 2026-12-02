@@ -1,7 +1,9 @@
 // ui/nav_screen.cpp — the ship's navigation table (sim/ship.h): the places the ship can go, written in the book. On the
 // left, the home world and the other worlds of the home system, the one the ship is over marked; on the right, the chosen
 // one's card: what kind of world, how dangerous, its gravity, air, warmth by day and night, radiation, and the trip there:
-// how long, the fuel there and back, the tank after. Up and down (or the d-pad) choose, the button or A sets off.
+// how long, the fuel there and back, the tank after. Up and down (or the d-pad) choose, the button or A sets off. With a
+// jump chosen, the map over the list is the galaxy round the ship (sim/galaxy_view.h): the stars by their colour, the
+// drive's reach, the stars been to, the way to the Centre, the chosen star and the course to it.
 #include "ui/ui.h"
 #include "ui/book.h"
 #include "client/app.h"
@@ -11,6 +13,7 @@
 #include "sim/level.h"
 #include "sim/suit.h"
 #include "gen/space_bodies.h"
+#include "sim/galaxy_view.h"
 #include <imgui.h>
 #include <cmath>
 
@@ -82,7 +85,41 @@ public:
     }
     const bool ok = in.pressed(Act::MenuOk);
     std::string go;
-    {   // the system map
+    if (n && D[sel].jump) {   // the galaxy map: the chosen jump's star among the others
+      const GalaxyMapView V = galaxyMapView(lv, 0);
+      const float W = ImGui::GetContentRegionAvail().x, H = 112 * z;
+      const ImVec2 o = ImGui::GetCursorScreenPos();
+      ImDrawList* dl = ImGui::GetWindowDrawList();
+      const ImVec2 c(o.x + W * 0.5f, o.y + H * 0.5f);
+      const float Rr = std::min(W, H) * 0.47f, k = (float)(Rr / V.radius);
+      dl->AddRectFilled(o, ImVec2(o.x + W, o.y + H), IM_COL32(8, 10, 20, 235), 6 * z);
+      dl->AddCircle(c, Rr, IM_COL32(90, 110, 150, 90), 64, 1.f * z);
+      dl->AddCircle(c, (float)(V.shownRange * k), V.range > 0 ? IM_COL32(110, 220, 255, 220) : IM_COL32(110, 130, 160, 160), 64, 1.5f * z);
+      auto at = [&](const glm::dvec3& g) { const glm::dvec3 d = g - V.herePos; return ImVec2(c.x + (float)(d.x * k), c.y + (float)(d.z * k)); };
+      auto col = [](vec3 t, int a) { return IM_COL32((int)(t.x * 255), (int)(t.y * 255), (int)(t.z * 255), a); };
+      {   // the way to the Centre
+        vec2 dir((float)V.toCore.x, (float)V.toCore.z); dir = glm::length(dir) > 1e-4f ? glm::normalize(dir) : vec2(0, -1);
+        const ImVec2 tip(c.x + dir.x * Rr, c.y + dir.y * Rr);
+        dl->AddLine(ImVec2(c.x + dir.x * Rr * 0.2f, c.y + dir.y * Rr * 0.2f), tip, IM_COL32(255, 200, 80, 170), 1.2f * z);
+        const std::string cl = "to the Centre: " + std::to_string((int)std::lround(V.coreLy)) + " ly";
+        dl->AddText(ImVec2(o.x + 6 * z, o.y + H - ImGui::GetTextLineHeight() - 3 * z), IM_COL32(255, 200, 80, 220), cl.c_str());
+      }
+      for (int i = (int)V.stars.size() - 1; i >= 0; i--) {
+        const GalaxyMapStar& m = V.stars[(size_t)i];
+        const ImVec2 q = at(m.s.pos);
+        const float r = (1.f + m.s.size * 0.35f) * z;
+        dl->AddCircleFilled(q, r, col(galaxyClassTint(m.s.cls), m.reach || m.here ? 255 : 110));
+        if (m.visited && !m.here) dl->AddCircle(q, r + 2.5f * z, IM_COL32(110, 240, 140, 200), 0, 1.f * z);
+        if (m.here) dl->AddCircle(q, r + 4 * z, IM_COL32(120, 220, 255, 255), 0, 2 * z);
+      }
+      if (const int ci = galaxyMapStarIndex(V, D[sel].starKey); ci >= 0) {
+        const ImVec2 q = at(V.stars[(size_t)ci].s.pos);
+        dl->AddLine(at(V.herePos), q, IM_COL32(255, 210, 90, 200), 1.5f * z);
+        dl->AddCircle(q, 7 * z, IM_COL32(255, 210, 90, 255), 0, 2 * z);
+        setGalaxyMapChoice(D[sel].starKey);   // (the holo over the table lights it too)
+      }
+      ImGui::Dummy(ImVec2(W, H + 2 * z));
+    } else {   // the system map
       const std::string here = shipOrbitKey(lv);
       const StarSystem* sys = systemOfWorld(here);
       const float W = ImGui::GetContentRegionAvail().x, H = 112 * z;

@@ -1,4 +1,5 @@
 // sim/system_model.cpp — see system_model.h
+#include "gen/galaxy.h"
 #include "sim/system_model.h"
 #include "sim/celestial.h"
 #include "sim/level.h"
@@ -170,14 +171,19 @@ SystemModel buildHome() {
 SystemModel buildFar(const StarSystem& st) {
   SystemModel S; S.key = st.key; S.name = st.name; S.starCol = st.starCol;
   const Kit& K = kit();
-  {   // its sky's colours: a set its kind of star rolls (by its own hash)
+  {   // its sky's colours: a set its kind of star rolls (by its own hash); a kind of star no near one has, by its colour
+      // (data/space/galaxy.json skyByClass)
     auto it = K.byStar.find(st.star);
     S.palette = K.home;
-    if (it != K.byStar.end() && !it->second.empty()) {
-      int total = 0; for (auto& [k, w] : it->second) total += std::max(0, w);
+    std::vector<std::pair<std::string, int>> byClass;
+    if (it == K.byStar.end())
+      for (const json& e : galaxyData().value("skyByClass", json::object()).value(st.cls, json::array())) if (e.is_array() && e.size() == 2) byClass.push_back({e[0].get<std::string>(), e[1].get<int>()});
+    const auto& list = it != K.byStar.end() ? it->second : byClass;
+    if (!list.empty()) {
+      int total = 0; for (auto& [k, w] : list) total += std::max(0, w);
       u32 nh = 2166136261u; for (char ch : st.name) nh = (nh ^ (u8)ch) * 16777619u;   // (the name comes from the galaxy's seed)
       int roll = total > 0 ? (int)(hash32((i32)nh, st.index, 0x5C1E5, 9) % (u32)total) : 0;
-      for (auto& [k, w] : it->second) { if (roll < w) { S.palette = k; break; } roll -= w; }
+      for (auto& [k, w] : list) { if (roll < w) { S.palette = k; break; } roll -= w; }
     }
   }
   // the star's own size: a dwarf small, a giant big
@@ -198,6 +204,11 @@ SystemModel buildFar(const StarSystem& st) {
     u32 h = b.look.seed; for (char ch : wk) h = (h ^ (u8)ch) * 16777619u; b.look.seed = h;
     if (c->skyKind == "thin") { auto aa = K.airByArch.find(c->archetype); b.air = aa != K.airByArch.end() ? aa->second : std::string("rust"); }
     else b.look.airThick = 0;
+    const size_t wi = S.bodies.size();   // (an open star's ringed worlds: rings in two of their own colours)
+    if (st.open && wi < st.ringed.size() && st.ringed[wi]) {
+      b.look.rings = true;
+      b.look.ringCol[0] = glm::mix(b.look.col[1], vec3(0.9f), 0.35f); b.look.ringCol[1] = glm::mix(b.look.col[2], vec3(0.7f), 0.3f);
+    }
     S.bodies.push_back(b);
   }
   return S;
@@ -220,6 +231,13 @@ const SystemModel* systemByKey(const std::string& key) {
     auto id = std::make_pair((const void*)&SS, st.index);
     auto it = g_far.find(id);
     if (it == g_far.end()) it = g_far.emplace(id, std::make_unique<SystemModel>(buildFar(st))).first;
+    return it->second.get();
+  }
+  if (const StarSystem* st = starSystem(key); st && st->open) {   // (an open star's: kept by the star itself, made once)
+    std::lock_guard<std::mutex> lk(g_mu);
+    auto id = std::make_pair((const void*)st, -1);
+    auto it = g_far.find(id);
+    if (it == g_far.end()) it = g_far.emplace(id, std::make_unique<SystemModel>(buildFar(*st))).first;
     return it->second.get();
   }
   return nullptr;

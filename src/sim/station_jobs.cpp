@@ -12,6 +12,7 @@
 #include "sim/villagers_internal.h"
 #include "sim/wallet.h"
 #include "gen/space_bodies.h"
+#include "sim/station_kind.h"
 #include <set>
 #include "sim/creature.h"
 #include "core/registry.h"
@@ -40,12 +41,13 @@ std::vector<StationJob> stationJobs(Level& lv, int realm) {
   const int n = D.value("perDay", 3);
   // the work at this station: the waystation's from data/space/jobs.json; a far star's made from its own worlds (their
   // creatures to hunt there, their goods to bring, nebulite in the far ring)
-  const StarSystem* far = realm >= REALM_FAR_STATION0 && realm < REALM_FAR_STATION0 + FAR_SYSTEMS && realm - REALM_FAR_STATION0 < (int)starSystems().size()
-                          ? &starSystems()[realm - REALM_FAR_STATION0] : nullptr;
+  const StarSystem* far = nullptr;
+  if (realm != REALM_STATION) { const std::string sk = stationKeyOfRealm(realm); far = sk.empty() ? nullptr : systemOfStation(sk); }
   json local = json::object();
   if (far) {
     local["deliver"] = json::array(); local["bounty"] = json::array();
     std::set<std::string> seenOre, seenMob;
+    const int ring = far->open ? std::clamp(3 + far->band, 3, 12) : far->ring;   // (an open star's pay: a far ring's and more each band in)
     for (const std::string& wk : far->worlds) {
       const BodyCard* b = bodyCard(wk); if (!b) continue;
       if (b->land.contains("ores")) for (const json& o : b->land["ores"]) {
@@ -53,14 +55,14 @@ std::vector<StationJob> stationJobs(Level& lv, int realm) {
         const BlockDef& bd = reg().block(reg().blockId(blk));
         const std::string drop = bd.str("drop");
         if (drop.empty() || !reg().item(drop) || !seenOre.insert(drop).second) continue;
-        local["deliver"].push_back({{"item", drop}, {"min", 3}, {"max", 10}, {"base", 6 + 4 * far->ring}, {"per", 1 + far->ring + bd.tier}, {"xp", 2 + far->ring}});
+        local["deliver"].push_back({{"item", drop}, {"min", 3}, {"max", 10}, {"base", 6 + 4 * ring}, {"per", 1 + ring + bd.tier}, {"xp", 2 + ring}});
       }
       for (const json& l : b->life) {
         const std::string t = l.value("type", std::string());
         const CreatureType* ct = creatureType(t);
         if (!ct || !seenMob.insert(wk + t).second) continue;
         std::string nm = ct->label; if (nm.rfind("a ", 0) == 0) nm = nm.substr(2); else if (nm.rfind("an ", 0) == 0) nm = nm.substr(3);
-        local["bounty"].push_back({{"type", t}, {"world", wk}, {"name", nm + "s"}, {"min", 2}, {"max", 6}, {"base", 8 + 4 * far->ring}, {"per", 3 + far->ring}, {"xp", 6 + 3 * far->ring}});
+        local["bounty"].push_back({{"type", t}, {"world", wk}, {"name", nm + "s"}, {"min", 2}, {"max", 6}, {"base", 8 + 4 * ring}, {"per", 3 + ring}, {"xp", 6 + 3 * ring}});
       }
     }
   }
@@ -151,6 +153,10 @@ struct JobSystem : LevelSystem {
       json& J = jobsOf(*p, day);
       std::vector<StationJob> all = stationJobs(*L, REALM_STATION);   // (every station's: a bounty taken at any of them)
       for (int k = 0; k < (int)starSystems().size(); k++) if (starSystems()[k].station) { auto v = stationJobs(*L, REALM_FAR_STATION0 + k); all.insert(all.end(), v.begin(), v.end()); }
+      if (L->info.data.is_object() && L->info.data.contains("galaxy") && L->info.data["galaxy"].contains("realms"))   // (the open stars' stations been to)
+        for (auto& [sk, base] : L->info.data["galaxy"]["realms"].items()) if (const StarSystem* os = starSystem(sk); os && os->station && starStationRealm(*os) >= 0) {
+          auto v = stationJobs(*L, starStationRealm(*os)); all.insert(all.end(), v.begin(), v.end());
+        }
       for (const StationJob& j : all) {
         if (j.kind != "bounty" || j.type != type || !J["taken"].contains(j.id)) continue;
         const BodyCard* b = bodyCard(j.world);

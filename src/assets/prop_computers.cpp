@@ -487,6 +487,12 @@ const std::vector<dq::PropScreen>& holoScanScreens() {
   static const std::vector<dq::PropScreen> S = [] { vec3 V, W; holoFrame(V, W); return std::vector<dq::PropScreen>{{HOLO_C + W * 0.006f, X * (HOLO_HALF.x - 0.02f), V * (HOLO_HALF.y - 0.02f), 6}}; }();
   return S;
 }
+// the nav table's top (kind 10, ui/screen_apps.h StarMap): a sheet of light floating just over it, above the projector,
+// its top toward the table's back (the galaxy's holo stands over it: render/holo_layer.cpp)
+const std::vector<dq::PropScreen>& navTableScreens() {
+  static const std::vector<dq::PropScreen> S{{vec3(0, 0.09f, 0), X * 0.3f, vec3(0, 0, -0.3f), 10}};
+  return S;
+}
 const std::vector<dq::PropScreen>& holoShipScreens() {
   static const std::vector<dq::PropScreen> S = [] { vec3 V, W; holoFrame(V, W); return std::vector<dq::PropScreen>{{HOLO_C + W * 0.006f, X * (HOLO_HALF.x - 0.02f), V * (HOLO_HALF.y - 0.02f), 7}}; }();
   return S;
