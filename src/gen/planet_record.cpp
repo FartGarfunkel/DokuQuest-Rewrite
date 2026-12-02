@@ -96,6 +96,8 @@ json terrainLand(const json& kind, const json& biome, const PlanetRecord& R, u64
     land["layers"].push_back(L);
   }
   if (kind.contains("tunnels")) land["tunnels"] = kind["tunnels"];
+  // under a high sea (or one over the whole world), dry ground where the ship sets you down
+  if ((R.sea == "high" || R.sea == "ocean") && R.seaLevel > 0) land["layers"].push_back({{"type", "rise"}, {"role", "landing"}, {"r", 48}, {"top", R.seaLevel + 5}});
   return land;
 }
 

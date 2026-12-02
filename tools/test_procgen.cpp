@@ -558,6 +558,15 @@ static void testTerrain() {
     const PlanetRecord ocean = forcedWorld(9, {{"biome", "ocean"}, {"terrain", "floating_isles"}, {"sea", "ocean"}});
     tops(ocean, 0, sea, wet);
     check(wet > 1600 * 7 / 10, "an ocean world: its sea over most of it (" + std::to_string(wet) + " of 1600 columns)");
+    {   // where the ship beams down: dry land, even on a world of water
+      bool dry = true; std::string lows;
+      for (i32 seed : {9, 10, 11, 12, 13}) for (const char* sea : {"ocean", "high"}) {
+        const PlanetRecord O = forcedWorld(seed, {{"biome", "ocean"}, {"terrain", "floating_isles"}, {"sea", sea}});
+        auto W = genOf(O, seed); ColumnSample s; W->forDim(DIM_OVERWORLD)->sample(0, 0, s);
+        if (s.height < O.seaLevel + 2) { dry = false; lows += " " + std::to_string(s.height) + "<" + std::to_string(O.seaLevel); }
+      }
+      check(dry, "the landing ground of a high or ocean sea's world stands out of the water" + lows);
+    }
     // the grass's tint: the palette's pick in the chunk's climate
     auto W = genOf(lush, 9); Chunk c(DIM_OVERWORLD, 0, 0); W->forDim(DIM_OVERWORLD)->generate(c);
     const auto& g = lush.palette.at("grass");

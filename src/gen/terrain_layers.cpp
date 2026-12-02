@@ -7,7 +7,8 @@
 namespace dq {
 
 struct TerrainLayers::Layer {
-  enum Type { NOISE, CANYONS, CRATERS, SHAPES, ARCHES, BLOBS } type = NOISE;
+  enum Type { NOISE, CANYONS, CRATERS, SHAPES, ARCHES, BLOBS, RISE } type = NOISE;
+  double riseR = 48, riseTop = 130;   // rise: the ground at least riseTop within 0.55 riseR of the landing ground, easing out by riseR
   int index = 0;
   // noise
   double height = 0, width = 100, gain = 0.5; int octaves = 1;
@@ -105,6 +106,9 @@ void TerrainLayers::build(const json& L, i32 s) {
     } else if (t == "craters") {
       l->type = Layer::CRATERS; l->cCell = std::max(16, (int)num(j, "cell", 112)); l->cCount = (int)num(j, "count", 2); l->cRMin = num(j, "rMin", 6); l->cRMax = num(j, "rMax", 30);
       l->cDepth = num(j, "depth", 0.45); l->cRim = num(j, "rim", 0.2); l->cSalt = num(j, "legacy", 0) ? 0 : 100 * (i + 1);
+    } else if (t == "rise") {
+      l->type = Layer::RISE; l->riseR = std::max(8.0, num(j, "r", 48)); l->riseTop = num(j, "top", base + 10);
+      l->own = std::make_unique<SimplexNoise>(ns);
     } else if (t == "shapes" || t == "arches" || t == "blobs") {
       l->type = t == "shapes" ? Layer::SHAPES : t == "arches" ? Layer::ARCHES : Layer::BLOBS;
       l->cell = std::max(16, (int)num(j, "cell", 256)); l->chance = num(j, "chance", 0.5); l->rough = num(j, "rough", 0); l->subtract = j.value("subtract", false); l->m = num(j, "m", 5);
@@ -170,6 +174,15 @@ double TerrainLayers::height2D(int x, int z, double* inCrater) const {
           const double d = std::hypot(x + 0.5 - ox, z + 0.5 - oz) / r;
           if (d < 1) { h -= l.cDepth * r * (1 - d * d); into = std::max(into, 1 - d); }
           else if (d < 1.5) h += l.cRim * r * (1 - (d - 1) / 0.5) * (1 - (d - 1) / 0.5);
+        }
+        break;
+      }
+      case Layer::RISE: {   // (dry land where the ship sets you down: a rounded rise, its rim ragged)
+        const double d = std::hypot(x + 0.5, z + 0.5) / (l.riseR * (0.85 + 0.15 * l.own->noise2(x / 23.0, z / 23.0)));
+        if (d < 1) {
+          const double t = std::clamp((d - 0.55) / 0.45, 0.0, 1.0), k = t * t * (3 - 2 * t);
+          const double top = l.riseTop + 2.5 * l.own->noise2(x / 9.0 + 4.4, z / 9.0 - 1.7) * (1 - k);
+          h = std::max(h, top * (1 - k) + h * k);
         }
         break;
       }

@@ -15,7 +15,7 @@
  "levels": {"names": ["dead", "low", "mid", "full"], "density": [0, 0.4, 0.7, 1.2]},
  "tempBands": [-10, 0, 10, 20, 30, 40],
  "heightBands": {"plains": 0, "hills": 14, "mountains": 36},
- "climate": {"poleDrop": [-40, -120], "altDrop": 0.5, "wander": 7, "wanderWidth": 900},
+ "climate": {"poleDrop": [-40, -120], "altDrop": 0.25, "wander": 7, "wanderWidth": 900},
  "grounds": {
   "grass": [["grass", 1], ["dirt", 3]], "moss": [["moss_block", 1], ["dirt", 3]], "taiga": [["podzol", 1], ["dirt", 3]],
   "tundra": [["coarse_dirt", 1], ["dirt", 2]], "savanna": [["coarse_dirt", 1], ["dirt", 2]], "mycelium": [["mycelium", 1], ["dirt", 3]],

@@ -19,6 +19,8 @@
 //            rough (how ragged its edge), m (superformula's lobes)
 //   arches   cell, chance, span [lo, hi] (the arch's radius), thick [lo, hi] (its tube's), sink
 //   blobs    cell, chance, r [lo, hi] (across), h [lo, hi] (half height), lift [lo, hi] (its middle over the ground), rough
+//   rise     r, top: dry ground at least `top` high round the landing ground (0, 0), easing back to the land by r (a world
+//            under a high sea still has somewhere to stand where the ship sets you down)
 // A layer's "role" lets a world's kind scale it ("scale": {"mountains": 0.5}); "legacy" layers read the old noises.
 #pragma once
 #include "common/common.h"
