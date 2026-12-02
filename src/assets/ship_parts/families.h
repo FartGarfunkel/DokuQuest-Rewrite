@@ -65,10 +65,13 @@ const PartBuilder* partBuilder(const std::string& name);
 void registerPartFamilies();   // every family below, once
 
 // the families (one file each)
+void registerAddonParts();   // the add-on mounts: scanners, shields, turrets, generators, hoppers, cargo pods, lights, decoration (mounts.h)
 void registerCockpitParts();
 void registerHabParts();
 void registerEngineParts();
 void registerThrusterParts();
+void registerDriveParts();     // drives.cpp: the stern engine section, rear engines, back and manoeuvring thrusters
+void registerWingSetParts();   // wingsets.cpp: pod, delta, blade and nacelle wings
 void registerWingParts();
 void registerLegParts();
 void registerLiftParts();

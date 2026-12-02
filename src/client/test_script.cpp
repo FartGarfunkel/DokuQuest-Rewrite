@@ -38,6 +38,8 @@
 #include "world/rug.h"
 #include "sim/magic.h"
 #include "client/test_script.h"
+#include "ui/world_screens.h"
+#include "assets/prop_lowpoly.h"
 #include "gen/village_pieces.h"
 #include "client/app.h"
 #include "audio/audio.h"
@@ -176,6 +178,11 @@ void runStep(App& a, const json& st) {
     SDL_Event e{}; e.type = SDL_TEXTINPUT; std::string t = st.value("text", "");
     std::snprintf(e.text.text, sizeof e.text.text, "%s", t.c_str()); e.text.windowID = SDL_GetWindowID(a.window);
     SDL_PushEvent(&e);
+  } else if (op == "screenAim" && s) {   // screenAim{u,v}: the view turned so the crosshair is at that spot on the screen taken or pointed at
+    result(worldScreenAim(*s, vec2(st.value("u", 0.5f), st.value("v", 0.5f))), "aimed at a screen's spot " + std::to_string(st.value("u", 0.5f)) + " " + std::to_string(st.value("v", 0.5f)));
+  } else if (op == "screenLook" && s) {   // screenLook{x,y,z (rel) | found: true, idx, u, v}: from your eyes at that spot of a block's screen
+    const ivec3 b = st.value("found", false) ? R.lastFound : at(st);
+    result(worldScreenLookAt(*s, b, st.value("idx", 0), vec2(st.value("u", 0.5f), st.value("v", 0.5f))), "looked at screen " + std::to_string(st.value("idx", 0)) + " of the block at " + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z));
   } else if (op == "pointer") {   // pointer{x,y}: the pointer to a window point (no click)
     const int x = st.value("x", a.width / 2), y = st.value("y", a.height / 2);
     SDL_WarpMouseInWindow(a.window, x, y); pushMotion(x, y, 0, 0);
@@ -469,6 +476,7 @@ void runStep(App& a, const json& st) {
     if (what == "fault") { auto it = L.faults.find(st.value("key", std::string())); if (it != L.faults.end()) t = it->second; }
     const int base = dimBase(DIM_OVERWORLD);
     t.y += base;
+    R.lastFound = t;   // (screenLook {found: true}: its readout)
     World& w = s->level->world(REALM_SHIP);
     const Registry& R = reg();
     const vec3 tc = vec3(t) + vec3(0.5f);
@@ -595,6 +603,19 @@ void runStep(App& a, const json& st) {
         result(ok, "the music: " + want + " (playing '" + m + "')");
       }
     }
+    // the screens in the world (ui/world_screens.h): wscreen "engaged computer PROG" (each word must be in it; "none")
+    if (st.contains("wscreen")) {
+      const std::string got = worldScreenDebug(), want = st.value("wscreen", std::string());
+      bool ok = true; size_t a0 = 0;
+      while (a0 < want.size()) { size_t b0 = want.find(' ', a0); if (b0 == std::string::npos) b0 = want.size(); if (b0 > a0 && got.find(want.substr(a0, b0 - a0)) == std::string::npos) ok = false; a0 = b0 + 1; }
+      if (!want.empty() && want[0] == '!') ok = got.find(want.substr(1)) == std::string::npos;   // ("!engaged": let go)
+      result(ok, "screen in the world: " + want + " (" + got + ")");
+    }
+    if (st.contains("propOpen") && st["propOpen"].is_array()) {   // propOpen:[x,y,z] (rel), open:true/false: a crate's lid up, a locker's doors wide
+      const ivec3 b = at(st, "propOpen"); const float o = propOpenNow(b); const bool want = st.value("open", true);
+      result(want ? o > 0.9f : o < 0.05f, std::string("the container at ") + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z) + (want ? " open" : " shut") + " (" + std::to_string(o) + ")");
+    }
+    if (st.contains("underWay") && s) result(shipInTransit(*s->level) == st.value("underWay", true), std::string("the ship ") + (st.value("underWay", true) ? "under way" : "in orbit") + (shipInTransit(*s->level) ? " (under way to " + s->level->info.data["ship"]["travel"].value("to", std::string()) + ")" : " (in orbit)"));
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));
     if (st.contains("techSlot") && p) {   // techSlot (0 head, 1 body, 2 legs) holds the chip "tech" ("" empty): sim/tech.h
       const int sl = st.value("techSlot", 0); const std::string want = st.value("tech", std::string());
@@ -634,6 +655,7 @@ void runStep(App& a, const json& st) {
     if (st.contains("fault") && s) result(st.value("fault", std::string()) == "*" ? !shipFaultKind(*s->level).empty() : shipFaultKind(*s->level) == st.value("fault", std::string()), "the ship's fault '" + st.value("fault", std::string()) + "' ('" + shipFaultKind(*s->level) + "')");
     if (st.contains("design") && s) result(shipDesignOf(*s->level) == st.value("design", std::string()), "the ship's design " + st.value("design", std::string()) + " (" + shipDesignOf(*s->level) + ")");
     if (st.contains("keel") && s) result(shipKeel(*s->level) == st.value("keel", 1), "the ship's keel Mk " + std::to_string(st.value("keel", 1)) + " (Mk " + std::to_string(shipKeel(*s->level)) + ")");
+    if (st.contains("shipPower") && s) result(shipPowered(*s->level) == st.value("shipPower", true), std::string("the ship's power ") + (st.value("shipPower", true) ? "on" : "off") + (shipPowered(*s->level) ? " (on)" : " (off)"));
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
       const int lvl = s->level->info.data.contains("ship") ? s->level->info.data["ship"].value("level", 0) : 0;
       result(lvl == st.value("shipLevel", 0), "ship's repairs " + std::to_string(st.value("shipLevel", 0)) + " (has " + std::to_string(lvl) + ")");

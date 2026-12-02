@@ -261,6 +261,7 @@ void applyReplicaState(Entity* e, const json& s, u32 myEid, Player* me) {
     p->sneaking = pf & 1; p->sprinting = pf & 2; p->flying = pf & 4; p->swimming = pf & 8; p->crawling = pf & 16; p->dead = pf & 32;
     p->activity = (u8)(s.value("ac", 0) & 7); p->typeRate = clampv(s.value("tr", 0.f), 0.f, 40.f);
     p->stationKind = (i8)s.value("wk", -1); p->workTap = (u8)s.value("wt", (int)p->workTap);
+    if (s.contains("ws") && s["ws"].is_array() && s["ws"].size() == 3) { p->screenApp = (u8)s["ws"][0].get<int>(); p->screenSel = (u8)s["ws"][1].get<int>(); p->screenScroll = (u8)s["ws"][2].get<int>(); } else p->screenApp = 0;
     if (s.contains("wa") && s["wa"].is_array() && s["wa"].size() == 3) p->workAt = vec3(s["wa"][0].get<float>(), s["wa"][1].get<float>(), s["wa"][2].get<float>());
     if (!s.contains("bv")) { if (!p->bookPic.empty()) { p->bookPic.clear(); p->bookPicV++; } }   // (their book shut)
     else if (s.contains("bp") && s["bp"].is_string()) {

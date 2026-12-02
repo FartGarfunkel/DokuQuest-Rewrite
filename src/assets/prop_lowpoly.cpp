@@ -20,6 +20,8 @@
 #include "world/placement.h"
 #include <functional>
 #include <map>
+#include <cstdlib>
+#include <algorithm>
 
 namespace dq {
 
@@ -94,7 +96,116 @@ const std::map<std::string, Builder>& builders() {
   return B;
 }
 
+// ---- containers that open: their lids and doors cut from their own models ----
+const std::map<std::string, PropOpening>& openings() {
+  static const std::map<std::string, PropOpening> O = [] {
+    std::map<std::string, PropOpening> m;
+    auto lid = [](float splitY, float top, float back) {   // a lid above the seam, hinged along its back top edge, thrown back
+      PropOpening o; o.parts = 1; o.splitY = splitY; o.hinge[0] = {vec3(0, top, back), vec3(1, 0, 0), -1.95f}; return o;
+    };
+    m["cargo_crate"] = lid(0.22f, 0.36f, -0.44f);
+    m["wood_crate"] = lid(0.25f, 0.38f, -0.44f);
+    for (const char* c : {"container_teal", "container_red", "container_ochre"}) m[c] = lid(0.32f, 0.46f, -0.47f);
+    PropOpening lk; lk.parts = 2; lk.doors = true; lk.splitY = 0.44f;   // two doors on the front, hinged at its sides, swung wide
+    lk.hinge[0] = {vec3(-0.46f, 0, 0.34f), vec3(0, 1, 0), -1.9f};
+    lk.hinge[1] = {vec3(0.46f, 0, 0.34f), vec3(0, 1, 0), 1.9f};
+    m["kit_locker"] = lk;
+    return m;
+  }();
+  return O;
+}
+// a quad as a polygon, cut by a plane (keeps the side where dot(n, p) >= d)
+std::vector<LVert> clipPoly(const std::vector<LVert>& P, vec3 n, float d) {
+  std::vector<LVert> out;
+  for (size_t i = 0; i < P.size(); i++) {
+    const LVert& a = P[i]; const LVert& b = P[(i + 1) % P.size()];
+    const float da = glm::dot(n, a.p) - d, db = glm::dot(n, b.p) - d;
+    if (da >= 0) out.push_back(a);
+    if ((da >= 0) != (db >= 0)) { const float t = da / (da - db); out.push_back({a.p + (b.p - a.p) * t, a.st + (b.st - a.st) * t}); }
+  }
+  return out;
+}
+void addPoly(std::vector<LQuad>& to, const LQuad& like, const std::vector<LVert>& P) {
+  if (P.size() < 3) return;
+  for (size_t i = 1; i + 1 < P.size(); i += 2) {   // a fan of quads (a triangle as a quad with its last corner twice)
+    LQuad q = like; q.v[0] = P[0]; q.v[1] = P[i]; q.v[2] = P[i + 1]; q.v[3] = i + 2 < P.size() ? P[i + 2] : P[i + 1];
+    to.push_back(q);
+  }
+}
+std::vector<LVert> polyOf(const LQuad& q) {
+  std::vector<LVert> P(q.v, q.v + 4);
+  if (glm::distance(P[3].p, P[2].p) < 1e-6f) P.pop_back();
+  return P;
+}
+
+// keeps only the body (part -1) or one moving part of the model just built, and closes what the cut leaves open
+void cutOpening(Kit& K, const PropOpening& o, int part) {
+  std::vector<LQuad> keep;
+  vec3 lo(1e9f), hi(-1e9f);
+  for (const LQuad& q : K.quads) for (const LVert& v : q.v) { lo = glm::min(lo, v.p); hi = glm::max(hi, v.p); }
+  const int dark = K.paint(flatP(voxRGBA(24, 26, 30))), rim = K.paint(flatP(voxRGBA(52, 56, 62)));
+  for (const LQuad& q : K.quads) {
+    const std::vector<LVert> P = polyOf(q);
+    const std::vector<LVert> below = clipPoly(P, vec3(0, -1, 0), -o.splitY), above = clipPoly(P, vec3(0, 1, 0), o.splitY);
+    if (!o.doors) {   // a lid: everything over the seam
+      if (part < 0) addPoly(keep, q, below); else if (part == 0) addPoly(keep, q, above);
+      continue;
+    }
+    // doors: the front's face under the top strip, split down the middle
+    if (part < 0) addPoly(keep, q, above);
+    vec3 c(0); for (const LVert& v : below) c += v.p;
+    if (below.size() >= 3) c /= (float)below.size();
+    const bool front = below.size() >= 3 && c.z > 0.3f;
+    if (!front) { if (part < 0) addPoly(keep, q, below); continue; }
+    if (part == 0) addPoly(keep, q, clipPoly(below, vec3(-1, 0, 0), 0.f));
+    if (part == 1) addPoly(keep, q, clipPoly(below, vec3(1, 0, 0), 0.f));
+  }
+  K.quads.swap(keep);
+  const float e = 0.025f;
+  auto face = [&](vec3 a, vec3 b, vec3 c, vec3 d, int paint, vec3 n) { K.quad(a, b, c, d, paint, n); };
+  if (!o.doors) {
+    if (part < 0) {   // the open box: its inside walls, its floor and the rim along the seam
+      const float x0 = lo.x + e, x1 = hi.x - e, z0 = lo.z + e, z1 = hi.z - e, y0 = lo.y + 0.06f, y1 = o.splitY;
+      face(vec3(x0, y0, z0), vec3(x1, y0, z0), vec3(x1, y0, z1), vec3(x0, y0, z1), dark, vec3(0, 1, 0));    // the floor
+      face(vec3(x0, y0, z0), vec3(x0, y1, z0), vec3(x1, y1, z0), vec3(x1, y0, z0), dark, vec3(0, 0, 1));    // the back wall, facing in
+      face(vec3(x0, y0, z1), vec3(x1, y0, z1), vec3(x1, y1, z1), vec3(x0, y1, z1), dark, vec3(0, 0, -1));   // the front wall
+      face(vec3(x0, y0, z0), vec3(x0, y0, z1), vec3(x0, y1, z1), vec3(x0, y1, z0), dark, vec3(1, 0, 0));    // the left
+      face(vec3(x1, y0, z0), vec3(x1, y1, z0), vec3(x1, y1, z1), vec3(x1, y0, z1), dark, vec3(-1, 0, 0));   // the right
+      const float X0 = lo.x, X1 = hi.x, Z0 = lo.z, Z1 = hi.z;   // the rim: the walls' cut tops
+      face(vec3(X0, y1, Z0), vec3(X0, y1, Z1), vec3(x0, y1, z1), vec3(x0, y1, z0), rim, vec3(0, 1, 0));
+      face(vec3(X1, y1, Z0), vec3(x1, y1, z0), vec3(x1, y1, z1), vec3(X1, y1, Z1), rim, vec3(0, 1, 0));
+      face(vec3(X0, y1, Z0), vec3(x0, y1, z0), vec3(x1, y1, z0), vec3(X1, y1, Z0), rim, vec3(0, 1, 0));
+      face(vec3(X0, y1, Z1), vec3(X1, y1, Z1), vec3(x1, y1, z1), vec3(x0, y1, z1), rim, vec3(0, 1, 0));
+    } else if (part == 0) {   // the lid's underside
+      const float y = o.splitY + 0.002f;
+      face(vec3(lo.x, y, lo.z), vec3(lo.x, y, hi.z), vec3(hi.x, y, hi.z), vec3(hi.x, y, lo.z), dark, vec3(0, -1, 0));
+    }
+    return;
+  }
+  const float fz = 0.33f;
+  if (part < 0) {   // the cabinet's dark inside behind the doors: its back, sides, floor and top, a shelf
+    const float x0 = lo.x + e, x1 = hi.x - e, z0 = lo.z + e, y0 = lo.y + e, y1 = o.splitY;
+    face(vec3(x0, y0, z0), vec3(x0, y1, z0), vec3(x1, y1, z0), vec3(x1, y0, z0), dark, vec3(0, 0, 1));
+    face(vec3(x0, y0, z0), vec3(x0, y0, fz), vec3(x0, y1, fz), vec3(x0, y1, z0), dark, vec3(1, 0, 0));
+    face(vec3(x1, y0, z0), vec3(x1, y1, z0), vec3(x1, y1, fz), vec3(x1, y0, fz), dark, vec3(-1, 0, 0));
+    face(vec3(x0, y0, z0), vec3(x1, y0, z0), vec3(x1, y0, fz), vec3(x0, y0, fz), rim, vec3(0, 1, 0));
+    face(vec3(x0, y1, z0), vec3(x0, y1, fz), vec3(x1, y1, fz), vec3(x1, y1, z0), dark, vec3(0, -1, 0));
+    const float sy = (y0 + y1) * 0.5f;
+    face(vec3(x0, sy, z0), vec3(x0, sy, fz), vec3(x1, sy, fz), vec3(x1, sy, z0), rim, vec3(0, 1, 0));
+  } else {   // a door's back, dark, a hair behind its face
+    const float x0 = part == 0 ? lo.x : 0.f, x1 = part == 0 ? 0.f : hi.x, y0 = lo.y, y1 = o.splitY;
+    face(vec3(x0, y0, fz), vec3(x0, y1, fz), vec3(x1, y1, fz), vec3(x1, y0, fz), dark, vec3(0, 0, -1));
+  }
+}
+
 } // namespace
+
+const PropOpening* propOpening(const std::string& name) { auto it = openings().find(name); return it == openings().end() ? nullptr : &it->second; }
+
+mat4 propPartMatrix(const PropOpening& o, int part, float open) {
+  const PropHinge& h = o.hinge[std::clamp(part, 0, 1)];
+  return glm::translate(mat4(1), h.pivot) * glm::rotate(mat4(1), h.angle * std::clamp(open, 0.f, 1.f), h.axis) * glm::translate(mat4(1), -h.pivot);
+}
 
 u64 propModelsStamp(const TileSet& ts) {
   u64 h = 1469598103934665603ull;
@@ -126,13 +237,17 @@ const std::vector<std::string>& propNames() {
   static const std::vector<std::string> N = [] { std::vector<std::string> v; for (auto& [k, b] : builders()) v.push_back(k); return v; }();
   return N;
 }
-bool propKey(const std::string& key) { return key.size() > 5 && key.compare(0, 5, "prop:") == 0 && builders().count(key.substr(5)); }
+bool propKey(const std::string& key) {
+  if (key.size() <= 5 || key.compare(0, 5, "prop:") != 0) return false;
+  const std::string n = key.substr(5), base = n.substr(0, n.find('@'));
+  return builders().count(base) && (base.size() == n.size() || propOpening(base));
+}
 size_t propBudget(const std::string& name) { auto it = builders().find(name); return it == builders().end() ? 600 : it->second.budget; }
 const std::vector<PropScreen>& propScreens(const std::string& name) {
   static const std::vector<PropScreen> none;
   return name == "helm_console" ? prop::helmScreens() : name == "crt_monitor" ? prop::crtScreens() : name == "status_kiosk" ? prop::kioskScreens()
        : name == "wall_terminal" ? prop::terminalScreens() : name == "fabricator" ? prop::fabricatorScreens() : name == "holo_scan" ? prop::holoScanScreens()
-       : name == "holo_ship" ? prop::holoShipScreens() : none;
+       : name == "holo_ship" ? prop::holoShipScreens() : name == "burnt_panel" ? prop::burntScreens() : none;
 }
 bool propOnWall(const std::string& name) { auto it = builders().find(name); return it != builders().end() && it->second.wall; }
 bool propBounds(const std::string& name, vec3& lo, vec3& hi) {
@@ -141,11 +256,18 @@ bool propBounds(const std::string& name, vec3& lo, vec3& hi) {
   lo = it->second.lo; hi = it->second.hi; return true;
 }
 bool buildProp(const std::string& name, const TileSet& ts, VoxelModel& out) {
-  auto it = builders().find(name);
+  const size_t at = name.find('@');
+  auto it = builders().find(name.substr(0, at));
   if (it == builders().end()) return false;
   static const SpriteInfo none;
   Kit K(ts, none);
   it->second.fn(K);
+  if (at != std::string::npos) {   // a container's body or one of its moving parts (propOpening)
+    const PropOpening* o = propOpening(name.substr(0, at));
+    const std::string part = name.substr(at + 1);
+    if (!o) return false;
+    cutOpening(K, *o, part == "base" ? -1 : part.rfind("part", 0) == 0 ? std::atoi(part.c_str() + 4) : -2);
+  }
   if (K.quads.empty()) return false;
   Kit::Finish f; f.sz = 1; f.kind = VoxelModel::Block;
   K.finish(out, f);

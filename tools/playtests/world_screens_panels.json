@@ -1,0 +1,254 @@
+{
+ "_comment": "The breaker and repair panels' readouts (ui/world_screens.h): aboard the scout with no repairs done and the power off, a breaker (a lever on a hazard plate now, no screen: set in the open) used by hand with the screens on (the power comes on: nothing in the way); then the power couplings' burnt-out panel: its readout pointed at, pressed (taken: the view leans in to read it), with the parts in your bag its FIT button pressed (the repair fitted, as by hand). Start: --create, the owner's settings. Last, a fuel depot's screen (the waystation's stalls) set down aboard: pointed at, taken, its first deal chosen with the mouse and BUY pressed with the pad (two fuel cells bought for coins).",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 0,
+   "fuel": 6,
+   "power": false
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "setBlock",
+   "x": -1,
+   "y": 1665,
+   "z": -3,
+   "key": "breaker_panel",
+   "meta": 3
+  },
+  {
+   "wait": 5,
+   "do": "tp",
+   "x": -0.5,
+   "y": 1664,
+   "z": -0.9
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "x": -1,
+   "y": 1665,
+   "z": -3
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "none"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "ws_breaker.png"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "expect",
+   "wscreen": "none"
+  },
+  {
+   "do": "expect",
+   "shipPower": true
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "ws_breaker_on.png"
+  },
+  {
+   "do": "give",
+   "item": "coupling_housing",
+   "clear": true
+  },
+  {
+   "do": "give",
+   "item": "copper_ingot",
+   "n": 6
+  },
+  {
+   "do": "give",
+   "item": "charcoal",
+   "n": 4
+  },
+  {
+   "do": "give",
+   "item": "clay_ball",
+   "n": 2
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "wait": 10,
+   "do": "aimShip",
+   "what": "fault",
+   "key": "couplings"
+  },
+  {
+   "wait": 10,
+   "do": "screenLook",
+   "found": true,
+   "idx": 0,
+   "u": 0.5,
+   "v": 0.3
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "pointing repair FIX"
+  },
+  {
+   "wait": 300,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "engaged repair FIX"
+  },
+  {
+   "wait": 60,
+   "secs": 1,
+   "do": "shot",
+   "path": "ws_repair.png"
+  },
+  {
+   "do": "screenAim",
+   "u": 0.5,
+   "v": 0.88
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "expect",
+   "shipLevel": 1
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "ws_repair_done.png"
+  },
+  {
+   "do": "give",
+   "item": "gold_coin",
+   "n": 20,
+   "clear": true
+  },
+  {
+   "do": "setBlock",
+   "x": 1,
+   "y": 1664,
+   "z": -3,
+   "key": "fuel_depot",
+   "meta": 0
+  },
+  {
+   "wait": 5,
+   "do": "tp",
+   "x": 1.5,
+   "y": 1664,
+   "z": -0.5
+  },
+  {
+   "wait": 10,
+   "do": "screenLook",
+   "x": 1,
+   "y": 1664,
+   "z": -3,
+   "idx": 0,
+   "u": 0.5,
+   "v": 0.5
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "pointing trade TRADE"
+  },
+  {
+   "wait": 300,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "engaged trade TRADE"
+  },
+  {
+   "wait": 30,
+   "do": "screenAim",
+   "u": 0.297,
+   "v": 0.164
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left"
+  },
+  {
+   "wait": 20,
+   "do": "expect",
+   "wscreen": "engaged trade TRADE sel=0"
+  },
+  {
+   "do": "screenAim",
+   "u": 0.787,
+   "v": 0.941
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 60,
+   "do": "expect",
+   "count": "fuel_cell",
+   "n": 2
+  },
+  {
+   "wait": 10,
+   "secs": 0.5,
+   "do": "shot",
+   "path": "ws_trade.png"
+  },
+  {
+   "do": "pad",
+   "button": "b"
+  },
+  {
+   "wait": 30,
+   "do": "quit"
+  }
+ ]
+}

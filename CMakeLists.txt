@@ -268,6 +268,11 @@ add_executable(test_lowpoly_props tools/test_lowpoly_props.cpp)
 target_link_libraries(test_lowpoly_props PRIVATE dqclient)
 add_test(NAME lowpoly_props COMMAND test_lowpoly_props)
 add_dependencies(test_lowpoly_props dq_runtime_data)
+# screens used where they stand and crates that open (ui/touch_screen.h, ui/screen_apps.h). Run: build/test_world_screens
+add_executable(test_world_screens tools/test_world_screens.cpp)
+target_link_libraries(test_world_screens PRIVATE dqclient)
+add_test(NAME world_screens COMMAND test_world_screens)
+add_dependencies(test_world_screens dq_runtime_data)
 add_executable(test_ship_kit tools/test_ship_kit.cpp)
 target_link_libraries(test_ship_kit PRIVATE dqclient)
 add_test(NAME ship_kit COMMAND test_ship_kit)
@@ -400,6 +405,18 @@ add_executable(test_lowpoly_armour_items tools/test/lowpoly_armour_items_test.cp
 target_link_libraries(test_lowpoly_armour_items PRIVATE dqclient)
 add_test(NAME lowpoly_armour_items COMMAND test_lowpoly_armour_items)
 add_dependencies(test_lowpoly_armour_items dq_runtime_data)
+# the foods, potions, spawn eggs, drinks and stews in the low-poly look (tools/test/lowpoly_consumables_test.cpp): every one
+# builds low-poly within the item budget, painted from its own picture, shaped; potions glass and liquid; eggs spotted; no GL
+add_executable(test_lowpoly_consumables tools/test/lowpoly_consumables_test.cpp)
+target_link_libraries(test_lowpoly_consumables PRIVATE dqclient)
+add_test(NAME lowpoly_consumables COMMAND test_lowpoly_consumables)
+add_dependencies(test_lowpoly_consumables dq_runtime_data)
+# the materials and goods in the low-poly look (tools/test/lowpoly_goods_test.cpp): every item that isn't a block is low-poly
+# in look 1 (the exceptions listed); each goods item and music disc in planes within its budget, painted from its picture; no GL
+add_executable(test_lowpoly_goods tools/test/lowpoly_goods_test.cpp)
+target_link_libraries(test_lowpoly_goods PRIVATE dqclient)
+add_test(NAME lowpoly_goods COMMAND test_lowpoly_goods)
+add_dependencies(test_lowpoly_goods dq_runtime_data)
 # Dying (headless: the player's body keeps every slot and gives it back, the death compass with two bodies, saving,
 # lava and the void, a creature going limp). Run: build/test_death
 add_executable(test_death tools/test_death.cpp)

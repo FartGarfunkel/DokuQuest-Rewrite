@@ -14,6 +14,8 @@ thrusters on its sides, legs under it, a scanner or turret on top).
               still the same module, a different cut), stats (what it adds: cargo, fuel, speed, agility, jump, shield, scan).
               A family file may also define PICTURES(P) -> {tile name: 32x32 image}, P the hull's paint helpers
               (tools/port/ship_hull_paint.py: the Base pack's hand), for materials its builders register (registerHullMaterial).
+              A mount family may say where its kinds fit on other families' modules, FITS = {module: {face: [kinds]}}
+              (added to their snaps), and add SHOWCASES = {name: assembly} (its parts fitted to a ship, for the test pad).
   assemblies  here: each design's starting assembly: its spine (modules nose first, each at its fore cell's z) and its
               mounts (module, the spine module it's on, the face, its own params over the module's); the scout is the
               owner's example ship
@@ -29,6 +31,7 @@ KINDS = {
     'engine': {'spine': True, 'name': 'Engine Section'},
     'wing': {'mount': ['port', 'starboard'], 'name': 'Wing'},
     'thrusters': {'mount': ['port', 'starboard'], 'name': 'Thruster Stack'},
+    'drive': {'mount': ['aft'], 'name': 'Rear Engine'},   # (on a section's stern: tools/port/ship_parts/drives.py)
     'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
     'lift': {'mount': ['belly'], 'name': 'Lift'},
     'scanner': {'mount': ['top'], 'name': 'Scanner Mast'},
@@ -49,7 +52,25 @@ OUTLINES = {
     'body': [4.45, 5.35, -0.6, 3.9, 4.25, 5.0],    # (wider and taller than the cockpit's glass box: it runs out ahead of the body)
 }
 
+def _pair(module, on, **params):   # a mount on both sides (one variant: a matched pair)
+    return [dict({'module': module, 'on': on, 'face': f}, **({'params': params} if params else {})) for f in ('port', 'starboard')]
+_SCOUT_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly'}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+               {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}]
+_SCOUT_STERN = [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_stern', 'z': 6}]
+
 ASSEMBLIES = {
+    # showcases of the drive and wing-set families (tools/port/ship_parts/drives.py, wingsets.py) fitted to the scout's cells:
+    # its cockpit and hab, the stern engine section in place of the cowled one, a rear engine on its bulkhead, back or
+    # manoeuvring thrusters and a pair of wings on its sides (the rule shipAssembly picks one: tools/playtests/
+    # ship_drives_wings_showcase.json)
+    'showcase_drive_twin': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_twin', 'on': 2, 'face': 'aft'}] + _pair('thrusters_slot', 2, y0=0.45)
+                            + _pair('rcs_quad', 2, at=[[4.0, 0.7]]) + _pair('wing_pod', 2) + _SCOUT_LEGS},
+    'showcase_drive_ring': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_ring', 'on': 2, 'face': 'aft'}] + _pair('thrusters_cage', 2)
+                            + _pair('wing_delta', 2, y=-1.15) + _SCOUT_LEGS},
+    'showcase_drive_pods': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_pods', 'on': 2, 'face': 'aft'}] + _pair('rcs_quad', 2)
+                            + _pair('wing_blade', 2) + _SCOUT_LEGS},
+    'showcase_drive_caged': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_caged', 'on': 2, 'face': 'aft'}] + _pair('thrusters_stack3', 2)
+                             + _pair('wing_nacelle', 2, y=-1.1) + _SCOUT_LEGS},
     'scout': {   # the owner's example ship: the glazed cockpit, the portal hab, the cowled engines, swept wings, three drums a side
         'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
         'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
@@ -98,7 +119,20 @@ def modules():
             if k in mods: raise SystemExit('ship_modules: %s defined twice (%s)' % (k, name))
             if v.get('kind') not in KINDS: raise SystemExit('ship_modules: %s has no kind %r' % (k, v.get('kind')))
             mods[k] = dict(v, family=name)
+    for name, m in families():   # a mount family's FITS = {module: {face: [kinds]}}: where its kinds fit on other families' modules
+        for k, faces in getattr(m, 'FITS', {}).items():
+            if k not in mods: raise SystemExit('ship_modules: %s fits its kinds on %s, no such module' % (name, k))
+            snaps = mods[k]['snaps'] = {f: list(ks) for f, ks in mods[k].get('snaps', {}).items()}
+            for f, kinds in faces.items(): snaps.setdefault(f, []).extend(x for x in kinds if x not in snaps.get(f, []))
     return mods
+
+def showcases():   # the families' SHOWCASES = {name: assembly}: their parts fitted to a ship, to see them on the test pad
+    out = {}
+    for name, m in families():
+        for k, a in getattr(m, 'SHOWCASES', {}).items():
+            if k in ASSEMBLIES or k in out: raise SystemExit('ship_modules: assembly %s defined twice (%s)' % (k, name))
+            out[k] = a
+    return out
 
 def pictures(P):   # the families' own pictures, painted with the hull's helpers P (tools/port/ship_hull_paint.py adds them)
     out = {}
@@ -112,9 +146,9 @@ def main(d):
     out = {'_doc': 'The ship modules (tools/port/ship_modules.py and tools/port/ship_parts/*.py; sim/ship_modules.h): kinds, modules (cells, snap '
                    'faces and the kinds they take, exterior params, variants picked by the world seed, stats), and each design\'s starting assembly. '
                    'Hull space: x from the middle line (port -x), y from the deck, z along (the bow -z).',
-           'faces': ['fore', 'aft', 'port', 'starboard', 'top', 'belly'], 'kinds': KINDS, 'modules': mods, 'assemblies': ASSEMBLIES}
+           'faces': ['fore', 'aft', 'port', 'starboard', 'top', 'belly'], 'kinds': KINDS, 'modules': mods, 'assemblies': dict(ASSEMBLIES, **showcases())}
     (d / 'space' / 'ship_modules.json').write_text(json.dumps(out, indent=1))
-    print('ship_modules: %d kinds, %d modules from %d families, %d assemblies' % (len(KINDS), len(mods), len(families()), len(ASSEMBLIES)))
+    print('ship_modules: %d kinds, %d modules from %d families, %d assemblies' % (len(KINDS), len(mods), len(families()), len(out['assemblies'])))
 
 if __name__ == '__main__':
     main(sys.argv[1] if len(sys.argv) > 1 else 'data')

@@ -976,6 +976,28 @@ void shipTravelOrSend(Level& lv, Player& p, const std::string& to) {
   else shipTravel(lv, p, to);
 }
 
+std::vector<RepairLine> shipRepairs(Level& lv, Player* p) {
+  std::vector<RepairLine> out;
+  const int done = shipLevel(lv);
+  for (const Repair& r : repairs()) {
+    RepairLine L; L.n = r.n; L.key = r.key; L.name = r.name; L.fixed = r.fixed; L.done = r.n <= done; L.next = r.n == done + 1; L.locked = r.locked;   // (n counts from 1; the level is how many are done)
+    if (L.next && p) L.needs = stillNeeds(lv, *p, r);
+    out.push_back(L);
+  }
+  return out;
+}
+bool shipRepairAt(Level& lv, Player* p, ivec3 at, RepairLine& out) {
+  const Repair* r = repairAt(lv, at);
+  if (!r) return false;
+  const int done = shipLevel(lv);
+  out = RepairLine(); out.n = r->n; out.key = r->key; out.name = r->name; out.fixed = r->fixed; out.locked = r->locked;
+  out.done = r->n <= done; out.next = r->n == done + 1;
+  if (out.next && p) out.needs = stillNeeds(lv, *p, *r);
+  return true;
+}
+int shipRepairsDone(Level& lv) { return shipLevel(lv); }
+bool shipPowered(Level& lv) { return shipPower(lv); }
+
 void registerShip() {
   registerLevelSystem([](Level& lv) -> std::shared_ptr<LevelSystem> { (void)lv; return std::make_shared<ShipSystem>(); });
 }

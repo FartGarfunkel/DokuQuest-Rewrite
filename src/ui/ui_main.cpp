@@ -15,6 +15,7 @@
 #include "client/session.h"
 #include "ui/magic_screens.h"
 #include "ui/content_screens.h"
+#include "ui/world_screens.h"
 #include "core/tool_parts.h"
 #include <imgui.h>
 #include <cmath>
@@ -53,6 +54,12 @@ static void onScreenOpen(App& a, const json& args) {
   InvOpen io;
   if (o.contains("pos") && o["pos"].is_array() && o["pos"].size() == 3) { io.hasPos = true; io.pos = ivec3(o["pos"][0].get<int>(), o["pos"][1].get<int>(), o["pos"][2].get<int>()); }
   std::function<std::unique_ptr<Screen>()> make;
+  // the ship's computer and its keyboard, the helm's charts, the waystation's stalls and board: used on their own screens
+  // where they stand (ui/world_screens.h); the old menus when there's no screen there (or Options says so)
+  if (kind == "computer" || kind == "keys" || kind == "nav" || kind == "trade" || kind == "jobs") {
+    const std::string stall = kind == "trade" ? o.value("stall", std::string("terminal")) : std::string();
+    if (worldScreenOpen(a, kind, io.hasPos ? &io.pos : nullptr, stall)) return;
+  }
   if (kind == "container") {
     io.mode = "container"; io.ender = o.value("ender", false); io.heldPack = o.value("held", false);
     if (jflag(o, "party")) {   // the party chest: one 27-slot store in the world's data, the same from every party chest
