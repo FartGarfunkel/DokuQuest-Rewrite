@@ -155,7 +155,7 @@ static void drawGlassSpread(ImDrawList* dl, ImVec2 o, float k) {
 void drawBookSpread(ImDrawList* dl, ImVec2 o, float k) {
   bookUiSpread(o, ImVec2(o.x + PW * 2 * k, o.y + PH * k));   // (in the journal in your hands this drawn book IS the book: ui/book_ui.h)
   g_lastA = o; g_lastB = ImVec2(o.x + PW * 2 * k, o.y + PH * k); g_lastFrame = app().frame;
-  if (g_glass) { drawGlassSpread(dl, o, k); return; }
+  if (g_glass) { drawGlassSpread(dl, o, k); drawShipAlertStrip(dl, o, g_lastB, k); return; }   // (the ship's warnings along its foot: ui/ship_alert_strip.cpp)
   const GuiSprite book = pic({"gui/book.png"});
   const float bw = PW * 2 * k, bh = PH * k;
   const ImVec2 mid(o.x + PW * k, o.y);

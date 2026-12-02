@@ -184,6 +184,11 @@ target_link_libraries(test_net_realms PRIVATE dqcore)
 # dq-sfx: offline sound renderer for checking the audio (tools/sfx_render.cpp)
 add_executable(dq-sfx tools/sfx_render.cpp)
 target_link_libraries(dq-sfx PRIVATE dqclient)
+# The ship's and the off-world places' sound (headless): every sound made and in bounds, measured against the references'
+# character; the warnings' cadence and ducking; the beds by place; the ship's events raising their sounds. build/test_ship_sounds
+add_executable(test_ship_sounds tools/test_ship_sounds.cpp)
+target_link_libraries(test_ship_sounds PRIVATE dqclient)
+add_dependencies(test_ship_sounds dq_runtime_data)
 # The Music Studio's song core (headless): build/test_song <recording.wav>
 add_executable(test_song tools/test_song.cpp)
 target_link_libraries(test_song PRIVATE dqclient)

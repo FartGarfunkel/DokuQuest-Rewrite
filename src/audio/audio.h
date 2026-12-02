@@ -9,6 +9,21 @@ namespace dq {
 
 class World;
 
+// The ship round the listener (the session's audio layer fills it in from the ship's record and the player; client/
+// ship_audio.cpp): its hum and engines (audio/ship_bed.h) and its warnings (audio/ship_director.h).
+struct ShipAudio {
+  enum Drive : int { COLD = 0, IDLE = 1, SPOOLING = 2, CRUISING = 3, JUMPING = 4, STALLED = 5, CRAWLING = 6 };
+  bool on = false;          // aboard: in the ship's realm (inside its hull or out on it)
+  bool power = false;       // the main power (else the reserve: the air handlers alone, the lamps dark)
+  int drive = COLD;
+  float spool = 0;          // 0..1 through the spool-up (SPOOLING)
+  bool inside = true;       // under the hull's roof (else out on it in open space: heard through the suit, muffled)
+  vec3 engine{0}, panel{0}, computer{0};   // the drive at the stern; the alarm panel (the status board); the bridge's computer
+  vec3 lo{0}, hi{0};        // the hull's bounds (global): where its thrusters puff and its plates creak
+  struct Alert { std::string key; int level = 1; bool tones = true; float urgency = 0; };
+  std::vector<Alert> alerts;   // the warnings now, most severe first (sim/ship_alerts.h)
+};
+
 // What the game shows the sound engine each frame (the session's audio layer fills it in; game thread).
 struct AudioScene {
   bool inWorld = false, paused = false, dead = false, creative = false, eyeWater = false;
@@ -33,6 +48,12 @@ struct AudioScene {
   bool vacuum = false;            // no air where your head is (open space, an airless world): everything muffled, no wind
   bool offWorld = false;          // aboard the ship or the waystation, or on another world: no birds, no crickets
   bool aboard = false;            // aboard the ship or the waystation: the low hum of its machinery
+  ShipAudio ship;                 // the ship round you, when you're aboard it
+  bool station = false;           // aboard a station (the waystation, a far star's): its concourse and hangar
+  std::string body;               // the world you're on, if not the home world ("moon", "rust", a far world's key): its sound by kind
+  bool visor = false, airLow = false;   // your helmet's visor down (your breath in it), its tank running low (faster)
+  float starNear = 0;             // out in open space: how near the star is (0..1, its hum)
+  std::string music;              // the place's music when off the home world ("space", "station", "ship", "world:<kind>"; "" the land's)
   // the nearest boss within 40 blocks that has turned on the player (music2.js battle music)
   bool boss = false, bossDragon = false, bossEerie = false; float bossHp = 1; u32 bossId = 0;
 };
@@ -72,6 +93,8 @@ public:
   std::vector<float> renderSound(const std::string& name, int take = 0, u32 seed = 0);   // one take, mono 48 kHz, no mixer
   std::vector<std::string> soundNames() const;
   void preloadWait(double seconds);                          // let the worker render (tests)
+  std::vector<std::string> heard(bool clear = false);         // the sounds made on the fly started lately, by name (tests)
+  float bedLevel(int param) const;                           // the live bed's eased level of one of its layers (audio/bed.h; tests)
   struct Impl; std::unique_ptr<Impl> impl;
 };
 

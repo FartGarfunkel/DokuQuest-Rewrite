@@ -33,6 +33,7 @@ std::string shipOrbitKey(Level& lv);         // "home", "moon", ...
 std::string shipOrbitName(Level& lv);
 int shipOrbitRealm(Level& lv);               // the realm under the ship: the home world's or the world's
 int shipFuel(Level& lv);
+int shipRepairNo(const std::string& key);    // a repair's number in the order (data/space/repairs.json: "cargo" is 4), 99 unknown
 int shipFuelCap(Level& lv);                  // what it can hold now: the reserve bay till the tank is mended, then the tank
 bool shipInTransit(Level& lv);
 float shipTransitLeft(Level& lv);            // seconds till it arrives

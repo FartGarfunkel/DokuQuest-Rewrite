@@ -8,6 +8,7 @@
 #include <deque>
 #include "audio/music.h"
 #include "audio/ambience.h"
+#include "audio/ship_director.h"
 #include "common/fs.h"
 #include "world/world.h"
 #include "core/registry.h"
@@ -58,13 +59,14 @@ void AudioEngine::Impl::mix(float* out, int n) {
   }
   // ambience's level is used the original's way (how often things sound, how loud the wind), not again here
   float mute = muted.load(std::memory_order_relaxed) ? 0.f : 1.f;
-  float master = vMaster.load(std::memory_order_relaxed) * mute, catG[3] = {master * vSfx.load(std::memory_order_relaxed), master * vMobs.load(std::memory_order_relaxed), master};
-  static thread_local std::vector<float> dry, bus; dry.assign((size_t)n * 2, 0.f); bus.assign((size_t)n * 2, 0.f);
+  float master = vMaster.load(std::memory_order_relaxed) * mute, catG[4] = {master * vSfx.load(std::memory_order_relaxed), master * vMobs.load(std::memory_order_relaxed), master, master * vSfx.load(std::memory_order_relaxed)};
+  static thread_local std::vector<float> dry, bus, alert; dry.assign((size_t)n * 2, 0.f); bus.assign((size_t)n * 2, 0.f); alert.assign((size_t)n * 2, 0.f);
   // buffers
   for (auto& v : voices) {
     if (!v.on) continue;
     const float* d = v.b->d.data(); const size_t L = v.b->d.size();
-    float gl = v.gL * catG[v.cat], gr = v.gR * catG[v.cat];
+    float gl = v.gL * catG[v.cat & 3], gr = v.gR * catG[v.cat & 3];
+    std::vector<float>& to = v.cat == CAT_ALERT ? alert : bus;   // (the alerts on their own: everything else ducks under them)
     for (int i = 0; i < n; i++) {
       if (v.wait > 0) { v.wait--; continue; }
       size_t k = (size_t)v.pos;
@@ -73,7 +75,7 @@ void AudioEngine::Impl::mix(float* out, int n) {
       if (v.lpOn) s = v.lpL.run(s);
       if (v.fadeStep > 0) { v.fade -= v.fadeStep; if (v.fade <= 0) { v.on = false; break; } }
       s *= v.fade;
-      bus[2 * i] += s * gl; bus[2 * i + 1] += s * gr;
+      to[2 * i] += s * gl; to[2 * i + 1] += s * gr;
       v.pos += v.rate;
     }
   }
@@ -112,6 +114,20 @@ void AudioEngine::Impl::mix(float* out, int n) {
     }
     if (drone.t > 1e6) drone.t -= 1e6;
   }
+  // an alarm sounding: everything else ducks under it (the way the references sink the rest under a warning and the
+  // suit's voice), about 6 dB at full, in quickly, out over half a second; the duck eased sample by sample
+  float duckBlock = 0;
+  {
+    const float atk = 1 - std::exp(-1.f / (0.01f * SR)), relK = 1 - std::exp(-1.f / (0.45f * SR));
+    for (int i = 0; i < n; i++) {
+      const float a = std::max(std::abs(alert[2 * i]), std::abs(alert[2 * i + 1]));
+      duckEnv += (a > duckEnv ? atk : relK) * (a - duckEnv);
+      duck = 1 - 0.5f * std::min(1.f, duckEnv / 0.05f);
+      bus[2 * i] *= duck; bus[2 * i + 1] *= duck;
+      duckBlock += duck;
+    }
+    duckBlock /= std::max(1, n);
+  }
   // sound3.js: everything through one bus, with a small room and a cave on sends
   float rs = 1.f / (0.6f * SR);
   if (verbStop) {
@@ -133,8 +149,11 @@ void AudioEngine::Impl::mix(float* out, int n) {
     if (uwG > 1e-3f) { uwL += uwK * (L - uwL); uwR += uwK * (R - uwR); L += (uwL * 1.15f - L) * uwG; R += (uwR * 1.15f - R) * uwG; }
     dry[2 * i] = L; dry[2 * i + 1] = R;
   }
-  // the music bus (its own volume, straight out like music.js)
-  if (music) music->render(dry.data(), n, frames.load(std::memory_order_relaxed) / (double)SR, vMusic.load(std::memory_order_relaxed) * master);   // (Master over Music too: it was the Music slider alone)
+  // the places' live background (audio/bed.h: the ship's hum and engines, a world's wind...), on the ambience slider, ducked
+  bed.render(dry.data(), n, master * vAmb.load(std::memory_order_relaxed), duckBlock);
+  // the music bus (its own volume, straight out like music.js), under an alarm a little quieter too
+  if (music) music->render(dry.data(), n, frames.load(std::memory_order_relaxed) / (double)SR, vMusic.load(std::memory_order_relaxed) * master * (0.4f + 0.6f * duckBlock));   // (Master over Music too: it was the Music slider alone)
+  for (int i = 0; i < 2 * n; i++) dry[i] += alert[i];   // the alarms, over it all
   for (int i = 0; i < 2 * n; i++) {   // a soft knee above 0.8 instead of hard clipping
     float x = dry[i], a = std::abs(x);
     out[i] = a < 0.8f ? x : std::copysign(0.8f + 0.2f * std::tanh((a - 0.8f) / 0.2f), x);
@@ -208,6 +227,7 @@ bool AudioEngine::initOffline(const Settings& s) {
   m.music = std::make_unique<MusicSynth>();
   m.director = std::make_unique<MusicDirector>(m);
   m.ambience = std::make_unique<Ambience>(m);
+  m.shipDir = std::make_unique<ShipDirector>(m);
   setVolumes(s);
   m.worker = std::thread([&m] {
     m.libReady = m.lib.load(dataDir());
@@ -268,9 +288,10 @@ int AudioEngine::Impl::start(const SoundRef& r, AudioCmd c, float pitchMul) {
     if (auto v = lib.packs().event(r.key)) { auto& var = (*v)[take % v->size()]; c.rate *= var.pitch; g *= var.vol; }
   }
   c.gL *= g; c.gR *= g;
-  c.cat = r.mob ? CAT_MOBS : c.cat;
+  c.cat = r.mob ? CAT_MOBS : r.alert ? CAT_ALERT : c.cat;
   std::string key = cacheKey(r, take);
   nPlays++;
+  if (r.kind == SoundRef::Live) { heard.push_back(r.key); if (heard.size() > 512) heard.erase(heard.begin(), heard.begin() + 256); }
   if (auto b = cached(key)) { b->lastStart = now; c.buf = b.get(); send(c); return c.handle; }
   requestRender(key, r, take, (u32)take);
   pending.push_back({key, r, take, c, now});
@@ -428,6 +449,7 @@ void AudioEngine::update(double dt) {
   }
   if (!m.libReady) return;
   if (m.ambience) m.ambience->update(dt, m.scene);
+  if (m.shipDir) m.shipDir->update(dt, m.scene);
   if (m.director) m.director->update(dt, m.scene);
   // keep the cache small: buffers not started for a while (longer than any of them lasts) go
   static double sweep = 0;
@@ -464,6 +486,8 @@ std::vector<float> AudioEngine::renderSound(const std::string& name, int take, u
   return m.lib.render(r, take, seed);
 }
 std::vector<std::string> AudioEngine::soundNames() const { return impl->lib.names(); }
+std::vector<std::string> AudioEngine::heard(bool clear) { std::vector<std::string> h = impl->heard; if (clear) impl->heard.clear(); return h; }
+float AudioEngine::bedLevel(int param) const { return impl->bed.level(param); }
 void AudioEngine::preloadWait(double seconds) {
   double t0 = steadyNow();
   while (!impl->libReady && steadyNow() - t0 < seconds) std::this_thread::sleep_for(std::chrono::milliseconds(5));

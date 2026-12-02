@@ -6,6 +6,7 @@
 #pragma once
 #include "audio/audio.h"
 #include "audio/sfxlib.h"
+#include "audio/bed.h"
 #include <atomic>
 #include <thread>
 #include <condition_variable>
@@ -21,7 +22,7 @@ struct AudioBuffer {
   double lastStart = -1e9;     // game-clock time it was last started (eviction)
 };
 
-enum AudioCat : u8 { CAT_SFX = 0, CAT_MOBS = 1, CAT_AMB = 2 };
+enum AudioCat : u8 { CAT_SFX = 0, CAT_MOBS = 1, CAT_AMB = 2, CAT_ALERT = 3 };   // (alerts: the sfx volume; the rest ducks under them)
 
 struct AudioCmd {
   enum T : u8 { Play, Stop, Note, Bus, Wind, Verb, MusicClear, Rain, Drone } t = Play;
@@ -46,6 +47,7 @@ namespace snd {
 class MusicSynth;      // audio thread (music.cpp)
 class MusicDirector;   // game thread (music.cpp)
 class Ambience;        // game thread (ambience.cpp): ambience.js + sound3.js
+class ShipDirector;    // game thread (ship_director.cpp): the off-world places, the ship's warnings
 }
 
 struct AudioEngine::Impl {
@@ -71,6 +73,8 @@ struct AudioEngine::Impl {
   struct Rain { float g = 0, target = 0, f = 1400, ft = 1400; bool init = false; snd::Biquad lp, hp; snd::Rng r{91}; } rain;   // (f: the low-pass, lower under a roof)   // weather.js rain hiss (looping noise)
   struct Drone { float g = 0, target = 0; double t = 0; bool init = false; snd::Biquad bp; snd::Rng r{57}; } drone;   // the End: a low breathing drone and a hollow wind (ambience.cpp)
   std::unique_ptr<snd::MusicSynth> music;
+  snd::BedSynth bed;                 // the places' live background (audio/bed.h): its targets set on the game thread
+  float duckEnv = 0, duck = 1;       // the alerts' level, and how far everything else is ducked under them
   void mix(float* out, int frames);
   void startVoice(const AudioCmd& c);
 
@@ -100,6 +104,8 @@ struct AudioEngine::Impl {
   AudioScene scene;
   std::unique_ptr<snd::MusicDirector> director;
   std::unique_ptr<snd::Ambience> ambience;
+  std::unique_ptr<snd::ShipDirector> shipDir;
+  std::vector<std::string> heard;   // the names started lately (tests and playtests: DQ_SOUND_LOG)
 
   // play a resolved sound: gain/pan/occlusion already worked out into `c` (handle, cat, gains, lp, rate)
   int start(const snd::SoundRef& r, AudioCmd c, float pitchMul);
