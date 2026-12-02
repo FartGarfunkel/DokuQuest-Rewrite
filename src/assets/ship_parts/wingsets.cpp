@@ -43,14 +43,14 @@ struct Plan {
 };
 
 // a piece of the wing over a0..a1 out and t0..t1 back: its top in plates (strips a block wide following the sweep), its
-// bottom dark, the leading edge (t0 = 0) light with its running light, the trailing edge dark, its ends (the tip, or a cut)
-void piece(Builder& b, const Plan& P, float a0, float a1, float t0, float t1, int edge) {
+// bottom dark (plated too when `under`: a panel that folds up shows it), the leading edge (t0 = 0) light with its running light, the trailing edge dark, its ends (the tip, or a cut)
+void piece(Builder& b, const Plan& P, float a0, float a1, float t0, float t1, int edge, bool under = false) {
   const vec3 up = P.up();
   auto T = [&](float a, float t) { return P.at(a, t) + up * P.h(a); };
   auto B = [&](float a, float t) { return P.at(a, t) - up * P.h(a); };
   const vec3 m = (P.at(a0, t0) + P.at(a1, t1)) * 0.5f;
   b.poly({T(a0, t0), T(a0, t1), T(a1, t1), T(a1, t0)}, b.detail ? M_SEAM : M_MID, up);
-  b.poly({B(a0, t0), B(a0, t1), B(a1, t1), B(a1, t0)}, M_DARK, -up, 0.85f);
+  b.poly({B(a0, t0), B(a0, t1), B(a1, t1), B(a1, t0)}, under && b.detail ? M_SEAM : M_DARK, -up, 0.85f);
   b.quad(T(a0, t0), T(a1, t0), B(a1, t0), B(a0, t0), t0 < 1e-3f ? M_RIM_LIGHT : M_SEAM, (T(a0, t0) + T(a1, t0)) * 0.5f - m, 1.05f);
   b.quad(T(a0, t1), T(a1, t1), B(a1, t1), B(a0, t1), M_DARK, (T(a0, t1) + T(a1, t1)) * 0.5f - m);
   b.quad(T(a0, t0), T(a0, t1), B(a0, t1), B(a0, t0), M_SEAM, (T(a0, t0) + T(a0, t1)) * 0.5f - m);
@@ -60,20 +60,23 @@ void piece(Builder& b, const Plan& P, float a0, float a1, float t0, float t1, in
   // standing a little proud, a lip of rim round it, dark grooves between
   const float Ls = std::max(0.2f, glm::length(P.at(1, 0.5f) - P.at(0, 0.5f))), da = 0.035f / Ls;
   const int n = std::max(1, (int)std::lround(Ls * (a1 - a0)));
+  for (int side = 0; side < (under ? 2 : 1); side++)
   for (int k = 0; k < n; k++) {
+    const vec3 nu = side ? -up : up;   // (the face plated: the top, or the underside)
+    auto S = [&](float a, float t) { return side ? B(a, t) : T(a, t); };
     const float s0 = a0 + (a1 - a0) * ((float)k / n), s1 = a0 + (a1 - a0) * ((float)(k + 1) / n), am = (s0 + s1) * 0.5f;
     const float chord = std::max(0.2f, glm::length(P.at(am, t1) - P.at(am, t0))), dt = 0.035f / chord;
     const int m = std::max(1, (int)std::lround(chord));
     for (int j = 0; j < m; j++) {
       const float c0 = t0 + (t1 - t0) * ((float)j / m), c1 = t0 + (t1 - t0) * ((float)(j + 1) / m);
       const int q = (k * 7 + j * 3) % 11;
-      const int mm = q == 2 || q == 7 ? M_PLATE_B : q == 4 ? M_PLATE_D : q == 9 ? M_LIGHT : q == 5 ? M_PLATE_E : M_PLATE;
+      const int mm = side ? (q % 3 == 1 ? M_PLATE_B : q % 4 == 2 ? M_PLATE_C : M_PLATE_D) : q == 2 || q == 7 ? M_PLATE_B : q == 4 ? M_PLATE_D : q == 9 ? M_LIGHT : q == 5 ? M_PLATE_E : M_PLATE;
       const float pr = std::clamp(glm::mix(P.th0, P.th1, am) * 0.16f, 0.018f, 0.07f) * (0.65f + 0.35f * (float)((k + j) & 1));   // (thin wings, thin plates)
-      const vec3 A = T(s0 + da, c0 + dt) + up * pr, Bq = T(s1 - da, c0 + dt) + up * pr, C = T(s1 - da, c1 - dt) + up * pr, D = T(s0 + da, c1 - dt) + up * pr;
-      if (glm::dot(glm::cross(Bq - A, D - A), up) > 0) b.cell(D, C, Bq, A, mm); else b.cell(C, D, A, Bq, mm);
+      const vec3 A = S(s0 + da, c0 + dt) + nu * pr, Bq = S(s1 - da, c0 + dt) + nu * pr, C = S(s1 - da, c1 - dt) + nu * pr, D = S(s0 + da, c1 - dt) + nu * pr;
+      if (glm::dot(glm::cross(Bq - A, D - A), nu) > 0) b.cell(D, C, Bq, A, mm); else b.cell(C, D, A, Bq, mm);
       const vec3 mid = (A + C) * 0.5f;
       for (auto [p, e] : {std::pair{A, Bq}, std::pair{Bq, C}, std::pair{C, D}, std::pair{D, A}})
-        b.quad(p, e, e - up * pr, p - up * pr, M_RIM_MID, (p + e) * 0.5f - mid);
+        b.quad(p, e, e - nu * pr, p - nu * pr, M_RIM_MID, (p + e) * 0.5f - mid);
     }
   }
   if (t0 < 1e-3f) {   // the running light along the leading edge
@@ -234,7 +237,7 @@ void wingDelta(Builder& b, PartCtx& c) {
   const float way = risingWay(h0, axis, P.at(1.f, 0.5f), fa);
   Mover mv; mv.name = "fold"; mv.pivot = h0; mv.axis = axis; mv.angle = -fa * way; mv.t0 = 0.35f; mv.t1 = 1.f;
   const u8 id = c.mover(mv);
-  turned(b, id, h0, axis, fa * way, [&](Builder& t) { piece(t, P, f, 1.f, 0.f, 1.f, edge); tip(t); });
+  turned(b, id, h0, axis, fa * way, [&](Builder& t) { piece(t, P, f, 1.f, 0.f, 1.f, edge, true); tip(t); });   // (plated under: folded, it shows)
   // the hinge: a dark knuckle along the fold, and its lamp
   b.cbox((h0 + h1) * 0.5f, up, glm::normalize(glm::cross(axis, up)), axis, vec3(P.h(f) + 0.05f, 0.09f, glm::length(h1 - h0) * 0.5f - 0.25f), 0.04f, M_RIM_DARK, M_DARK, true);
 }
