@@ -19,6 +19,8 @@ struct TrafficShip {
   std::string name;
   DockPose pose;
   enum Phase { ARRIVING, SAT, LEAVING } phase = SAT;
+  double since = 0;     // seconds into its phase (arriving: since it dropped out of its jump, far out)
+  double left = 0;      // seconds left of its phase (leaving: till it jumps away)
 };
 // the stations' clock: real seconds the world has run (info.data["stationClock"], kept by the host and sent to guests
 // with the time of day: the day's own clock stops, speeds up and slows down with the rules, the traffic mustn't)

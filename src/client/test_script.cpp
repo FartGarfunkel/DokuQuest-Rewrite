@@ -990,6 +990,12 @@ void runStep(App& a, const json& st1) {
     DQ_LOG("test perf arena: %.0f MB in pages, %.0f MB in use, %zu free blocks", s->worldRenderer.arenaBytes / 1048576.0, s->worldRenderer.usedBytes / 1048576.0, s->worldRenderer.freeBlocks());
     if (st.value("items", false)) { std::map<std::string, int> n; for (auto& e : s->level->entities()) if (e && !e->removed && e->type == "item") n[(e->data.is_object() && e->data.contains("stack") ? e->data["stack"].value("id", std::string("?")) : std::string("?")) + strFormat(" y%d", displayY(ifloor(e->pos.y)) / 50 * 50)]++;
       for (auto& [k, c] : n) DQ_LOG("test perf item: %d %s", c, k.c_str()); }
+  } else if (op == "tripShot") {   // tripShot{left, path}: held (polled each frame) until the trip has `left` seconds to go (-1: till
+    // it is over), then a shot (none without a path)
+    if (s && shipInTransit(*s->level) && shipTransitLeft(*s->level) > st.value("left", 0.f)) { R.next--; return; }
+    if (!st.contains("path")) return;
+    if (p) DQ_LOG("test: trip shot with %.2f s to go", s ? shipTransitLeft(*s->level) : 0.f);
+    a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));
   } else if (op == "shot") {
     if (p) DQ_LOG("test: shot pos %.2f %.2f %.2f yaw %.1f pitch %.1f", p->pos.x, p->pos.y, p->pos.z, p->yaw * 180.f / (float)PI, p->pitch * 180.f / (float)PI);
     a.takeScreenshot(st.value("path", "/tmp/dq_test.png"));

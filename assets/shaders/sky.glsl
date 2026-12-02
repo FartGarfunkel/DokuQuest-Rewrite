@@ -2,6 +2,8 @@
 // the northern lights, a storm's bank of cloud on the horizon, a rainbow, the void below; plus the
 // sun and the moon (with its phases) drawn as the original's pixel-art billboards.
 #include "common.glsl"
+#include "space_noise.glsl"
+#include "planet.glsl"
 #ifdef VERTEX
 out vec2 vNdc;
 void main() {
@@ -38,6 +40,26 @@ uniform vec3 uPalTop, uPalMid, uPalBottom, uSysUp, uSunCol, uSkyLow, uSolar;
 uniform float uGlobeTexOn, uGlobeSpin;
 uniform sampler2D uGlobeTex;
 uniform vec3 uGlobePole, uGlobeAir, uGlobeLight, uGlobeFlat;
+// space's backdrop (render/space_backdrop.cpp): the system's bands, nebulae, dust and the galaxy's band, painted once in its
+// own frame (longitude across, latitude up); a: how thick the stars are there (x2). uBackK: how much of it shows here
+uniform sampler2D uBackdrop;
+uniform float uBackOn, uBackK, uPix;
+// the world under the ship: its cloud shell, a giant's flow, its rings
+uniform sampler2D uGlobeClouds;
+uniform float uGlobeCover, uGlobeCloudSpin, uGlobeFlow, uGlobeThick;
+uniform int uGlobeGas;
+uniform vec4 uGlobeRing;
+uniform vec3 uGlobeRingA, uGlobeRingB;
+// a land with air: its cloud deck (how much, its colours lit), the sun's halo in it
+uniform float uDeck, uDeckAlpha, uHalo;
+// a ringed world's own rings over its land (inner, outer edge in its radii, how solid, on), their plane's normal in the sky
+uniform vec4 uOwnRing;
+// a star of two or three: its other suns (way, angular radius) and colours
+uniform int uNSuns2;
+uniform vec4 uSun2[2];
+uniform vec3 uSun2Col[2];
+uniform vec3 uOwnRingN, uOwnRingA, uOwnRingB;
+uniform vec3 uDeckLit, uDeckShade;
 in vec2 vNdc;
 out vec4 fragColor;
 float h(vec3 p) { return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
@@ -70,6 +92,63 @@ vec3 spaceBands(vec3 d) {
   vec3 g = (s > 0.0 ? mix(uPalTop, uPalMid, m) : mix(uPalBottom, uPalMid, m)) * uGradK;
   return g * min(1.0, 0.4 / max(max(g.r, max(g.g, g.b)), 1e-3));   // (never brighter than a dark dusk: the stars and bodies read on it)
 }
+// space's backdrop toward d (the sky's way): its colour, and how thick the stars are there
+vec3 spaceBack(vec3 d, out float starK) {
+  starK = 1.0;
+  if (uBackOn < 0.5) return spaceBands(d) * (0.75 / max(uGradK, 0.05));
+  vec3 q = mat3(uStarRot) * d;
+  vec2 uv = vec2(atan(q.y, q.x) / 6.2831853 + 0.5, asin(clamp(q.z, -1.0, 1.0)) / 3.14159265 + 0.5);
+  vec4 b = textureLod(uBackdrop, uv, 0.0);
+  starK = b.a * 2.0;
+  return b.rgb;
+}
+// the stars: round points of their own size, brightness and colour on cells over the six faces of a cube round the sky
+// (crisp at any size of screen): many faint ones, a few bright with a soft glow
+vec3 starLayer(vec3 q, float cells, int layer, float dens, float tw) {
+  vec3 a = abs(q); vec2 uv; int face;
+  if (a.x >= a.y && a.x >= a.z) { face = q.x > 0.0 ? 0 : 1; uv = q.yz / a.x; }
+  else if (a.y >= a.z) { face = q.y > 0.0 ? 2 : 3; uv = q.xz / a.y; }
+  else { face = q.z > 0.0 ? 4 : 5; uv = q.xy / a.z; }
+  vec2 g = (uv * 0.5 + 0.5) * cells;
+  ivec2 c = ivec2(floor(g));
+  vec3 r = dqHash3(ivec3(c, face + layer * 8), 0x5157u);
+  if (r.x > dens) return vec3(0.0);
+  vec3 r2 = dqHash3(ivec3(c, face + layer * 8 + 64), 0x5157u);
+  vec2 sp = vec2(c) + 0.2 + 0.6 * r.yz;
+  float dd = length(g - sp);
+  float px = uPix * cells * 0.5 * (1.0 + 0.35 * dot(uv, uv));   // (a pixel, in cells; a little smaller toward a face's corners)
+  float bright = pow(r2.x, 10.0) * 3.0 + 0.22 * r2.x * r2.x + 0.03;
+  float size = px * (0.55 + 0.5 * r2.y);
+  float core = exp(-dd * dd / (size * size));
+  float glow = exp(-dd / (px * 2.5)) * 0.1 * max(bright - 0.8, 0.0);
+  float k = r2.z;
+  vec3 sc = k < 0.5 ? vec3(1.0) : k < 0.68 ? vec3(0.72, 0.82, 1.0) : k < 0.84 ? vec3(1.0, 0.95, 0.72) : k < 0.95 ? vec3(1.0, 0.78, 0.55) : vec3(1.0, 0.62, 0.52);
+  return sc * (core * bright + glow) * tw;
+}
+vec3 starField(vec3 d, float starK, float twinkle) {
+  vec3 q = uRealSky > 0.5 ? mat3(uStarRot) * d : d;   // (turning with the world: the pole stands still)
+  float tw = 1.0;
+  if (twinkle > 0.0) tw = 1.0 - twinkle * 0.3 * (0.5 + 0.5 * sin(uSkyT * 3.0 + dot(floor(q * 300.0), vec3(12.9, 78.2, 37.7))));
+  // (through air the faintest are lost: only the brighter two layers, and dimmer)
+  if (twinkle > 0.0) return (starLayer(q, 190.0, 1, clamp(0.08 * min(starK, 1.4), 0.0, 0.2), tw) + starLayer(q, 64.0, 2, 0.1, tw) * 1.3) * 0.75;
+  vec3 s = starLayer(q, 560.0, 0, clamp(0.07 * starK, 0.0, 0.3), tw);
+  s += starLayer(q, 190.0, 1, clamp(0.12 * min(starK, 1.4), 0.0, 0.3), tw);
+  s += starLayer(q, 64.0, 2, 0.12, tw) * 1.5;
+  return s;
+}
+// a land with air: its cloud deck overhead, drifting on the wind, lit by the sun (its edges glowing toward it, warm at dusk)
+vec4 cloudDeck(vec3 d) {
+  if (uDeck <= 0.0 || d.y <= 0.0) return vec4(0.0);
+  vec2 p = d.xz / (d.y + 0.06) * 0.22 + vec2(uSkyT * 0.0007, uSkyT * 0.00025);
+  float n = texture(uNoise, p).r * 0.65 + texture(uNoise, p * 2.3 + 0.37).g * 0.35;
+  float wisp = texture(uNoise, p * vec2(3.1, 0.9) + 0.61).b;
+  float cover = smoothstep(0.75 - uDeck * 0.45, 0.95 - uDeck * 0.35, n * 0.8 + wisp * 0.32);
+  cover *= smoothstep(0.0, 0.18, d.y);
+  float toSun = max(dot(d, uSunDir), 0.0);
+  vec3 col = mix(uDeckShade, uDeckLit, 0.55 + 0.45 * (1.0 - cover) + pow(toSun, 6.0) * 0.5);
+  return vec4(col, cover * uDeckAlpha);
+}
+
 // a land's own air: the lower sky rising to the upper, a pale band at the horizon, the glow round the sun and under it at dusk
 vec3 airSky(vec3 d) {
   float el = d.y;
@@ -91,9 +170,17 @@ void main() {
   vec3 c = mix(uHorizon, uZenith, t);
   if (d.y < 0.0) c = mix(uHorizon, uHorizon * (1.0 - uVoid * 0.85), clamp(-d.y * 3.0, 0.0, 1.0));
   if (uAirSky > 0.5) c = airSky(d);
-  if (uSpaceGrad > 0.5) c += spaceBands(d);
-  if (uSpaceMix > 0.0) c = mix(c, spaceBands(d) * (0.75 / max(uGradK, 0.05)), uSpaceMix);
+  // space's backdrop: all round in space and over airless land; faint through the air of a land at night
+  float starK = 1.0;
+  vec3 back = uBackK > 0.0 || uSpaceMix > 0.0 ? spaceBack(d, starK) : vec3(0.0);
+  if (uSpaceGrad > 0.5) c += back * uBackK;
+  else if (uBackK > 0.0) c += back * uBackK * clamp(d.y * 3.0, 0.0, 1.0);
+  if (uSpaceMix > 0.0) c = mix(c, back, uSpaceMix);
   float sg = max(dot(d, uSunDir), 0.0);
+  if (uHalo > 0.0 && uShowSun > 0.5) {   // the sun's halo in a land's air: a bright aureole, a wide soft glow round it
+    float ang = acos(clamp(sg, -1.0, 1.0));
+    c += uSunCol * (exp(-ang / 0.045) * 0.45 + exp(-ang / 0.3) * 0.12) * uHalo * uSunFade;
+  }
   c += uSunGlow * pow(sg, 6.0) * clamp(1.0 - abs(d.y) * 2.0, 0.0, 1.0);
   if (uDream > 0.0 && uShowSun > 0.5) {   // Horizon's Golden Hour sky: warm round a low sun, a deeper blue overhead by day
     float day = smoothstep(-0.1, 0.1, uSunDir.y) * uSunFade, low = 1.0 - smoothstep(0.0, 0.35, abs(uSunDir.y));
@@ -103,13 +190,8 @@ void main() {
     c *= 1.0 - smoothstep(0.1, 1.0, d.y) * day * 0.12 * uDream * vec3(0.5, 0.25, 0.0);
   }
   if (uStars > 0.0 && (d.y > 0.0 || uSpace > 0.5)) {
-    vec3 q = floor((uRealSky > 0.5 ? mat3(uStarRot) * d : d) * 220.0);   // (turning with the world: the pole stands still)
-    float s = step(uSpaceGrad > 0.5 ? 0.9985 : 0.9975, h(q));   // (sparser in space and over airless land: the colour carries it)
-    // each star its own colour and brightness (random star colours): mostly white, some blue, yellow, orange, red
-    float k = h(q + vec3(17.0, 3.0, 41.0)), b = 0.55 + 0.45 * h(q + vec3(5.0, 29.0, 11.0));
-    vec3 sc = k < 0.55 ? vec3(1.0) : k < 0.72 ? vec3(0.72, 0.82, 1.0) : k < 0.86 ? vec3(1.0, 0.95, 0.72) : k < 0.95 ? vec3(1.0, 0.78, 0.55) : vec3(1.0, 0.6, 0.5);
-    float tw = 0.85 + 0.15 * sin(uSkyT * (1.5 + 3.0 * h(q + vec3(7.0))) + 40.0 * k);   // a slow twinkle
-    c += sc * (s * b * tw) * uStars * (uSpace > 0.5 ? 1.0 : clamp(d.y * 3.0, 0.0, 1.0));
+    // (they twinkle through air; in space and over airless land they hold still)
+    c += starField(d, starK, uSpaceGrad > 0.5 ? 0.0 : 1.0) * uStars * (uSpace > 0.5 ? 1.0 : clamp(d.y * 3.0, 0.0, 1.0));
   }
   // the northern lights: curtains of green, purple at the top, folding and drifting across the north
   if (uAurora > 0.001 && d.y > 0.0) {
@@ -178,6 +260,14 @@ void main() {
       float glow = exp(-ang / max(uSunDisc * 2.5, 0.004)) * 0.55 + exp(-ang * 5.0) * 0.16;
       sunAdd = (mix(uSunCol, vec3(1.0), 0.55) * 1.3 * core + uSunCol * glow) * uSunFade;
     }
+    for (int i = 0; i < 2; i++) {   // its other suns: smaller discs of their own colours, each in its own glow
+      if (i >= uNSuns2) break;
+      vec3 sd = uSun2[i].xyz; float rad = max(uSun2[i].w, 0.0015);
+      float ang = acos(clamp(dot(d, sd), -1.0, 1.0));
+      float core = 1.0 - smoothstep(rad * 0.9, rad, ang);
+      float glow = exp(-ang / max(rad * 2.5, 0.004)) * 0.5 + exp(-ang * 7.0) * 0.1;
+      sunAdd += (mix(uSun2Col[i], vec3(1.0), 0.5) * 1.2 * core + uSun2Col[i] * glow) * uSunFade;
+    }
     if (sp.x >= 0.0) {
       float dd = max(abs(sp.x - 7.5), abs(sp.y - 7.5));
       if (dd < 4.5) sunAdd = vec3(1.0, 0.973, 0.847) * uSunFade;
@@ -216,6 +306,25 @@ void main() {
     }
     }
   }
+  if (uOwnRing.w > 0.5 && d.y > -0.02) {   // its own rings: the ray from the land (one radius up from its centre) to their plane
+    vec3 C = vec3(0.0, -1.0, 0.0);
+    float dn = dot(d, uOwnRingN);
+    if (abs(dn) > 1e-4) {
+      float t = dot(C, uOwnRingN) / dn;
+      if (t > 0.0) {
+        vec3 H = d * t - C; float r = length(H);
+        float a = ringBand(uOwnRing, r);
+        if (a > 0.003) {
+          float tt = (r - uOwnRing.x) / max(0.01, uOwnRing.y - uOwnRing.x);
+          vec3 alb = mix(uOwnRingA, uOwnRingB, 0.5 + 0.5 * sin(tt * 37.0) * sin(tt * 11.0 + 0.7));
+          float lit = sphereHit(H, uSunDir, 1.0).x > 0.0 ? 0.05 : 1.0;   // (in the world's shadow)
+          float face = abs(dot(uSunDir, uOwnRingN)) * 0.6 + 0.4;
+          c = mix(c, alb * uSunCol * lit * face + c * 0.25, a * 0.85 * smoothstep(-0.02, 0.05, d.y));
+        }
+      }
+    }
+  }
+  if (uDeck > 0.0) { vec4 dk = cloudDeck(d); c = mix(c, dk.rgb, dk.a); }
   // in orbit: the home world filling the sky below, lit by the sun, turning once a day: seas, land, ice at the poles,
   // cloud drifting over it, its night side dark, a thin blue rim of air at its edge (in front of anything behind it)
   if (uSpace > 0.5) {
@@ -226,24 +335,41 @@ void main() {
     int kind = int(uGlobeKind + 0.5);
     vec3 airCol = kind == 0 ? vec3(0.25, 0.5, 1.0) : kind == 2 ? vec3(0.85, 0.5, 0.35) : kind == 3 ? vec3(0.7, 0.6, 0.45) : vec3(0.0);
     if (uGlobeTexOn > 0.5) airCol = uGlobeAir * 0.8;
-    if (disc > 0.0 && bq > 0.0 && uGlobeTexOn > 0.5) {
-      // the world's own picture (the same one its globe wears in other skies), lit facet by facet: the way to each point
-      // snapped to the middle of its facet (48 rows of 96) for the light, so the ground below reads as cut faces
-      vec3 n = normalize(d * (bq - sqrt(disc)) - C);
+    if (uGlobeTexOn > 0.5) {
+      // the world's own picture and cloud shell (the same its globe wears in other skies), shaded a pixel at a time with its
+      // air along the rim and its halo past it (planet.glsl), and its rings round it when it wears them
       vec3 P = normalize(uGlobePole);
-      vec3 X = cross(P, abs(P.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)); X = normalize(X);
+      vec3 X = normalize(cross(P, abs(P.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0)));
       vec3 Z = cross(X, P);
-      vec3 q = vec3(dot(n, X), dot(n, P), dot(n, Z));
-      float la = asin(clamp(q.y, -1.0, 1.0)), lo = atan(q.z, q.x);
-      vec3 alb = uGlobeTexOn > 0.75 ? texture(uGlobeTex, vec2(fract((lo + uGlobeSpin) / 6.2831853), 0.5 - la / 3.14159265)).rgb : uGlobeFlat;
-      float la2 = (floor(la / 3.14159265 * 48.0) + 0.5) / 48.0 * 3.14159265, lo2 = (floor(lo / 6.2831853 * 96.0) + 0.5) / 96.0 * 6.2831853;
-      vec3 qf = vec3(cos(la2) * cos(lo2), sin(la2), cos(la2) * sin(lo2));
-      vec3 nf = qf.x * X + qf.y * P + qf.z * Z;
-      float lit = clamp(dot(nf, uSunDir) * 1.15 + 0.08, 0.0, 1.0);
-      vec3 world = alb * (uGlobeLight * lit + uGlobeLight * 0.06);
-      float rim = pow(1.0 - clamp(dot(n, -d), 0.0, 1.0), 5.0);   // (its air: a thin bright limb, not a haze over the whole face)
-      world += airCol * rim * clamp(dot(n, uSunDir) + 0.25, 0.0, 1.0) * 0.7;
-      c = world;
+      mat3 toL = transpose(mat3(X, P, Z));
+      Globe G;
+      G.ro = toL * (-C); G.rd = toL * d; G.L = toL * uSunDir;
+      G.lightCol = uGlobeLight; G.night = uGlobeLight * 0.05; G.air = uGlobeAir; G.airThick = uGlobeThick;
+      G.spin = uGlobeSpin; G.cloudSpin = uGlobeCloudSpin; G.flow = uGlobeFlow; G.cover = uGlobeTexOn > 0.75 ? uGlobeCover : 0.0;
+      G.time = uSkyT; G.lod = 0.0; G.detail = 1.0; G.gas = uGlobeGas; G.ring = uGlobeRing;
+      vec4 g;
+      if (uGlobeTexOn > 0.75) g = globeShade(G, uGlobeTex, uGlobeClouds);
+      else {   // (its picture still being painted: its plain colour)
+        vec2 hh = sphereHit(G.ro, G.rd, 1.0);
+        g = hh.x > 0.0 ? vec4(globeGround(G, normalize(G.ro + G.rd * hh.x), uGlobeFlat, 0.0, 0.0, 0.0, 1.0), 1.0) : vec4(0.0);
+      }
+      c = c * (1.0 - g.a) + g.rgb;
+      if (uGlobeRing.w > 0.5 && abs(G.rd.y) > 1e-4) {
+        float t = -G.ro.y / G.rd.y;
+        vec2 hh = sphereHit(G.ro, G.rd, 1.0);
+        if (t > 0.0 && (hh.x < 0.0 || t < hh.x)) {
+          vec3 q = G.ro + G.rd * t;
+          float r = length(q.xz), a = ringBand(uGlobeRing, r);
+          if (a > 0.003) {
+            float tt = (r - uGlobeRing.x) / max(0.01, uGlobeRing.y - uGlobeRing.x);
+            vec3 alb = mix(uGlobeRingA, uGlobeRingB, 0.5 + 0.5 * sin(tt * 37.0) * sin(tt * 11.0 + 0.7));
+            float lit = G.L.y * G.ro.y > 0.0 ? 0.75 + 0.25 * abs(G.L.y) : 0.32;
+            vec2 sh = sphereHit(q, G.L, 1.0);
+            if (sh.x > 0.0) lit *= 0.08;   // (in the world's shadow)
+            c = mix(c, alb * (uGlobeLight * lit + uGlobeLight * 0.05), a);
+          }
+        }
+      }
     } else if (disc > 0.0 && bq > 0.0) {
       vec3 n = normalize(d * (bq - sqrt(disc)) - C);
       vec3 pS = turnAbout(n, axis, -uSpin);
