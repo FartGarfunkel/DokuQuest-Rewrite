@@ -148,6 +148,9 @@ json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
   const std::string key = S.key + "p" + std::to_string(j);
   PlanetAddress ad; ad.worldSeed = seed; ad.key = key; ad.system = S.key; ad.systemIndex = S.index; ad.body = j; ad.starClass = S.cls; ad.ring = S.ring;
   ad.coreLy = S.open ? S.coreLy : 45000 - 400.0 * S.ring;   // (the near stars' records keep the place they were rolled at)
+  TrailArena ta;   // (a fragment's world: forced to its guardian's kind of world, gen/trail.h)
+  const bool arenaHere = S.open && trailArenaOf(seed, S.key, trailPlanetsOf(S), ta) && ta.world == j;
+  if (arenaHere) ad.force = trailWorldForce(ta.step);
   const PlanetRecord rec = rollPlanet(ad);
   const std::string arch = rec.card.value("archetype", std::string("barren"));
   const json& a = rec.card;
@@ -156,6 +159,13 @@ json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
   c["realm"] = S.open ? -1 : REALM_FAR0 + S.index * FAR_PLANETS + j; c["tier"] = rec.tier;
   for (const char* k : {"kind", "air", "gravity", "temp", "dayDays", "sky"}) if (a.contains(k)) c[k] = a[k];
   c["rad"] = std::min(5, a.value("rad", 0) + (S.ring >= 3 ? 1 : 0));
+  if (S.open) {   // the danger tiers in toward the core (rec.tier 1..6 by its distance): the heat and the cold further from
+                  // mild, a pocket of radiation from tier 3 (what the guardians' suit upgrades answer: gen/trail.h)
+    const float k = 1.f + 0.12f * std::max(0, rec.tier - 1);
+    if (c.contains("temp") && c["temp"].is_object()) for (const char* t : {"day", "night"}) if (c["temp"].contains(t) && c["temp"][t].is_number())
+      c["temp"][t] = std::round((15.0 + (c["temp"][t].get<double>() - 15.0) * k) * 10) / 10;
+    c["rad"] = std::min(5, c["rad"].get<int>() + std::max(0, rec.tier - 2) / 2);
+  }
   c["orbitGlobe"] = a.value("orbitGlobe", 0);
   c["trip"] = {{"seconds", 14 + 8 * j}, {"out", 2 + j / 2}, {"back", 2}};
   c["land"] = rec.land;
@@ -165,13 +175,11 @@ json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
   // a place or two to find: an old lander on the bare rock, a camp in the dust and the ice, a rig by the lava
   static const std::map<std::string, std::string> PLACE = {{"barren", "lander"}, {"dust", "camp"}, {"frost", "camp"}, {"ember", "rig"}};
   if (auto pk = PLACE.find(arch); pk != PLACE.end()) c["places"] = json::array({{{"kind", pk->second}, {"cell", 512}, {"chance", 0.35}}});
-  if (S.open) {   // the fragment trail's arena on one world of each fragment system (gen/trail.h)
-    TrailArena ta;
-    if (trailArenaOf(seed, S.key, trailPlanetsOf(S), ta) && ta.world == j) {
-      if (!c.contains("places") || !c["places"].is_array()) c["places"] = json::array();
-      c["places"].push_back(trailArenaPlace(ta));
-      c["notes"] = c["notes"].get<std::string>() + " A circle of rift stone stands on it: something old keeps it.";
-    }
+  if (arenaHere) {   // the fragment trail's arena on one world of each fragment system (gen/trail.h), shardglass in its rock
+    if (c["land"].is_object()) { json& o = c["land"]["ores"]; if (!o.is_array()) o = json::array(); o.push_back({{"block", "shardglass_ore"}, {"from", 8}, {"to", 90}, {"per", 1.4}, {"size", 3}}); }
+    if (!c.contains("places") || !c["places"].is_array()) c["places"] = json::array();
+    c["places"].push_back(trailArenaPlace(ta));
+    c["notes"] = c["notes"].get<std::string>() + " A ring of rift stone stands on it, a pillar of violet light over it: something old keeps it.";
   }
   c["system"] = S.key;
   c["archetype"] = arch;

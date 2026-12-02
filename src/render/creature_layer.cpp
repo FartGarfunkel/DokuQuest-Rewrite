@@ -447,6 +447,14 @@ void drawSkinMobBody(const Creature& m, float yaw, const mat4& base0, VoxelLight
       drawCharFace(M, ps, pm, glowPart(i) ? VoxelLight{1, 1} : L, tint);   // the blink and the talking mouth (endstory dialogue)
     }
   }
+  // a crown worn on its head (mobs.json "crown": an item's low-poly model: the Rift-Crowned's, sim/trail.h)
+  if (!gone[CP_HEAD] && reg().mobs.is_object() && reg().mobs.contains(m.type) && reg().mobs[m.type].is_object() && reg().mobs[m.type].contains("crown")) {
+    const std::string cid = reg().mobs[m.type].value("crown", std::string());
+    if (reg().item(cid)) if (const VoxelModel& cm = itemModel(cid); cm.ready()) {
+      const mat4 hm = R.part[CP_HEAD] * R.scale[CP_HEAD] * glm::scale(glm::translate(mat4(1), vec3(0, 10.5f, 0)), vec3(15.f));   // (the head box: x,z -4..4, y 0..8 px)
+      VR.draw(cm.gl, hm * cm.matrix(), VoxelLight{1, std::max(L.block, 0.6f)}, tint);
+    }
+  }
   auto drawSkinHeld = [&](const std::string& id, int part, const vec2& tool) {
     if (id.empty() || !reg().item(id)) return;
     const VoxelModel& im = itemModel(id);
