@@ -59,8 +59,9 @@ int main(int argc, char** argv) {
   }
   printf("[planets and stars]\n");
   {
+    // (the home system's siblings: Rust and Thane since the starting system, Brimstone being Thane's moon; once four)
     const SkyView a = homeSkyView(at(2.75)), b2 = homeSkyView(at(12.75));
-    bool moved = a.planets.size() >= 3;
+    bool moved = a.planets.size() >= 2 && a.planets.size() == b2.planets.size();
     for (size_t i = 0; i < a.planets.size() && i < b2.planets.size(); i++) if (glm::dot(a.planets[i].dir, b2.planets[i].dir) > 0.9999f) moved = false;
     check(moved, "the planets wander from night to night (" + std::to_string(a.planets.size()) + " of them)");
     // the pole: the stars' frame turns round it, the direction of the pole stays put
