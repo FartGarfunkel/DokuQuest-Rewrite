@@ -446,8 +446,8 @@ SITES = {
                      'why': ['A relay mast, still calling. Its console reads the signals it hears.', 'An old mast, its lamp still turning. Its console can find what else is out here.']},
         'depot':    {'name': 'Supply Depot', 'loot': ['crash_container_m', 'crash_container_s', 'crash_container_s'],
                      'why': ['Cargo set down for a camp that never came.', 'A drop of supplies, sealed and waiting.']},
-        'monolith': {'name': 'Monolith', 'loot': ['far_abandoned_lootbox'],
-                     'why': ['A slab older than any map, its marks still lit. Something was left at its foot.', 'Ruins round a standing stone. Whoever raised it left an offering.']},
+        'monolith': {'name': 'Monolith', 'loot': [],
+                     'why': ['A carved stone older than any map. Its marks are dark, waiting for a hand.', 'Ruins round a standing stone. Its glyphs stir as you come near.']},
         'cave':     {'name': 'Hidden Cache', 'loot': ['far_abandoned_lootbox', 'crash_container_s'],
                      'why': ['Someone dug in here to wait out the storms, and left their stores.', 'A hollow in the ground, lamps still lit below.']},
         'wreck':    {'name': 'Probe Wreck', 'loot': ['far_little_wreck'],
@@ -485,7 +485,30 @@ TABLES = {
         line(50, 'item', 'a locator to the next site', item='far_locator', min=1, max=1)]},
     'far_drop_pod': {'mode': 'one', 'lines': [
         line(100, 'tech', 'a suit slot token (ours: a better suit module)', target='suit', **{'class': 'B'})]},
+    # a monolith woken by a touch: knowledge of the old makers, ours a rolled module for the suit, the multitool or the ship
+    'far_monolith': {'mode': 'one', 'lines': [
+        line(40, 'tech', 'a rolled module for the suit', target='suit', **{'class': 'B'}),
+        line(40, 'tech', 'a rolled module for the multitool', target='tool', **{'class': 'B'}),
+        line(20, 'tech', 'a rolled module for the ship', target='ship', **{'class': 'B'})]},
 }
+# what a monolith says when its marks wake, and what an outpost's log still holds (ours)
+MONOLITH_LORE = [
+    'The marks run warm under your hand: "We counted the stars here, and they were enough."',
+    'The glyphs wake, one row at a time: "Whoever reads this, the road goes on past the last light."',
+    'A low hum, the marks lit: "Nothing that walked here was alone for long."',
+    'The stone answers your touch: "We left before the cold came. Follow the bright ones inward."',
+    'Light runs down the carving: "The world remembers every step. So do we."',
+    'The marks flare and settle: "This was a gate once. Now it is only a promise."',
+    'A warmth in the stone: "Our names wore away. The way did not."',
+    'The glyphs glow, patient: "Rest here. Then keep going."',
+]
+OUTPOST_LOGS = [
+    ['LOG 1: Survey shelter up. Soil readings odd, air thin. Two weeks of stores.', 'LOG 9: Beacon to the north stopped answering. Going to look.'],
+    ['LOG 3: Something walks past the dome at night. Big. It never comes close.', 'LOG 4: Packing up. Leaving the locker for whoever comes next.'],
+    ['LOG 2: Found a slab out east with marks that glow when touched. Not ours.', 'LOG 6: The marks showed the way to a wreck. The locator still works.'],
+    ['LOG 5: Storm three days now. Generator holding. Do not open the door.', 'LOG 7: Pickup never came. Walking to the relay mast.'],
+    ['LOG 1: This world has no name on the charts. I gave it one. Nobody will use it.', 'LOG 8: Done here. Left the cot made.'],
+]
 
 def site_blocks(P, R, bk):
     """the sites' low-poly shells (render/mesh_sites.cpp, each its pack pictures laid on a block to a picture), the invisible
@@ -496,8 +519,8 @@ def site_blocks(P, R, bk):
                        'name': name, 'tex': tex, 'organic': True, 'organicShape': shape, 'drop': None, 'hardness': -1, 'needsSupport': False,
                        'natural': True, 'farSite': True, 'light': light, 'lightAtt': 0, 'tier': 0, OWN: True})
     shell('far_site_hull', 'site_hull', {'side': 'sk_hull_panel_c', 'top': 'sk_panel_cables', 'bottom': 'sk_framed_glass'}, 'Crashed Ship', True)
-    shell('far_site_dome', 'site_dome', {'side': 'sk_light_hull', 'top': 'sk_hull_panel', 'bottom': 'sk_framed_glass'}, 'Outpost Shelter', False, light=9)
-    shell('far_site_monolith', 'site_monolith', {'side': 'polished_blackstone', 'top': 'sk_lit_azure', 'bottom': 'smooth_basalt'}, 'Monolith', True, light=6)
+    shell('far_site_dome', 'site_dome', {'side': 'sk_light_hull', 'top': 'sk_light_hull', 'bottom': 'sk_framed_glass'}, 'Outpost Shelter', False, light=12)
+    shell('far_site_monolith', 'site_monolith', {'side': 'polished_blackstone', 'top': 'sk_lit_azure', 'bottom': 'smooth_basalt'}, 'Monolith', True, light=4)
     shell('far_site_mast', 'site_mast', {'side': 'sk_hull_panel', 'top': 'sk_lit_amber', 'bottom': 'sk_hull_panel_b'}, 'Signal Mast', True, light=10)
     shell('far_site_pod', 'site_pod', {'side': 'sk_light_hull', 'top': 'sk_hazard_panel', 'bottom': 'sk_panel_cables'}, 'Drop Pod', True)
     blocks.append({'key': 'far_shell', 'render': 0, 'solid': True, 'opaque': False, 'replaceable': False, 'tool': None, 'sound': 'metal', 'name': 'Shell',
@@ -608,7 +631,7 @@ def main(d):
     put_blocks(bj, items, specs)
     put_tiles(d, made, bj, specs)
     if items.get('far_locator') and not items['far_locator'].get(OWN): raise SystemExit("far_life.py: far_locator is someone else's item already")
-    items['far_locator'] = locator
+    items['far_locator'] = dict(items.get('far_locator', {}), **locator)   # (keeping what other scripts add to it: its low-poly look)
     for k in ('far_shell', 'far_site_hull', 'far_site_dome', 'far_site_monolith', 'far_site_mast', 'far_site_pod', 'far_signal_booster'): items[k]['hidden'] = True
     for k, im in made.items():
         p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
@@ -631,6 +654,7 @@ def main(d):
         'kindsByLevel': KINDS_BY_LEVEL, 'decor': DECOR, 'sharedDecor': SHARED_DECOR, 'rocks': rocks, 'rockOf': ROCK_OF,
         'bodies': BODIES, 'rosters': ROSTERS, 'archetypes': ARCHETYPE_WEIGHTS, 'parts': PARTS, 'sizes': SIZES, 'tierHp': TIER_HP, 'tierDamage': TIER_DMG,
         'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS, 'moons': MOONS, 'recombine': RECOMBINE, 'sites': SITES, 'tables': TABLES,
+        'monolithLore': MONOLITH_LORE, 'outpostLogs': OUTPOST_LOGS,
     }
     (d / 'space' / 'far_life.json').write_text(json.dumps(table, indent=1, ensure_ascii=False) + '\n')
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))

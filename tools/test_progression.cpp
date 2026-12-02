@@ -734,6 +734,26 @@ static void guidePlay() {
   CHECK(wolf && glm::distance(wolf->pos, P.pos) < 4 && rallied(L, *wolf), "the War Horn blown: the tamed wolf 24 blocks off comes to your side, under its call");
   g.tick(HORN_SECS + 1);
   CHECK(wolf && !rallied(L, *wolf), "...for " + S((int)HORN_SECS) + " s");
+  // a world begun aboard the ship: the ship's next step is the first goal (the breaker, then each repair with what it
+  // still needs and where that's had), then the next fragment once all eight are done
+  {
+    L.info.rules["shipStart"] = true;
+    json& sh = L.info.data["ship"]; sh["power"] = false; sh["level"] = 0;
+    std::vector<NextGoal> sg = whatNext(L, P);
+    CHECK(!sg.empty() && sg[0].key == "ship" && sg[0].why.find("breaker") != std::string::npos, "a ship world, unpowered: the first goal is the main breaker (" + (sg.empty() ? std::string("-") : sg[0].title) + ")");
+    sh["power"] = true;
+    sg = whatNext(L, P);
+    CHECK(!sg.empty() && sg[0].key == "ship" && sg[0].title.find("Power Couplings") != std::string::npos && sg[0].why.find("Copper Ingot") != std::string::npos,
+          "powered: mend the Power Couplings, with what it still needs (" + (sg.empty() ? std::string("-") : sg[0].title + ": " + sg[0].why) + ")");
+    sh["level"] = 4;
+    sg = whatNext(L, P);
+    CHECK(!sg.empty() && sg[0].title.find("Drive Coils") != std::string::npos && sg[0].why.find("the Moon") != std::string::npos, "four done: the drive coils, their metal had on the Moon (" + (sg.empty() ? std::string("-") : sg[0].why) + ")");
+    sh["level"] = 8;
+    sg = whatNext(L, P);
+    CHECK(!sg.empty() && sg[0].key == "ship" && sg[0].title.find("fragment") != std::string::npos, "all eight mended: follow the fragments (" + (sg.empty() ? std::string("-") : sg[0].title) + ")");
+    CHECK(sg.size() >= 3 && sg.size() <= 5, "still 3 to 5 goals (" + S((int)sg.size()) + ":" + keys(sg) + ")");
+    L.info.rules["shipStart"] = false;
+  }
 }
 
 // the skill trees' talents that work through the controller (sim/balance.h TALENTS): arrows kept, a second arrow, a higher

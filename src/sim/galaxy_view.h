@@ -21,6 +21,7 @@ struct GalaxyMapStar {
   bool course = false;              // under way to it
   bool trail = false;               // the next fragment's star (sim/trail.h)
   bool guide = false;               // a star on the way to it from here
+  int sitesFound = 0, sitesLocated = 0;   // the places found on its worlds, and located and not yet found (sim/far_sites.h)
 };
 struct GalaxyMapView {
   std::string here = "home";        // the ship's star (under way: the one it left)
