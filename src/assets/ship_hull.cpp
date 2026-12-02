@@ -100,16 +100,16 @@ std::unique_ptr<Model> buildHull(const ShipAssembly& a) {
   return m;
 }
 
-const Model* shipHull(const std::string& design, i32 seed) {
+const Model* shipHull(const std::string& design, i32 seed, const json& cuts) {
   static std::mutex mu;
-  static std::map<std::pair<std::string, i32>, std::unique_ptr<Model>> built;
+  static std::map<std::pair<std::string, std::string>, std::unique_ptr<Model>> built;
   std::lock_guard<std::mutex> lk(mu);
-  const auto key = std::make_pair(design, seed);
+  const auto key = std::make_pair(design, std::to_string(seed) + (cuts.is_object() ? cuts.dump() : std::string()));
   auto it = built.find(key);
   if (it != built.end()) return it->second.get();
   std::unique_ptr<Model> m;
   ShipAssembly a;
-  if (shipAssembly(design, seed, a)) {
+  if (shipAssembly(design, seed, a, cuts)) {
     const std::string why = shipAssemblyProblem(a);
     if (!why.empty()) DQ_WARN("ship parts: the %s's assembly doesn't hold together: %s", design.c_str(), why.c_str());
     m = buildHull(a);

@@ -3061,7 +3061,7 @@
      "params": {
       "at": [
        2.6,
-       2.9
+       6.5
       ]
      }
     },
@@ -3375,30 +3375,6 @@
       "at": [
        2.2,
        6.9
-      ]
-     }
-    },
-    {
-     "module": "scanner_dish",
-     "on": 0,
-     "face": "top",
-     "variant": 2,
-     "params": {
-      "at": [
-       2.6,
-       2.9
-      ]
-     }
-    },
-    {
-     "module": "scanner_array",
-     "on": 0,
-     "face": "top",
-     "variant": 2,
-     "params": {
-      "at": [
-       -2.6,
-       2.9
       ]
      }
     }

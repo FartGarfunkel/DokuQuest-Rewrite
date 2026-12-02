@@ -2,8 +2,9 @@
 // ship is assembled from, the corvette builder's way. A spine module (cockpit, hab, corridor, cargo hold, engine section)
 // is a run of the ship's cells along z with the exterior parts that dress it; a mount (wing, thruster stack, legs, scanner,
 // shield, turret) bolts onto a spine module's face. Each module says which kinds it takes on each face (its snaps), its
-// exterior measures (params, read by its builder: assets/ship_parts/), its variants (other cuts of the same module, one
-// picked per world by its seed), and what it adds to the ship (stats). Each design starts as an assembly; the scout is the
+// exterior measures (params, read by its builder: assets/ship_parts/), its cuts (variants of the same module, by id: a
+// part tree of one slot, "cut", common/part_tree.h; a bought part is the cut you bought, a part salvaged from a wreck the
+// seed's pick), and what it adds to the ship (stats). Each design starts as an assembly; the scout is the
 // owner's example ship. No GL: the outside is built from it in assets/ship_hull.cpp.
 //
 // Hull space: x from the middle line (port -x), y from the deck you stand on, z along (the bow -z). A module's own z runs
@@ -11,6 +12,7 @@
 #pragma once
 #include "common/common.h"
 #include "common/fs.h"
+#include "common/part_tree.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -27,6 +29,8 @@ struct ShipModuleDef {
   json params;                                            // its exterior measures
   json interior;                                          // its cells' template (gen/ship_shell.h; null: none)
   std::vector<json> variants;                             // overrides of params (the first: none)
+  std::vector<std::string> cutIds;                        // each variant's id (its "id", else "v<i>"), in order
+  PartTree cuts;                                          // the variants as a tree: one slot, "cut" (each variant's params)
   std::map<std::string, float> stats;                     // what it adds to the ship
 };
 
@@ -36,6 +40,7 @@ struct PlacedModule {
   int on = -1;                // a mount: the spine module it's on (its index in the spine)
   std::string face;           // ... and the face
   int variant = 0;            // the variant picked
+  std::string cut;            // ... its id (what a ship record keeps)
   json params;                // the module's params with the variant's and the entry's own merged over
 };
 
@@ -45,15 +50,26 @@ const ShipModuleKind* shipModuleKind(const std::string& key);
 const ShipModuleDef* shipModule(const std::string& key);
 std::vector<std::string> shipModuleKeys();
 std::vector<std::string> shipAssemblyKeys();
-// a design's starting assembly, each module's variant picked by the world's seed (seed 0: the first variant of each; the
-// same module takes the same variant wherever it's used, so a pair of wings match). False: no such design.
-bool shipAssembly(const std::string& design, i32 seed, ShipAssembly& out);
+// a design's starting assembly, each module's cut picked by the world's seed (seed 0: the first cut of each; the same
+// module takes the same cut wherever it's used, so a pair of wings match), or fixed: cuts {module key: cut id} (a ship
+// record's, a bought part's). False: no such design.
+bool shipAssembly(const std::string& design, i32 seed, ShipAssembly& out, const json& cuts = json());
+// the cuts an assembly carries, {module key: cut id}: what a ship record keeps
+json shipAssemblyCuts(const ShipAssembly& a);
+// a module's cut in a world: fixed {"cut": id} (a bought part's: exactly that part), else the seed's pick (pickParts over its
+// tree, seeded seeds::child(seeds::root(worldSeed), key, Purpose::ShipParts): a part from a wreck rolls one); seed 0: the
+// first. Returns the cut's index.
+int shipModuleCut(const ShipModuleDef& d, i32 worldSeed, const json& fixed = json());
+// a world's ship's cuts, {module key: cut id}, for its record: the seed's picks; legacy: the old pick's (a ship saved
+// before cuts were part trees keeps what it had)
+json shipCutsFor(const std::string& design, i32 seed, bool legacy = false);
+int shipCutIndex(const ShipModuleDef& d, const std::string& id);   // -1: no such cut
 // the attach rules: "" when the assembly holds together, else what's wrong (spine modules abut, each face takes what's on
 // it, a mount sits on a face its kind may use)
 std::string shipAssemblyProblem(const ShipAssembly& a);
 // what the assembly adds up to (the modules' stats summed)
 std::map<std::string, float> shipAssemblyStats(const ShipAssembly& a);
-// a variant's pick, the same for a module wherever it's used in one world
+// the pick before cuts were part trees: ships saved before keep the cuts it gave them (stored in their record once)
 int shipModuleVariant(const ShipModuleDef& d, i32 seed);
 // a module placed by hand (a test bench, an upgrade): its variant's params merged in; false: no such module
 bool shipPlace(const std::string& key, int variant, PlacedModule& out, int z = 0, int on = -1, const std::string& face = "");
