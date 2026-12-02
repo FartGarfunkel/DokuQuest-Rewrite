@@ -179,11 +179,17 @@ bool pick(GameSession& s, glm::dvec3 o, vec3 d, Site& out, vec2& uv, float margi
 
 void sound(GameSession& s, const char* name, vec3 at, float vol, float pitch) { if (s.app.audio) s.app.audio->playAt(name, at, 10, vol, pitch); }
 
+// where the hand goes for a touch at uv: the fist just below and to the right of the spot, off the glass, so a finger
+// from it is on the spot and the hand doesn't cover what you press (the body's rig puts the fist there: render/char_layer.cpp)
+vec3 fistAt(const Site& s, vec2 uv) {
+  return vec3(s.pos) + screenPoint(s.face, uv) + screenNormal(s.face) * 0.035f + glm::normalize(s.face.right) * 0.045f - glm::normalize(s.face.up) * 0.075f;
+}
+
 // a touch: the arm reaches there (others see it), the tap sounds
 void touch(GameSession& s, const Site& site, vec2 ptrPx) {
   Player& p = *s.player;
   const vec2 uv = ptrPx / site.px;
-  const vec3 at = vec3(site.pos) + screenPoint(site.face, uv) + screenNormal(site.face) * 0.02f;
+  const vec3 at = fistAt(site, uv);
   p.stationKind = WORK_SCREEN; p.workAt = at; p.workTap++;
   sound(s, "click", at, 0.55f, 1.75f);
 }
@@ -258,7 +264,7 @@ public:
     if ((!typingKeys && glm::length(mv) > 0.5f) || (!typingKeys && in.pressed(Act::Sneak))) { a.popScreen(); return; }   // (not a jump: the pad's A is the press)
     // the lean: the eyes ease in toward it, stopping short so it fills a good part of the view
     const float wide = glm::length(site.face.right) * 2;
-    cameraLeanTo(*s, glm::dvec3(site.pos) + glm::dvec3(site.face.c), std::clamp(wide * 0.8f, 0.3f, 0.9f));
+    cameraLeanTo(*s, glm::dvec3(site.pos) + glm::dvec3(site.face.c), std::clamp(wide * 1.05f, 0.38f, 1.f));
     // the fingertip: the view moves it (the mouse a little finer than looking about), the d-pad steps between buttons
     const float oldYaw = p.yaw, oldPitch = p.pitch;
     vec2 look = in.lookDelta() * (in.usingPad() ? 0.45f : 0.6f);
@@ -292,7 +298,7 @@ public:
     } else offFor = 0;
     if (inside) g.ptr = uv * site.px;
     p.stationKind = WORK_SCREEN;
-    p.workAt = vec3(site.pos) + screenPoint(site.face, glm::clamp(g.ptr / site.px, vec2(0), vec2(1))) + screenNormal(site.face) * 0.02f;
+    p.workAt = fistAt(site, glm::clamp(g.ptr / site.px, vec2(0), vec2(1)));
     p.screenApp = (u8)(st.app + 1); p.screenSel = (u8)std::clamp(st.sel, 0, 255); p.screenScroll = (u8)std::clamp((int)st.scroll, 0, 255);
     // LB / RB: its apps
     if (in.padButtonPressed(4)) { screenAppStep(st, -1); sound(*s, "click", mid, 0.3f, 1.4f); }
@@ -448,7 +454,8 @@ void worldScreensTick(GameSession& s, double dt) {
     for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) {
       std::vector<Site> S; sitesOf(w, c + ivec3(dx, dy, dz), S);
       for (const Site& si : S) {   // (their fingertip's spot: on which face, where)
-        const vec3 n = screenNormal(si.face), q = o.workAt - vec3(si.pos) - si.face.c;
+        const vec3 tip = o.workAt - glm::normalize(si.face.right) * 0.045f + glm::normalize(si.face.up) * 0.075f;   // (their fist is off to the side of the spot: fistAt)
+        const vec3 n = screenNormal(si.face), q = tip - vec3(si.pos) - si.face.c;
         const float off = std::fabs(glm::dot(q, n));
         if (off > best) continue;
         const vec2 u((glm::dot(q, si.face.right) / glm::dot(si.face.right, si.face.right) + 1) * 0.5f, (1 - glm::dot(q, si.face.up) / glm::dot(si.face.up, si.face.up)) * 0.5f);

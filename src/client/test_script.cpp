@@ -581,6 +581,7 @@ void runStep(App& a, const json& st) {
       const std::string got = worldScreenDebug(), want = st.value("wscreen", std::string());
       bool ok = true; size_t a0 = 0;
       while (a0 < want.size()) { size_t b0 = want.find(' ', a0); if (b0 == std::string::npos) b0 = want.size(); if (b0 > a0 && got.find(want.substr(a0, b0 - a0)) == std::string::npos) ok = false; a0 = b0 + 1; }
+      if (!want.empty() && want[0] == '!') ok = got.find(want.substr(1)) == std::string::npos;   // ("!engaged": let go)
       result(ok, "screen in the world: " + want + " (" + got + ")");
     }
     if (st.contains("propOpen") && st["propOpen"].is_array()) {   // propOpen:[x,y,z] (rel), open:true/false: a crate's lid up, a locker's doors wide
@@ -627,6 +628,7 @@ void runStep(App& a, const json& st) {
     if (st.contains("fault") && s) result(st.value("fault", std::string()) == "*" ? !shipFaultKind(*s->level).empty() : shipFaultKind(*s->level) == st.value("fault", std::string()), "the ship's fault '" + st.value("fault", std::string()) + "' ('" + shipFaultKind(*s->level) + "')");
     if (st.contains("design") && s) result(shipDesignOf(*s->level) == st.value("design", std::string()), "the ship's design " + st.value("design", std::string()) + " (" + shipDesignOf(*s->level) + ")");
     if (st.contains("keel") && s) result(shipKeel(*s->level) == st.value("keel", 1), "the ship's keel Mk " + std::to_string(st.value("keel", 1)) + " (Mk " + std::to_string(shipKeel(*s->level)) + ")");
+    if (st.contains("shipPower") && s) result(shipPowered(*s->level) == st.value("shipPower", true), std::string("the ship's power ") + (st.value("shipPower", true) ? "on" : "off") + (shipPowered(*s->level) ? " (on)" : " (off)"));
     if (st.contains("shipLevel") && s) {   // the ship's repairs done (sim/ship.cpp)
       const int lvl = s->level->info.data.contains("ship") ? s->level->info.data["ship"].value("level", 0) : 0;
       result(lvl == st.value("shipLevel", 0), "ship's repairs " + std::to_string(st.value("shipLevel", 0)) + " (has " + std::to_string(lvl) + ")");

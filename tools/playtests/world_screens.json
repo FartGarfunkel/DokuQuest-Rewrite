@@ -284,7 +284,7 @@
   {
    "wait": 30,
    "do": "expect",
-   "wscreen": "pointing"
+   "wscreen": "!engaged"
   },
   {
    "wait": 300,
@@ -421,7 +421,7 @@
   {
    "wait": 30,
    "do": "expect",
-   "wscreen": "pointing"
+   "wscreen": "!engaged"
   },
   {
    "do": "quit"

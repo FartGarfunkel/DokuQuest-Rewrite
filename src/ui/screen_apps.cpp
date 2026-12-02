@@ -427,7 +427,7 @@ void appTrade(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   st.sel = n ? std::clamp(st.sel, 0, n - 1) : 0;
   const int purse = c.remote ? 0 : stationPurse(*p);
   if (!c.remote) ui.text(vec2(M, y), "PURSE " + std::to_string(purse) + "  " + upper(stationStandingName(*p)), ui.th.accent);
-  y += 16;
+  y += 20;
   Bags bags{&p->inv, nullptr};
   const float colW = std::floor(ui.size.x * 0.58f), rh = 18;
   const Rows r = rows(ui, st, vec2(M, y), vec2(colW, ui.size.y - M), n, rh);

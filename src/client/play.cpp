@@ -31,6 +31,7 @@ struct LocalState {
   // leaning in (cameraLeanTo): where to, how far short, the last frame it was asked for, how far in it is now (0..1)
   glm::dvec3 leanTgt{0};
   float leanKeep = 0.9f, leanW = 0;
+  vec3 leanOff{0};   // how far the eye has leaned in this frame (the first-person body goes in with it)
   u64 leanFrame = 0;
   // a menu opened in third person (the journal): the view mode it was in (-1: none), how far behind the eye the camera
   // still is as it comes in to read it
@@ -203,6 +204,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
   {
     const float want = s.app.frame - st.leanFrame <= 1 && s.viewMode == 0 && !p.dead ? 1.f : 0.f;
     st.leanW += (want - st.leanW) * std::min(1.f, dt * 4.f);
+    st.leanOff = vec3(0);
     if (st.leanW < 0.002f) st.leanW = 0;
     const glm::dvec3 d = st.leanTgt - cam.pos;
     const double dist = glm::length(d);
@@ -212,6 +214,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
       if (lean > 0) { RayHit h = raycastBlocks(w, cam.pos, dir, (float)lean + 0.25f); if (h.hit) lean = std::max(0.0, std::min(lean, (double)h.dist - 0.25)); }
       const float k = st.leanW * st.leanW * (3 - 2 * st.leanW);
       cam.pos += glm::dvec3(dir) * (lean * k);
+      st.leanOff = dir * (float)(lean * k);
       const double rest = dist - lean;   // still far off: the view narrows (to 0.6 at most) as if you were near
       cam.fov *= 1.f - (1.f - (float)std::clamp((st.leanKeep + 0.15) / rest, 0.6, 1.0)) * k;
     }
@@ -254,6 +257,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
   } else st.hasTp = false;
 }
 
+vec3 cameraLeanOffset(GameSession& s) { return s.player ? stateOf(s).leanOff : vec3(0); }
 bool localSitOn(GameSession& s, int x, int y, int z) { PlayerController* c = localController(s); return c && c->sitOn(x, y, z); }
 
 } // namespace dq
