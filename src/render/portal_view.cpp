@@ -2,6 +2,7 @@
 #include "render/portal_view.h"
 #include "client/app.h"
 #include "render/sky.h"
+#include "render/eye_exposure.h"
 #include "sim/portals.h"
 #include <cstdlib>
 #include <set>
@@ -130,7 +131,7 @@ private:
     for (int i = 0; i < 5; i++) glGetQueryObjectui64v(tsq[i], GL_QUERY_RESULT, &t[i]);   // (waits: a debug aid)
     for (int i = 0; i < 4; i++) tsSum[i] += (t[i + 1] - t[i]) / 1e6;
     if (++tsFrames % 120 == 0) {
-      DQ_LOG("portal gpu %s: sky %.2f, land %.2f, layers %.2f, clear %.2f ms (mean of 120)", key.c_str(), tsSum[0] / 120, tsSum[1] / 120, tsSum[2] / 120, tsSum[3] / 120);
+      DQ_LOG("portal gpu %s: sky %.2f, land %.2f, layers %.2f, clear %.2f ms (mean of 120); the far side's exposure x%.2f (the eyes here %.2f)", key.c_str(), tsSum[0] / 120, tsSum[1] / 120, tsSum[2] / 120, tsSum[3] / 120, farGain, eyeExposure().now);
       for (double& v : tsSum) v = 0;
     }
   }
@@ -214,6 +215,37 @@ private:
       shader.set("uTorn", w->torn ? 1 : w->round ? 2 : 0);
     }
     shader.set("uFade", fade);
+  }
+
+  // the far side at the exposure its own light would give (render/eye_exposure.h): from a dark hall the eyes are opened wide
+  // and a bright world through the window would be blown white; from broad day a dark one would be black. The light where
+  // the window's camera stands over there (its sky light by its daylight, its lamps) says what the eyes would make of it
+  // there; the window's pixels (its stencil) are brought from this side's exposure to that one, multiplied in
+  float farGain = 1;   // (the last one: tests and the log)
+  void windowExposure(GameSession& s, const FrameCtx& f, const FrameCtx& vf, int ref) {
+    const EyeExposure& E = eyeExposure();
+    farGain = 1;
+    if (!E.on || E.now <= 0.05f) return;
+    float b = 0.6f;
+    if (World* fw = s.level->worldIfOpen(vf.cam.realm)) {
+      const ivec3 c(ifloor(vf.cam.pos.x), ifloor(vf.cam.pos.y), ifloor(vf.cam.pos.z));
+      int sky = 0, blk = 0;
+      for (int k = 0; k < 2; k++) { const u8 l = fw->getLight(c.x, c.y + k, c.z); sky = std::max(sky, l >> 4); blk = std::max(blk, l & 15); }
+      b = std::max(sky / 15.f * std::clamp(vf.daylight, 0.f, 1.f), blk / 15.f * 0.75f);
+    }
+    const float want = E.hi + (E.lo - E.hi) * std::clamp(b, 0.f, 1.f);
+    const float gain = std::clamp(want / E.now, 0.5f, 1.8f);
+    farGain = gain;
+    if (std::fabs(gain - 1.f) < 0.03f) return;
+    glStencilFunc(GL_EQUAL, ref + 1, 0xFF); glStencilOp(GL_KEEP, GL_KEEP, GL_KEEP);
+    glDisable(GL_DEPTH_TEST); glDepthMask(GL_FALSE); glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);
+    setup(f, 4, nullptr);
+    if (gain < 1.f) { glBlendFunc(GL_ZERO, GL_SRC_COLOR); shader.set("uRim", vec3(gain)); }        // (darker: times the gain)
+    else { glBlendFunc(GL_DST_COLOR, GL_ONE); shader.set("uRim", vec3(gain - 1.f)); }              // (brighter: plus itself times the rest)
+    glBindVertexArray(vao); glDrawArrays(GL_TRIANGLES, 0, 3); glBindVertexArray(0);
+    glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDisable(GL_BLEND);
+    glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE);
   }
 
   // ---- choosing the windows to look through ----
@@ -318,6 +350,7 @@ private:
       for (auto& l : s.layers) if (l.get() != this && (sameRealm || l->anyRealm())) l->drawTranslucent(s, vf);
       drawSurfaces(s, vf, L.d.realm, live[std::min(level + 1, 3)], L.d.c);
       gpuMark(4);
+      windowExposure(s, f, vf, ref);
       if (level == 0) gpuReport(L.w.key);
       wr->clipPlane = keepClip;
       wr->popView();

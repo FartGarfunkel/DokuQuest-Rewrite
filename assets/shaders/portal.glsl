@@ -3,6 +3,7 @@
 //   uMode 1  the window's mask (stencil/depth only; a rift's ragged edge is cut here too)
 //   uMode 2  the glow at the rim of a live window and its fade-in (game/portalview.js PV_FS)
 //   uMode 3  full-screen depth clear inside the window (no vertex input)
+//   uMode 4  full-screen gain inside the window, multiplied in (uRim): the far side at its own light's exposure
 #include "common.glsl"
 
 #ifdef VERTEX
@@ -15,7 +16,7 @@ out vec2 vUV;
 out vec2 vPat;
 out vec3 vRel;
 void main() {
-  if (uMode == 3) {
+  if (uMode == 3 || uMode == 4) {
     vec2 p = vec2((gl_VertexID << 1) & 2, gl_VertexID & 2) * 2.0 - 1.0;
     vUV = p; vPat = p; vRel = vec3(0.0);
     gl_Position = vec4(p, 1.0, 1.0);
@@ -49,6 +50,7 @@ vec3 hexc(float r, float g, float b) { return vec3(r, g, b) / 255.0; }
 
 void main() {
   if (uMode == 3) { fragColor = vec4(0.0); return; }
+  if (uMode == 4) { fragColor = vec4(uRim, 1.0); return; }   // the window's far side brought to its own exposure (multiplied in)
   float edge = min(min(vUV.x, 1.0 - vUV.x), min(vUV.y, 1.0 - vUV.y)) * 9.0;
   if (uTorn == 1) {
     // a torn hole in the air with a ragged, shifting edge
