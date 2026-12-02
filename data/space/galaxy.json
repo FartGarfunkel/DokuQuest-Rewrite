@@ -5,8 +5,8 @@
  "homeCoreLy": 45000,
  "sectorLy": 50,
  "firstBox": [
-  0.3,
-  0.7
+  0.1,
+  0.9
  ],
  "thickness": {
   "rim": 250,

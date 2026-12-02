@@ -2,6 +2,8 @@
 // places it can go and what each costs (the nav table's screen, ui/nav_screen.cpp).
 #pragma once
 #include "common/common.h"
+#include "common/fs.h"
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -54,6 +56,11 @@ bool shipJumpDest(Level& lv, const std::string& starKey, NavDest& out);
 // as "jumpLy"), and any tech fitted to the ship (shipRec "tech": [{..., "stats": {stat: amount}}], added in as they are:
 // the rolled ship tech feeds "jumpLy" or "jumpPct" here)
 std::map<std::string, float> shipStats(Level& lv);
+// the rolled ship tech's own numbers (the tech modules: "template#seed" entries, or whatever it keeps in shipRec "tech"):
+// set once at start-up, it adds each entry's stats in (its "jumpLy" / "jumpPct" reach the hyperdrive); without one, an
+// entry's own "stats" object is added as it is
+using ShipTechStatsFn = std::function<void(const json& entry, std::map<std::string, float>& stats)>;
+void setShipTechStats(ShipTechStatsFn f);
 // the hyperdrive's reach in light-years (gen/galaxy.h galaxyJumpRange over shipStats): 0 till the jump coil is mended
 double shipJumpRange(Level& lv);
 // the star the ship is at ("home", "s3", "s1048923745"): where the galaxy map is centred; under way, where it left from

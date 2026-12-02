@@ -309,6 +309,12 @@ int main(int argc, char** argv) {
     check(shipFitBooster(*lv, P) && shipJumpRange(*lv) == 175 && P.held().empty(), "Coil Booster Mk1 fitted by hand: 175 light-years, the booster gone from the hand");
     P.inv[P.selected] = ItemStack("coil_booster_1", 1);
     check(!shipFitBooster(*lv, P) && shipJumpRange(*lv) == 175, "a second Mk1 won't go on");
+    // ship tech fitted (the rolled modules' place in the ship's record): its jumpLy and jumpPct reach the drive
+    ship["tech"] = json::array({json{{"key", "jumpamp_b#00001"}, {"stats", {{"jumpLy", 25}}}}});
+    check(shipJumpRange(*lv) == 200, "a tech module's +25 light-years: 200");
+    setShipTechStats([](const json& e, std::map<std::string, float>& st) { if (e.value("key", std::string()).rfind("jumpamp", 0) == 0) st["jumpPct"] += 10; });
+    check(std::fabs(shipJumpRange(*lv) - 192.5) < 1e-3, "the tech's own numbers through its hook: +10% (192.5)");
+    setShipTechStats(nullptr); ship.erase("tech");
     // the farthest star in the longer reach, a jump: its realms handed out as the ship sets off; arriving, marked
     const auto J = jumps();
     const size_t navJumps = (size_t)GD.value("map", json::object()).value("navJumps", 40);
@@ -320,7 +326,8 @@ int main(int argc, char** argv) {
     check(far && far->ly > 150 && !inList, "a star past a base jump now in reach, not on the list (" + (far ? std::to_string((int)far->ly) : std::string("none")) + " light-years)");
     NavDest outside; GalaxyStar beyond; bool gotBeyond = false;
     for (const GalaxyStar& g : galaxyStarsNear(ls, galaxyHomePos(), 260)) if (glm::distance(g.pos, galaxyHomePos()) > 200) { beyond = g; gotBeyond = true; break; }
-    check(gotBeyond && shipJumpDest(*lv, beyond.key, outside) && !outside.can && outside.why.find("past the drive's reach") != std::string::npos, "a star beyond the reach: shown, not open (" + outside.why + ")");
+    const bool beyondOk = gotBeyond && shipJumpDest(*lv, beyond.key, outside) && !outside.can && outside.why.find("past the drive's reach") != std::string::npos;
+    check(beyondOk, "a star beyond the reach: shown, not open (" + outside.why + ")");
     if (far) {
       const std::string to = far->key, star = far->starKey;
       const int fuel = shipFuel(*lv);

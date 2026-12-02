@@ -3,7 +3,8 @@
 //
 // The galaxy is a disc 100,000 light-years across (its frame: light-years, the core at the origin, x and z in its
 // plane, y its north), thin at the rim and swelling round the core. Its stars stand in cells 50 light-years on a side:
-// every cell inside the disc holds one star in its middle (so every star has others within a base jump on every side)
+// every cell inside the disc holds one star kept a little in from its sides (so every star has others within a base jump
+// all round)
 // and up to three more where the field is dense (two spiral arms, the core). A star's address is its cell and its place
 // in it, packed into its key: "s" + (1000 + packed) ("s1048923745"); the worlds of a star are its key + "p" + n, its
 // station its key + "st", as the near stars' always were.

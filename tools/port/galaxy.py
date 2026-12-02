@@ -5,8 +5,8 @@ data/space/galaxy.json, the boosters in data/items.json, their fabricator recipe
 items_lowpoly_consumables.py, and ninja copies data/ next to the game).
 
 The galaxy: a disc 100,000 light-years across, thin at the rim and swelling round its core; its stars stand in cells
-50 light-years on a side, every cell inside the disc holding one star in its middle half (so every star has others within
-a base jump on every side) and up to three more where the field is dense (the spiral arms, the core). Home sits out on
+50 light-years on a side, every cell inside the disc holding one star kept a little in from its sides (so every star has
+others within a base jump all round) and up to three more where the field is dense (the spiral arms, the core). Home sits out on
 the rim, 45,000 light-years from the core; the six near stars every save already has stay where they are, in their
 three rings 32, 64 and 96 light-years out. The way in is cut into nine bands of 5,000 light-years, and the Centre is a
 star of its own at the core.
@@ -37,7 +37,7 @@ GALAXY = {
     'radiusLy': 50000,             # the disc's radius
     'homeCoreLy': 45000,           # home, out on the rim
     'sectorLy': 50,                # a cell's side
-    'firstBox': [0.3, 0.7],        # a cell's first star stands in its middle (this share of the side, each way)
+    'firstBox': [0.1, 0.9],        # a cell's first star stands away from its sides (this share of the side, each way)
     'thickness': {'rim': 250, 'bulge': 500, 'bulgeLy': 7000},   # half the disc's thickness: rim + bulge * exp(-(r/bulgeLy)^2)
     # a cell's further stars: each one's odds (one after another) from the field: base + arms * the spiral arms + core * the core
     # (the second and third only after the one before, at falloff times the odds); the arms: armCount of them, wound

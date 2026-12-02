@@ -981,6 +981,7 @@ std::vector<NavDest> navDestinations(Level& lv) {
   }
   return out;
 }
+static ShipTechStatsFn g_techStats;   // (the rolled ship tech's, when it's there: setShipTechStats)
 bool shipJumpDest(Level& lv, const std::string& starKey, NavDest& d) {
   const i32 seed = (i32)lv.info.seed;
   GalaxyStar hs, g;
@@ -1021,10 +1022,13 @@ std::map<std::string, float> shipStats(Level& lv) {
   if (rec.contains("boosters") && rec["boosters"].is_array())
     for (const json& b : rec["boosters"]) if (b.is_string()) if (const ItemDef* d = reg().item(b.get<std::string>())) s["jumpLy"] += (float)d->num("coilBooster", 0);
   if (rec.contains("tech") && rec["tech"].is_array())
-    for (const json& t : rec["tech"]) if (t.is_object() && t.contains("stats") && t["stats"].is_object())
-      for (auto& [k, v] : t["stats"].items()) if (v.is_number()) s[k] += v.get<float>();
+    for (const json& t : rec["tech"]) {
+      if (g_techStats) { g_techStats(t, s); continue; }
+      if (t.is_object() && t.contains("stats") && t["stats"].is_object()) for (auto& [k, v] : t["stats"].items()) if (v.is_number()) s[k] += v.get<float>();
+    }
   return s;
 }
+void setShipTechStats(ShipTechStatsFn f) { g_techStats = std::move(f); }
 double shipJumpRange(Level& lv) { return shipLevel(lv) >= repairNo("jump") ? galaxyJumpRange(shipStats(lv)) : 0.0; }
 std::string shipStarKey(Level& lv) {
   const json& rec = shipRec(lv);

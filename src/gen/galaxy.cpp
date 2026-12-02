@@ -96,15 +96,15 @@ bool tooNearFixed(i32 seed, const glm::dvec3& p) {
   return false;
 }
 
-// a cell's own stars (none outside the disc): the first in its middle, the field's further ones anywhere in it
+// a cell's own stars (none outside the disc): the first kept in from its sides, the field's further ones anywhere in it
 void cellStars(i32 seed, int sx, int sy, int sz, std::vector<GalaxyStar>& out) {
   if (sx < -SX_OFF || sx >= SX_OFF || sz < -SX_OFF || sz >= SX_OFF || sy < -SY_OFF || sy >= SY_OFF) return;
   const double S = sectorLy();
   const glm::dvec3 lo(sx * S, sy * S, sz * S), c = lo + glm::dvec3(S * 0.5);
   const double r = std::hypot(c.x, c.z);
   if (r > radiusLy() || std::fabs(c.y) > halfThick(r)) return;
-  const json fb = G().value("firstBox", json::array({0.3, 0.7}));
-  const double b0 = fb.is_array() && fb.size() == 2 ? fb[0].get<double>() : 0.3, b1 = fb.is_array() && fb.size() == 2 ? fb[1].get<double>() : 0.7;
+  const json fb = G().value("firstBox", json::array({0.1, 0.9}));
+  const double b0 = fb.is_array() && fb.size() == 2 ? fb[0].get<double>() : 0.1, b1 = fb.is_array() && fb.size() == 2 ? fb[1].get<double>() : 0.9;
   const json e = G().value("extra", json::object());
   const json fall = e.value("falloff", json::array({0.55, 0.3}));
   const int maxExtra = std::clamp((int)num(e, "max", 3), 0, 3);
