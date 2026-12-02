@@ -1,7 +1,8 @@
 // tools/test_skin.cpp — the rooms' low-poly skin (render/skin_mesh.h): a room of frame cells round open air gets panels on
 // every face that looks into the room and nowhere else, runners along the floor, strips on the walls at waist height,
 // chamfered fillets along every floor and ceiling edge; a wall knocked through loses its panel and the hole's sides get
-// theirs. And the scout as built (gen/ship_designs.cpp, the game's own blocks): every strip, bar and raised piece of trim
+// theirs. And a block-built ship's rooms (the long test ship's portal habs and cowled engine room from their modules'
+// templates, gen/ship_shell.h: the scout's own modules are each one mesh inside and out now): every strip, bar and raised piece of trim
 // lies on the frame face it belongs to, within it, sits on a surface (nothing glowing hangs in the air), no two quads lie
 // one over another in the same plane, and no raised piece is left open where it stands clear of a wall. No GL: the quads
 // as built.
@@ -9,6 +10,8 @@
 #include "core/init.h"
 #include "core/registry.h"
 #include "gen/ship_realm.h"
+#include "gen/ship_shell.h"
+#include "sim/ship_modules.h"
 #include <cmath>
 #include <cstdlib>
 #include <unordered_map>
@@ -263,14 +266,17 @@ int main(int argc, char** argv) {
   return fails ? 1 : 0;
 }
 
-// ---- the scout as built, its skin's quads where they belong
+// ---- a block-built ship (the long test ship), its skin's quads where they belong
 static void scoutChecks(const char* userDir) {
   CoreOptions co; co.server = true; co.userDirOverride = userDir;
   if (!initCore(co)) { check(false, "initCore"); return; }
   std::vector<signed char> kinds, tags;
   skinClassify(kinds, tags);
-  const ShipLayout& L = shipLayout("scout");
-  const ShipBuilt& B = shipBuilt("scout");
+  // (a ship whose rooms are frame cells: the long test ship's, from its modules' templates)
+  ShipBuilt B; ShipLayout L;
+  { ShipAssembly A; if (shipAssembly("test_long", 0, A)) for (const ShellCell& c : shipShell(A)) B.cells[{c.p.x, c.p.y, c.p.z}] = ShipCell{c.air ? AIR : reg().blockId(c.key), c.meta}; }
+  L.lo = ivec3(1 << 20); L.hi = ivec3(-(1 << 20));
+  for (auto& [k, c] : B.cells) { auto [x, y, z] = k; L.lo = glm::min(L.lo, ivec3(x, y, z)); L.hi = glm::max(L.hi, ivec3(x, y, z)); }
   auto idAt = [&](ivec3 c) -> BlockId { auto it = B.cells.find({c.x, c.y, c.z}); return it == B.cells.end() ? 0 : it->second.id; };
   const ivec3 lo = L.lo - ivec3(1), hi = L.hi + ivec3(1);
   auto kindAt = [&](ivec3 c) -> int {
@@ -280,12 +286,12 @@ static void scoutChecks(const char* userDir) {
   const std::function<int(ivec3)> tagAt = [&](ivec3 c) -> int { const BlockId b = idAt(c); return b < tags.size() ? tags[b] : 0; };
   std::vector<SkinQuad> Q;
   buildSkin(kindAt, L.lo, L.hi, Q, &tagAt);
-  printf("[the scout's skin: %zu quads]\n", Q.size());
+  printf("[the long test ship's skin: %zu quads]\n", Q.size());
   if (const char* near = std::getenv("DQ_SKIN_NEAR")) {   // (a look at the quads round a point: "x y z")
     vec3 pt; std::sscanf(near, "%f %f %f", &pt.x, &pt.y, &pt.z);
     for (auto& q : Q) { const vec3 m = mid(q); if (glm::distance(m, pt) < 1.0f && (q.glow || std::getenv("DQ_SKIN_ALL"))) { printf("  near dir %d %d %d cell %d %d %d pic %d glow %d rgba %06x:", q.dir.x, q.dir.y, q.dir.z, q.cell.x, q.cell.y, q.cell.z, q.pic, q.glow, q.rgba); for (auto& p2 : q.p) printf(" (%.3f %.3f %.3f)", p2.x, p2.y, p2.z); printf("\n"); } }
   }
-  check(Q.size() > 1000, "the scout's rooms are skinned (" + std::to_string(Q.size()) + " quads)");
+  check(Q.size() > 1000, "a block-built ship's rooms are skinned (" + std::to_string(Q.size()) + " quads)");
   auto inQuad = [](const SkinQuad& q, vec3 p, vec3 n) {   // p in q's plane: inside it (two triangles)
     auto inTri = [&](vec3 a, vec3 b, vec3 c) {
       const vec3 c0 = glm::cross(b - a, p - a), c1 = glm::cross(c - b, p - b), c2 = glm::cross(a - c, p - c);
