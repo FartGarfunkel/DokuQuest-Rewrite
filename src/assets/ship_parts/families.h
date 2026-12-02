@@ -72,6 +72,7 @@ void registerEngineParts();
 void registerThrusterParts();
 void registerWingParts();
 void registerLegParts();
+void registerLiftParts();
 
 Outline outlineOf(const json& p);   // a module's "outline" param: [keel half width, flank x, flank foot, flank top, roof edge x, roof y]
 

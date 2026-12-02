@@ -3,7 +3,7 @@
 //                moving part: let down landed, stowed under the deck in flight), window strips, shoulders, a roof of
 //                stepped segments, a mast, the belly's beacon.
 //                params: outline, door [side, z0, z1, height] (the doorway's cells: the hull leaves them open), doorThick,
-//                windows [[side, z0, z1, y0, y1]...], roofSteps (the segments' heights, fore to aft), roofEnd (where the
+//                windows [[side, z0, z1, y0, y1]...], roofSteps (the spine's segments' heights, fore to aft), roofW (their width), roofEnd (where the
 //                roof run stops: the cowl over the engines takes it from there), flankSeed, mast [x, z]
 #include "assets/ship_parts/families.h"
 #include "assets/ship_hull.h"
@@ -31,7 +31,10 @@ void habPortal(Builder& b, PartCtx& c) {
   }
   belly(b, BellySpec{o.xb, o.yKeel, o.x, o.yFoot, S.z0, S.z1});
   if (hasDoor) doorway(b, d);
-  RoofSpec r{o.xr, o.yRoof, S.z0, c.z0 + c.num("roofEnd", S.z1 - S.z0), c.nums("roofSteps"), 2.6f, (u32)seed / 2 + 2};
+  // (the roof run stops at roofEnd where an engine section follows, its cowl reaching forward over the end; else it runs on
+  // to the section's end, to meet whatever joins it)
+  const bool cowlAft = c.index + 1 < (int)c.sections.size() && c.sections[(size_t)c.index + 1].def && c.sections[(size_t)c.index + 1].def->kind == "engine";
+  RoofSpec r{o.xr, o.yRoof, S.z0, cowlAft ? c.z0 + c.num("roofEnd", S.z1 - S.z0) : S.z1, c.nums("roofSteps"), c.num("roofW", 6.4f), (u32)seed / 2 + 2};
   if (r.steps.empty()) r.steps = {0.3f};
   roofRun(b, r);
   if (b.detail) {

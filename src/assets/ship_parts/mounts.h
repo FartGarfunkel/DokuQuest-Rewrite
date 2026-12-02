@@ -4,8 +4,9 @@
 // stands on a roof, hangs under a belly or juts from a flank.
 //
 // A mount's place, its "at" param (from its host's fore cell, as every mount's measures are):
-//   top     [x, z]       on the roof (its foot at the roof's height there: the flat or the shoulder), or [x, z, y] at y
-//   belly   [x, z]       under the keel, or [x, z, y]
+//   top     [x, z]       on the roof: on what the roof carries there (the planes its host built facing up under its foot: a
+//                        segment of a stepped spine, a raked cowl), else its flat or the shoulder; or [x, z, y] at y
+//   belly   [x, z]       under the keel (what's built there facing down), or [x, z, y]
 //   flanks  [z, y]       on the flank (x the host's flank, the plates' face), or [z, y, x] out at |x|
 #pragma once
 #include "assets/ship_parts/families.h"

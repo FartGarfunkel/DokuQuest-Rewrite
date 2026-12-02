@@ -12,16 +12,47 @@ void registerAddonParts() {
 
 namespace {
 thread_local float partScale = 1.f;   // (the part being built's scale: its plates still laid about a block a cell)
+thread_local const std::vector<Quad>* built = nullptr;   // (the ship's planes built before this mount: its host's among them)
+thread_local size_t builtCount = 0;
+
+// the face a roof (up > 0) or belly (up < 0) mount stands on at (x, z): the highest plane facing up there (the lowest
+// facing down), of the ship's body built so far, within reach of the outline's roof (keel) at y0; else y0
+float surfaceAt(float x, float z, float y0, float up) {
+  if (!built) return y0;
+  float best = y0;
+  bool found = false;
+  auto inTri = [&](const vec3& a, const vec3& b, const vec3& c, float& y) {
+    const vec2 p(x, z), A(a.x, a.z), B(b.x, b.z), C(c.x, c.z);
+    const float d = (B.y - C.y) * (A.x - C.x) + (C.x - B.x) * (A.y - C.y);
+    if (std::fabs(d) < 1e-8f) return false;
+    const float l1 = ((B.y - C.y) * (p.x - C.x) + (C.x - B.x) * (p.y - C.y)) / d, l2 = ((C.y - A.y) * (p.x - C.x) + (A.x - C.x) * (p.y - C.y)) / d, l3 = 1.f - l1 - l2;
+    if (l1 < -1e-4f || l2 < -1e-4f || l3 < -1e-4f) return false;
+    y = l1 * a.y + l2 * b.y + l3 * c.y;
+    return true;
+  };
+  for (size_t i = 0; i < builtCount && i < built->size(); i++) {
+    const Quad& q = (*built)[i];
+    if (q.part != P_BODY || matGlows(q.mat)) continue;
+    if (q.normal().y * up < 0.6f) continue;
+    float y;
+    if (!(inTri(q.p[0], q.p[1], q.p[2], y) || (!q.tri() && inTri(q.p[0], q.p[2], q.p[3], y)))) continue;
+    if ((y - y0) * up > 3.f || (y - y0) * up < -0.6f) continue;   // (a roof's own run, not something far over or under it)
+    if (!found || (y - best) * up > 0) { best = y; found = true; }
+  }
+  return best;
+}
 }
 
 void registerMountBuilder(const std::string& name, PartBuilder fn, float scale) {
   registerPartBuilder(name, [fn, scale](Builder& b, PartCtx& c) {
     const float s = std::clamp(c.num("scale", scale), 0.25f, 4.f);
-    const vec3 o = mountFrame(c).o;
     const size_t q0 = b.out.size(), m0 = c.M.movers.size();
+    const auto* keepBuilt = built; const size_t keepCount = builtCount;
+    built = &b.out; builtCount = q0;   // (its place found on what's built before it)
+    const vec3 o = mountFrame(c).o;
     const float keep = partScale; partScale = s;
     fn(b, c);
-    partScale = keep;
+    partScale = keep; built = keepBuilt; builtCount = keepCount;
     if (std::fabs(s - 1.f) < 1e-4f) return;
     // about its foot: every corner (a fill's and a rim's picture places with them, so they keep a picture a block; a plate
     // keeps its cell), its moving parts' pivots, slides and probes
@@ -51,12 +82,12 @@ MountFrame mountFrame(const PartCtx& c, const char* key) {
   } else if (face == "belly") {
     const float x = v.size() > 0 ? v[0] : 0.f, z = c.z0 + (v.size() > 1 ? v[1] : 2.f);
     const float ax = std::min(std::fabs(x), o.x);
-    const float y = v.size() > 2 ? v[2] : ax <= o.xb ? o.yKeel : o.yKeel + (ax - o.xb) / std::max(0.01f, o.x - o.xb) * (o.yFoot - o.yKeel);
+    const float y = v.size() > 2 ? v[2] : surfaceAt(x, z, ax <= o.xb ? o.yKeel : o.yKeel + (ax - o.xb) / std::max(0.01f, o.x - o.xb) * (o.yFoot - o.yKeel), -1.f);
     F.o = vec3(x, y, z); F.n = -AY; F.up = -AY;
-  } else {   // the roof: its flat between the shoulders, or the shoulder's slope out to the flank's top
+  } else {   // the roof: what it carries there (its segments, a cowl), else its flat or the shoulder's slope to the flank's top
     const float x = v.size() > 0 ? v[0] : 0.f, z = c.z0 + (v.size() > 1 ? v[1] : 2.f);
     const float ax = std::min(std::fabs(x), o.x);
-    const float y = v.size() > 2 ? v[2] : ax <= o.xr ? o.yRoof : o.yRoof - (ax - o.xr) / std::max(0.01f, o.x - o.xr) * (o.yRoof - o.yTop);
+    const float y = v.size() > 2 ? v[2] : surfaceAt(x, z, ax <= o.xr ? o.yRoof : o.yRoof - (ax - o.xr) / std::max(0.01f, o.x - o.xr) * (o.yRoof - o.yTop), 1.f);
     F.o = vec3(x, y, z); F.n = AY; F.up = AY;
   }
   F.a = AZ; F.w = glm::cross(F.n, F.a);

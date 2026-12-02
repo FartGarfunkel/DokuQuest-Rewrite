@@ -107,6 +107,7 @@ def paint_fittings():
     rng = random.Random(5151)
     out, items, glow = {}, {}, {}
     out['sk_framed_glass'] = P.glass(); glow['sk_framed_glass'] = P.GLOW['edge']
+    out['sk_window_glass'] = P.clear_glass()
     out['sk_strut'] = P.vertical_strut(); glow['sk_strut'] = P.GLOW['edge']
     out['sk_strut_diag'] = P.diagonal_strut(); glow['sk_strut_diag'] = P.GLOW['edge']
     out['sk_porthole'] = P.porthole(rng); glow['sk_porthole'] = P.GLOW['edge']
@@ -325,7 +326,8 @@ def pieces():
     add('sk_framed_glass', 'Framed Hull Glass', 'sk_framed_glass', 'glass', GL, (['GGG', 'GIG', 'GGG'], {'G': 'hull_glass', 'I': 'iron_ingot'}), glow=True, n=8, base='hull_glass')
     add('sk_strut', 'Strutted Glass', 'sk_strut', 'glass', GL, (['FIF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=3, base='hull_glass')
     add('sk_strut_diag', 'Cross-Strutted Glass', 'sk_strut_diag', 'glass', GL, (['FI', 'IF'], {'F': F, 'I': 'iron_ingot'}), glow=True, n=2, base='hull_glass')
-    add('sk_frame_glass', 'Framed Window', 'sk_framed_glass', 'glass', dict(GL, skin='window', lightAtt=6), (['FIF', 'I I', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), glow=True, n=4, base='hull_glass')
+    # (a ship's window: clear panes framed by the hull outside and the room's skin inside, so no frame of its own)
+    add('sk_frame_glass', 'Framed Window', 'sk_window_glass', 'glass', dict(GL, skin='window', lightAtt=6), (['FIF', 'I I', 'FIF'], {'F': 'sk_framed_glass', 'I': 'iron_ingot'}), n=4, base='hull_glass')
     # the faceted canopy bay (src/gen/canopy_bay.h): its glass cells, solid and sealed but drawn as nothing (the glass is the
     # bay's model), and the bay itself, anchored under its centre pane's sill (drawn as src/assets/prop_hull.cpp's model)
     add('sk_canopy', 'Canopy Glass Cell', 'sk_framed_glass', 'glass', dict(GL, render=0, opaque=False, skin='canopy', lightAtt=12), (['GG', 'GG'], {'G': 'sk_framed_glass'}), glow=True, n=4, base='hull_glass')

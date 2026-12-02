@@ -22,6 +22,7 @@ void registerPartFamilies() {
     registerThrusterParts();
     registerWingParts();
     registerLegParts();
+    registerLiftParts();
   });
 }
 
