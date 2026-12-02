@@ -509,7 +509,17 @@ def market_and_stalls(d):
     for t, lines in LOOT.items():
         if t not in sj['tables']: continue
         T = sj['tables'][t]
-        T['lines'] = [l for l in T['lines'] if not l.get(TAG)] + [{'give': 'item', 'item': k, 'min': a, 'max': b, 'chance': c, 'ref': 'the space era\'s goods', TAG: True} for k, a, b, c in lines]
+        T['lines'] = [l for l in T['lines'] if not l.get(TAG)]
+        sj['tables'].pop(t + '_space', None); T.pop('also', None)
+        mine = [{'give': 'item', 'item': k, 'min': a, 'max': b, 'chance': c, 'ref': 'the space era\'s goods', TAG: True} for k, a, b, c in lines]
+        if T.get('mode') == 'one':
+            # a one-pick table keeps the reference's odds: our goods are their own pick rolled beside it ("also"), with
+            # nothing as often as the reference's whole table, so a good turns up as often as when it shared the pick
+            ref = sum(l.get('chance', 0) for l in T['lines'])
+            sj['tables'][t + '_space'] = {'mode': 'one', TAG: True, 'lines': mine + [{'give': 'none', 'chance': ref, 'ref': 'nothing more', TAG: True}]}
+            T['also'] = t + '_space'
+        else:
+            T['lines'] += mine
     p.write_text(json.dumps(sj, indent=1, ensure_ascii=False))
 
 
