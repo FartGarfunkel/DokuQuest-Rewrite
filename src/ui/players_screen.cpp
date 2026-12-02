@@ -1,6 +1,6 @@
 // ui/players_screen.cpp — Players & skins (ui.js renderProfiles + creator.js's "Character creator…" button):
-// your character turning in 3D, your name, "Choose skin.png…" (the system file chooser, like the original's
-// file input; a skin dropped on the window works too; 64x64 and legacy 64x32 skins), Default, the arms
+// your character turning in 3D, your name, "Choose skin.png…" (the game's own file chooser, ui/file_browser.h, where the
+// original had a file input: the pad drives it; a skin dropped on the window works too; 64x64 and legacy 64x32 skins), Default, the arms
 // (work it out / classic / slim), a cosmetic cape, the creator and the skin editor, and every skin and character
 // you have, one click to wear. Mouse, keyboard and controller (the right stick turns the model).
 #include "ui/ui.h"
@@ -163,7 +163,7 @@ public:
     std::string ref = a.settings.skin;
     bool png = !ref.empty() && !startsWith(ref, "creator:");
     label(F_MID, col::muted, ("Skin: " + skinLabel(ref)).c_str(), rw);
-    if (button(picker.busy() ? "Choosing\xE2\x80\xA6##pick" : "Choose skin.png\xE2\x80\xA6##pick", BTN_NORMAL, true, 0, picker.busy())) { msg.clear(); picker.open("Choose a skin (64\xC3\x97" "64 or 64\xC3\x97" "32 PNG)", "png"); }
+    if (button(picker.busy() ? "Choosing\xE2\x80\xA6##pick" : "Choose skin.png\xE2\x80\xA6##pick", BTN_NORMAL, true, 0, picker.busy())) { msg.clear(); picker.open("Choose a skin (64\xC3\x97" "64 or 64\xC3\x97" "32 PNG)", "png", "", FilePreview::Skin); }
     flowLine(buttonWidth("Default##skin", true), rx + rw);   // (stacked when the page is narrow)
     if (button("Default##skin", BTN_GHOST, true, 0, ref.empty())) { wearSkin(a, ""); msg = "The default skin."; }
     // .pf-arms: work it out / classic / slim (a skin's own arms; a character's come from its build)
