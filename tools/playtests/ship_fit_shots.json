@@ -1,0 +1,324 @@
+{
+ "_comment": "The owner's eight spots in the scout (playtest 2026-12-02, ~/Pictures/Screenshots/Screenshot_20261202_1308xx..1311xx) and the crafting bench (131522), shot again from about the same places: the bridge's dash, the port doorway, the beacon and the lamp on the port wall, the red crate opened by hand (two views), the bridge's back corner by the status kiosk, the bridge's side glass, the pad and the floor; the bench. Power off as theirs. Start: --create, the owner's settings copied in; shots where the game is started from. Then the bench's crafting scene: an iron ingot set on the middle square and the one right of it, the square above lit.",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "setting",
+   "key": "handsStations",
+   "value": true
+  },
+  {
+   "do": "tp",
+   "x": 1.6,
+   "y": 1664,
+   "z": -4.4
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": 0.2,
+   "y": 1664.7,
+   "z": -7.6
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "v1_bridge_dash.png"
+  },
+  {
+   "do": "tp",
+   "x": -1.5,
+   "y": 1664,
+   "z": 1.5
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": -3.5,
+   "y": 1665.5,
+   "z": -1.5
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "v2_port_doorway.png"
+  },
+  {
+   "do": "tp",
+   "x": -0.6,
+   "y": 1664,
+   "z": -0.2
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": -2.5,
+   "y": 1665.8,
+   "z": -2.4
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "v3_beacon_lamp.png"
+  },
+  {
+   "do": "tp",
+   "x": -0.4,
+   "y": 1664,
+   "z": -6.4
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": -2.2,
+   "y": 1664.4,
+   "z": -4.6
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "v5_status_corner.png"
+  },
+  {
+   "do": "tp",
+   "x": -1.6,
+   "y": 1664,
+   "z": -7.2
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": -4.0,
+   "y": 1665.5,
+   "z": -5.5
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "v6_bridge_side.png"
+  },
+  {
+   "do": "tp",
+   "x": 1.3,
+   "y": 1664,
+   "z": -1.3
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": 0.0,
+   "y": 1664.0,
+   "z": 0.6
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "v7_pad_floor.png"
+  },
+  {
+   "do": "tp",
+   "x": -0.4,
+   "y": 1664,
+   "z": -1.6
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "x": -1.5,
+   "y": 1664.8,
+   "z": -1.5
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "x": -1.6,
+   "y": 1664.6,
+   "z": -1.7
+  },
+  {
+   "do": "padaxis",
+   "axis": "rightx",
+   "value": 0.0
+  },
+  {
+   "do": "select",
+   "slot": 5
+  },
+  {
+   "wait": 10,
+   "do": "aimSlot",
+   "x": -2,
+   "y": 1664,
+   "z": -2,
+   "slot": 13
+  },
+  {
+   "wait": 5,
+   "secs": 0.35,
+   "do": "pad",
+   "button": "lt"
+  },
+  {
+   "wait": 30,
+   "secs": 0.8,
+   "do": "expect",
+   "propOpen": [
+    -2,
+    1664,
+    -2
+   ],
+   "open": true
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "x": -2.2,
+   "y": 1664.6,
+   "z": -2.4
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "v4_crate_open.png"
+  },
+  {
+   "do": "tp",
+   "x": -0.6,
+   "y": 1664,
+   "z": 0.2
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": -2.3,
+   "y": 1664.5,
+   "z": -2.0
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "v8_crate_open_ne.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.6,
+   "y": 1664,
+   "z": -0.6
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "x": 2.4,
+   "y": 1665.0,
+   "z": -1.0
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "v9_bench.png"
+  },
+  {
+   "do": "give",
+   "item": "iron_ingot",
+   "n": 8,
+   "clear": true
+  },
+  {
+   "do": "select",
+   "slot": 5
+  },
+  {
+   "do": "tp",
+   "x": 0.6,
+   "y": 1664,
+   "z": -0.6
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "x": 2,
+   "y": 1664,
+   "z": -1,
+   "fx": 0.6,
+   "fy": 0.97,
+   "fz": 0.5
+  },
+  {
+   "wait": 5,
+   "secs": 0.35,
+   "do": "pad",
+   "button": "lt"
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "v10_bench_scene.png"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "wait": 5,
+   "secs": 0.2,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 20,
+   "secs": 0.2,
+   "do": "pad",
+   "button": "right"
+  },
+  {
+   "wait": 5,
+   "secs": 0.2,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 20,
+   "secs": 0.2,
+   "do": "pad",
+   "button": "up"
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "v11_bench_grid.png"
+  },
+  {
+   "wait": 5,
+   "secs": 0.2,
+   "do": "pad",
+   "button": "b"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

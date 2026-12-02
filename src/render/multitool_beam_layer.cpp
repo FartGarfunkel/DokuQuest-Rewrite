@@ -5,12 +5,25 @@
 #include "client/session.h"
 #include "render/gl.h"
 #include "render/item_layers.h"
+#include "render/multitool_beam.h"
+#include <unordered_map>
 #include "sim/player.h"
 #include "sim/physics.h"
 #include "core/tech_modules.h"
 #include <cmath>
 
 namespace dq {
+
+namespace {
+struct Muzzle { glm::dvec3 at; double t; };
+std::unordered_map<u32, Muzzle>& muzzles() { static std::unordered_map<u32, Muzzle> m; return m; }
+}
+void noteMultitoolMuzzle(u32 player, glm::dvec3 world) { muzzles()[player] = Muzzle{world, nowSeconds()}; }
+bool multitoolMuzzle(u32 player, glm::dvec3& world) {
+  auto it = muzzles().find(player);
+  if (it == muzzles().end() || nowSeconds() - it->second.t > 0.25) return false;
+  world = it->second.at; return true;
+}
 
 namespace {
 struct BV { float x, y, z; u8 r, g, b, a; };
@@ -37,7 +50,7 @@ public:
       const bool mine = &p == s.player && s.viewMode == 0;
       const vec3 eye(p.pos.x, p.pos.y + p.eye, p.pos.z);
       vec3 from = mine ? eye + fwd * 0.62f + right * 0.2f - up * 0.17f : vec3(p.pos.x, p.pos.y + p.eye - 0.45f, p.pos.z) + fwd * 0.7f + right * 0.32f;
-      if (mine && HeldItemLayer::torchTipOn[0] && glm::distance(vec3(HeldItemLayer::torchTip[0]), eye) < 2.f) from = vec3(HeldItemLayer::torchTip[0]);   // (its mouth as your own body holds it)
+      if (glm::dvec3 m; multitoolMuzzle(p.id, m) && glm::distance(vec3(m), eye) < 3.f) from = vec3(m);   // (its muzzle as their body holds it: render/char_layer.cpp)
       const vec3 to = p.mtEnd;
       if (glm::distance(from, to) < 0.05f) continue;
       int cls = isMultitool(p.inv[(size_t)p.selected]) ? multitoolSpec(p.inv[(size_t)p.selected]).cls : CLS_C;

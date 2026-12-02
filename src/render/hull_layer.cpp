@@ -48,7 +48,8 @@ public:
   void update(GameSession& s, double dt) override {
     if (!model) return;
     deploy = std::clamp(deploy + (landed ? 1.f : -1.f) * (float)dt / 2.2f, 0.f, 1.f);
-    plume += (burn - plume) * std::min(1.f, (float)dt * 2.5f);
+    plume += (burn - plume) * std::min(1.f, (float)dt * 6.f);
+    plumeLen += (burnLen - plumeLen) * std::min(1.f, (float)dt * 6.f);
     clock += dt;
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
@@ -78,9 +79,16 @@ public:
     const int base = dimBase(DIM_OVERWORLD);
     if (frameNo >= lightAt) { lightAt = frameNo + 30; relight(w, base); landed = pose.mode == FlyMode::Orbit ? groundUnder(w, base) : pose.gear > 0.5f; }
     // the plumes: full under way and in the pulse drive, with the thrust in flight, an idle burn once the drive's mended
-    const float flyBurn = pose.mode == FlyMode::Air || pose.mode == FlyMode::Space
-        ? (pose.phase == FlyPhase::Pulse || pose.phase == FlyPhase::Takeoff ? 1.f : std::clamp(0.5f + std::fabs(pose.speed) / 60.f, 0.5f, 1.f)) : 0.f;
-    burn = shipInTransit(*s.level) ? 1.f : flyBurn > 0 ? flyBurn : pose.mode == FlyMode::Landed ? 0.12f : shipDriveMended(*s.level) ? 0.45f : 0.f;
+    // the drive shows its thrust (sim/ship_flight.h ShipPose::thr): a faint idle glow coasting, the flame's length and
+    // light with the thrust, a long flare boosting and in the pulse drive; out landed, docked or powered down
+    const bool flying = pose.mode == FlyMode::Air || pose.mode == FlyMode::Space;
+    const bool powered = shipPowered(*s.level) && shipDriveMended(*s.level);
+    if (shipInTransit(*s.level)) { burn = 1.f; burnLen = 1.f; }
+    else if (flying && powered && pose.phase != FlyPhase::Takeoff && pose.phase != FlyPhase::Landing && pose.phase != FlyPhase::Docking) {
+      const float t = std::max(0.f, pose.thr);
+      burn = 0.12f + 0.88f * std::min(1.f, t) + 0.5f * std::max(0.f, t - 1.f);
+      burnLen = 0.12f + 0.88f * std::min(1.f, t) + 0.9f * std::max(0.f, t - 1.f);
+    } else { burn = 0; burnLen = 0.1f; }
     rel = f.cam.rel(glm::dvec3(0, base, 0));
     place = glm::translate(mat4(1), rel);
     vec3 mid = (M->lo + M->hi) * 0.5f;
@@ -100,7 +108,7 @@ public:
     const TileSet& ts = app->tiles;
     const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
     if (&M != model || stamp != tilesStamp) { model = &M; tilesStamp = stamp; build(ts); }   // (its corners lit as under the open sky: build's)
-    deploy = deployK; burn = burnK; plume = burnK; farView = false; visible = true; clock += dt;
+    deploy = deployK; burn = burnK; plume = burnK; burnLen = plumeLen = 1; farView = false; visible = true; clock += dt;
     drawModel(f, m);
     drawModelClear(f, m);
   }
@@ -155,7 +163,7 @@ public:
     if (flames) {
       glBlendFunc(GL_ONE, GL_ONE);
       const float flicker = 0.9f + 0.06f * std::sin((float)clock * 31.f) + 0.04f * std::sin((float)clock * 13.f + 1.7f);
-      shader.set("uPlume", plume * flicker);
+      shader.set("uPlume", plume * flicker); shader.set("uPlumeLen", std::max(0.05f, plumeLen * (0.96f + 0.04f * std::sin((float)clock * 23.f))));
       plumes.mesh.draw();
       shader.set("uPlume", 0.f);
     }
@@ -208,7 +216,7 @@ private:
   std::vector<std::unique_ptr<Part>> movers;
   u64 frameNo = 0, lightAt = 0;
   bool landed = false;
-  float deploy = 0, burn = 0, plume = 0;   // the landing: 0 in flight (all stowed), 1 landed; the plumes' burn
+  float deploy = 0, burn = 0, plume = 0, burnLen = 1, plumeLen = 1;   // the landing: 0 in flight (all stowed), 1 landed; the plumes' burn
   double clock = 0;
   vec3 rel{0};
   mat4 place{1};   // (this frame's: the model to the camera's space, aboard or at the ship's pose)
@@ -274,6 +282,11 @@ private:
       else if (hull::matGlass(q.mat)) add(q, glass);
       else if (q.part >= hull::P_MOVER && (size_t)(q.part - hull::P_MOVER) < movers.size()) add(q, *movers[(size_t)(q.part - hull::P_MOVER)]);
       else add(q, body);
+    }
+    for (HV& h : plumes.v) {   // (each plume corner keeps its root's z in u: the shader stretches it from there by the thrust)
+      float rz = h.z;
+      for (const HV& o : plumes.v) if ((o.x - h.x) * (o.x - h.x) + (o.y - h.y) * (o.y - h.y) < 9.f) rz = std::min(rz, o.z);
+      h.u = rz;
     }
     for (const hull::Quad& q : model->far) add(q, farMesh);
     const std::vector<VertexAttrib> at = {{0, 3, GL_FLOAT, GL_FALSE, false, 0}, {1, 2, GL_FLOAT, GL_FALSE, false, 12}, {2, 1, GL_FLOAT, GL_FALSE, false, 20},

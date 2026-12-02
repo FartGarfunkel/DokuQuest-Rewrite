@@ -48,6 +48,23 @@
    "text": "/ship fly aim homeaf0"
   },
   {
+   "do": "press",
+   "key": "Left Ctrl"
+  },
+  {
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "do": "release",
+   "key": "Left Ctrl"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly aim homeaf0"
+  },
+  {
    "do": "view",
    "mode": 2
   },
@@ -140,7 +157,7 @@
   {
    "wait": 10,
    "do": "key",
-   "key": "Left Ctrl",
+   "key": "Left Shift",
    "hold": 4
   },
   {

@@ -97,9 +97,10 @@ inline u32 glowCol(u32 c) { return (c & 0xFFFFFFu) | (u32)VOXEL_GLOW << 24; }   
 // head this much bigger and its legs this much shorter (0: a baby is the grown model, smaller: LowPolyCreature::baby)
 // rig: only models of this rig (null: any; an imported body of another rig keeps its voxels)
 // baby: a baby's proportions of its own (per part, as LowPolyCreature::baby; for a rig babyHead / babyLegs do not fit: a dragon)
-// always: drawn low-poly in the voxel look too (a body that was only ever sculpted: the fragment guardians)
+// always: drawn low-poly in the voxel look too (a body that was only ever sculpted: the fragment guardians; set positionally, 9th)
+// anyOfRig: every model of its rig that no other species shapes (the creature import's: creature_lowpoly_import.cpp; set by name)
 struct Species { const char* name; size_t budget; void (*shape)(Build&); bool prefix = false; float babyHead = 0, babyLegs = 0; const char* rig = nullptr;
-                 void (*baby)(const RigModel&, std::vector<mat4>&) = nullptr; bool always = false; };
+                 void (*baby)(const RigModel&, std::vector<mat4>&) = nullptr; bool always = false; bool anyOfRig = false; };
 // a baby's proportions over the grown rig: the head `head` times bigger, the root legs it stands on `legs` as long, the body
 // lowered onto them (assets/creature_lowpoly.cpp; a species' own baby can start from it)
 void babyTransforms(const RigModel& M, float head, float legs, std::vector<mat4>& out);
@@ -108,6 +109,9 @@ void quadSpecies(std::vector<Species>& out);   // assets/creature_lowpoly_quads.
 void dragonSpecies(std::vector<Species>& out); // assets/creature_lowpoly_dragons.cpp: the dragons and drakes of every element
 void smallSpecies(std::vector<Species>& out);  // assets/creature_lowpoly_small*.cpp, _sea.cpp, _crawl.cpp: birds, fish, squid, snakes, insects, bats, turtle, frog, spiders, aerwhale
 void guardianSpecies(std::vector<Species>& out); // assets/creature_lowpoly_guardians*.cpp: the fragment guardians, the Rift-Crowned
+void importSpecies(std::vector<Species>& out);  // assets/creature_lowpoly_import.cpp: the creature import's (rig "beast", "geo"), from their cubed parts
+// the import's voxel parts' six pictures, what its voxels show on each side (a voxel list has no pictures of its own)
+void importPictures(const RigModel& M, std::vector<CreaturePics>& pics);
 void monsterSpecies(std::vector<Species>& out); // assets/creature_lowpoly_monsters.cpp, _spirits.cpp, _fuse.cpp, _wither.cpp, _bipeds.cpp: slimes, the ghast, shulker, end crystal, wisps, zephyr, wraiths, fuselings, the wither, golems and the other two-legged ones
 
 } // namespace dq::lpc

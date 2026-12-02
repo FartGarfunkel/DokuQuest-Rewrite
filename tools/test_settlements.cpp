@@ -25,6 +25,9 @@
 #include "world/chunk.h"
 #include "world/dims.h"
 #include "world/dirs.h"
+#include "world/light.h"
+#include "render/room_light.h"
+#include "render/frame.h"
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -181,6 +184,16 @@ int main(int argc, char** argv) {
 
   // ---- the plans ----
   int plans = 0, reqOk = 0, overlapBad = 0, doorBad = 0, roofBad = 0, wallBad = 0, bedBad = 0, homeBad = 0, workBad = 0, sparse = 0, dark = 0;
+  // the rooms' small things (tools/port/interiors.py, gen/settlements.cpp dress): how many, their triangles, never in the way
+  int sameTwice = 0, cutOff = 0, overBudget = 0, galleries = 0, galleryBad = 0, galleryWanted = 0;
+  std::map<std::string, std::pair<int, int>> clutterBy;   // kind -> small things, floor cells
+  long maxRoomTris = 0;
+  std::map<std::string, int> propBudget;
+  {
+    const json PI = readJson(dataDir() / "space" / "props_interior.json").value_or(json::object());
+    const json props = PI.value("props", json::object());
+    for (auto& [k, v] : props.items()) propBudget[k] = v.value("budget", 0);
+  }
   std::string why;
   std::map<std::string, std::pair<int, int>> density;   // kind -> pieces, cells
   const BlockId AIRB = 0;
@@ -241,6 +254,59 @@ int main(int argc, char** argv) {
         }
       }
       auto& dn = density[b.kind]; dn.first += pieces; dn.second += cells;
+      {   // its small things: how many a floor cell, their triangles together
+        int small = 0; long tris = 0;
+        for (int x = b.x0 + 1; x < b.x1; x++) for (int z = b.z0 + 1; z < b.z1; z++) for (int y = P->F + 1; y <= P->F + b.h; y++) {
+          const BlockId q = at(x, y, z);
+          if (!q || !R.block(q).has("interiorClutter")) continue;
+          small++; tris += propBudget.count(R.block(q).key) ? propBudget[R.block(q).key] : 2000;
+        }
+        auto& cb = clutterBy[b.kind]; cb.first += small; cb.second += cells;
+        maxRoomTris = std::max(maxRoomTris, tris);
+        if (tris > 90000) { overBudget++; why += " [" + P->id + " " + b.kind + " " + std::to_string(tris) + " tris of small things]"; }
+      }
+      {   // never in the way: from the door, every floor cell reached without the small things is reached with them (but their own)
+        const ivec2 dIn = ivec2(b.doorAt.x, b.doorAt.z) - ivec2(DIRX[b.door], DIRZ[b.door]);
+        auto walk = [&](bool withClutter) {
+          std::set<std::pair<int, int>> seen;
+          auto ok = [&](int x, int z) {
+            if (x <= b.x0 || x >= b.x1 || z <= b.z0 || z >= b.z1) return false;
+            for (int y : {P->F + 1, P->F + 2}) { const BlockId q = at(x, y, z); if (!q || !R.tSolid[q] || R.block(q).has("hungPiece")) continue; if (!withClutter && R.block(q).has("interiorClutter")) continue; return false; }
+            return true;
+          };
+          if (!ok(dIn.x, dIn.y)) return seen;
+          std::vector<ivec2> st = {dIn}; seen.insert({dIn.x, dIn.y});
+          while (!st.empty()) { const ivec2 c = st.back(); st.pop_back(); for (int d = 0; d < 4; d++) { const ivec2 n = c + ivec2(DIRX[d], DIRZ[d]); if (seen.count({n.x, n.y}) || !ok(n.x, n.y)) continue; seen.insert({n.x, n.y}); st.push_back(n); } }
+          return seen;
+        };
+        const auto without = walk(false), with = walk(true);
+        for (const auto& c : without) {
+          if (with.count(c)) continue;
+          bool own = false;
+          for (int y : {P->F + 1, P->F + 2}) { const BlockId q = at(c.first, y, c.second); own |= q && R.block(q).has("interiorClutter"); }
+          if (!own) { cutOff++; why += " [" + P->id + " " + b.kind + " cell cut off by the small things]"; break; }
+        }
+      }
+      // a gallery where the room is a tavern or a hall: three steps up along a side wall to a deck, room over each step
+      if (interiorTable().contains("galleries") && interiorTable()["galleries"].contains(b.kind)) galleryWanted++;
+      if (b.h >= 6) {
+        galleries++;
+        std::vector<ivec3> st;
+        for (int x = b.x0 + 1; x < b.x1; x++) for (int z = b.z0 + 1; z < b.z1; z++) for (int y = P->F + 1; y <= P->F + 3; y++) { const BlockId q = at(x, y, z); if (q && R.tShape[q] == ShapeKind::Stairs) st.push_back(ivec3(x, y, z)); }
+        bool ok = st.size() == 3;
+        std::sort(st.begin(), st.end(), [](const ivec3& a, const ivec3& c) { return a.y < c.y; });
+        for (size_t k = 0; ok && k < st.size(); k++) {
+          ok = st[k].y == P->F + 1 + (int)k && (k == 0 || std::abs(st[k].x - st[k - 1].x) + std::abs(st[k].z - st[k - 1].z) == 1);
+          for (int y = st[k].y + 1; ok && y <= st[k].y + 2; y++) { const BlockId q = at(st[k].x, y, st[k].z); ok = !q || !R.tSolid[q]; }
+        }
+        if (ok) {   // the deck beyond the top step, and room to stand on it
+          const ivec3 top = st[2], step = top - st[1];
+          const BlockId d = at(top.x + step.x, P->F + 3, top.z + step.z);
+          ok = d && R.tSolid[d];
+          for (int y = P->F + 4; ok && y <= P->F + 5; y++) { const BlockId q = at(top.x + step.x, y, top.z + step.z); ok = !q || !R.tSolid[q] || R.block(q).key.rfind("iv_rail", 0) == 0; }
+        }
+        if (!ok) { galleryBad++; why += " [" + P->id + " " + b.kind + " gallery's stair or deck wrong]"; }
+      }
       const double per = (double)pieces / std::max(1, cells);
       if (per < (b.kind.rfind("house", 0) == 0 ? 0.3 : 0.38)) { sparse++; why += " [" + P->id + " " + b.kind + " sparse " + std::to_string(per).substr(0, 4) + "]"; }
       if (lights < (b.kind.rfind("house", 0) == 0 ? 1 : 2)) { dark++; why += " [" + P->id + " " + b.kind + " dark]"; }
@@ -271,6 +337,22 @@ int main(int argc, char** argv) {
   check(workBad == 0, "every worker a place to work, every guard a post");
   check(sparse == 0, "every room as full as the references' (pieces a floor cell: houses 0.3, the rest 0.38)");
   check(dark == 0, "every room lit (two lights at least; a house one)");
+  {
+    printf("     small things a floor cell:"); double minRest = 9;
+    for (auto& [k, v] : clutterBy) { const double per = (double)v.first / std::max(1, v.second); printf(" %s %.2f", k.c_str(), per); if (k.rfind("house", 0) != 0) minRest = std::min(minRest, per); }
+    printf("; the most triangles of small things in a room %ld; galleries %d of %d taverns and halls\n", maxRoomTris, galleries, galleryWanted);
+    check(minRest >= 0.2 && minRest < 9, "every room dressed with its small things (on its tables and shelves, along its walls: " + std::to_string(minRest).substr(0, 4) + " a floor cell at the least)");
+    check(overBudget == 0, "the small things within a room's triangle budget (90k; the most " + std::to_string(maxRoomTris) + ")");
+    check(cutOff == 0, "the small things never in the way: every floor cell reached from the door without them is reached with them");
+    check(galleries > 0 && galleries * 2 >= galleryWanted && galleryBad == 0, "galleries in the taverns and halls where the room allows (" + std::to_string(galleries) + "/" + std::to_string(galleryWanted) + "), each a stair of three steps up along a side wall to its deck, room to stand");
+    for (const Found& f : found) {
+      auto P1 = settlePlan(f.s); auto P2 = settlePlanFresh(f.s);
+      bool same = P1 && P2 && P1->cells.size() == P2->cells.size();
+      for (size_t i = 0; same && i < P1->cells.size(); i++) same = P1->cells[i].x == P2->cells[i].x && P1->cells[i].y == P2->cells[i].y && P1->cells[i].z == P2->cells[i].z && P1->cells[i].id == P2->cells[i].id && P1->cells[i].meta == P2->cells[i].meta;
+      sameTwice += same;
+    }
+    check(sameTwice == (int)found.size(), "the same settlement dressed the same each time it's made (" + std::to_string(sameTwice) + "/" + std::to_string(found.size()) + ")");
+  }
 
   // ---- in the land ----
   if (!found.empty()) {
@@ -298,6 +380,66 @@ int main(int argc, char** argv) {
       if (get(P->cx + dx, P->F + 1, P->cz + dz) && R.tSolid[get(P->cx + dx, P->F + 1, P->cz + dz)] && !R.block(get(P->cx + dx, P->F + 1, P->cz + dz)).has("settleProp")) bumps++;
     }
     check(bumps == 0, "the land level under the plaza: nothing of it standing up through the paving (" + std::to_string(bumps) + "/" + std::to_string(cols) + ")");
+
+    // ---- the rooms' light (render/room_light.h): the tavern's props lit as the cells they stand in, warm in its lamps'
+    // pools and dim where none reaches; the plaza under the open sky as it always was
+    const SettleBld* tv = P->bldOf("tavern"); if (!tv) tv = P->bldOf("tavern_small"); if (!tv) tv = &P->blds[0];
+    const ivec3 mid((tv->x0 + tv->x1) / 2, P->F + 1, (tv->z0 + tv->z1) / 2);
+    for (int cz = (mid.z - 48) >> 4; cz <= (mid.z + 48) >> 4; cz++) for (int cx = (mid.x - 48) >> 4; cx <= (mid.x + 48) >> 4; cx++) {
+      Chunk& c = chunkAt(cx * 16, cz * 16);
+      if (!c.lightReady) { initialChunkLight(c); c.lightReady = true; }
+    }
+    const int base = dimBase(DIM_OVERWORLD);
+    auto blockG = [&](int x, int y, int z) -> BlockId { const int ly = y - base; return ly < 0 || ly >= DIM_H ? AIRB : chunkAt(x, z).get(x & 15, ly, z & 15); };
+    auto lightG = [&](int x, int y, int z) -> LightRgb { const int ly = y - base; return ly < 0 || ly >= DIM_H ? fullSunRgb() : chunkAt(x, z).getLightRgb(x & 15, ly, z & 15); };
+    const ivec3 camG = mid + ivec3(0, base, 0);
+    const RoomJob job = roomCopy(camG - ivec3(ROOM_V / 2), camG, blockG, lightG, [&](int y) { return y >= base && y < base + DIM_H; });
+    RoomVolume vol; roomBake(job, vol);
+    struct Lit { ivec3 at; vec3 noon, night; float lampD; };
+    std::vector<Lit> props;
+    std::vector<ivec3> lamps;
+    for (int x = tv->x0; x <= tv->x1; x++) for (int z = tv->z0; z <= tv->z1; z++) for (int y = P->F + 1; y <= P->F + tv->h; y++) {
+      const BlockId q = get(x, y, z);
+      if (q && R.tLight[q] > 0) lamps.push_back(ivec3(x, y, z));
+    }
+    for (int x = tv->x0 + 1; x < tv->x1; x++) for (int z = tv->z0 + 1; z < tv->z1; z++) {
+      const BlockId q = get(x, P->F + 1, z);
+      if (!q || !R.block(q).has("settleProp") || R.tLight[q] > 0 || R.tOpaque[q]) continue;
+      const vec3 p = vec3(x + 0.5f, P->F + 1 + base + 0.45f, z + 0.5f);
+      float d = 99;
+      for (const ivec3& l : lamps) d = std::min(d, glm::length(vec3(l) - vec3(x, P->F + 1, z)));
+      props.push_back({ivec3(x, P->F + 1, z), roomLit(vol, p, vec3(0, 1, 0)), roomLit(vol, p, vec3(0, 1, 0), rgbAmbient(0.2f)), d});
+    }
+    auto lum = [](vec3 c) { return 0.299f * c.x + 0.587f * c.y + 0.114f * c.z; };
+    // (by its lamps' light: the prop most in a lamp's pool first, the one least in any last)
+    auto poolAt = [&](const Lit& l) { const RoomTap t = roomTap(vol, vec3(l.at.x + 0.5f, l.at.y + base + 0.45f, l.at.z + 0.5f), vec3(0, 1, 0)); return lum(t.pool); };
+    std::sort(props.begin(), props.end(), [&](const Lit& a, const Lit& b) { return poolAt(a) > poolAt(b); });
+    auto warmth = [](vec3 c) { return c.x - c.z; };   // (how much redder than blue: a warm cast, unclamped by bright red)
+    if (props.size() >= 4 && !lamps.empty()) {
+      const Lit& nearL = props.front(); const Lit& farL = props.back();
+      printf("     tavern light: %zu props, %zu lamps; by a lamp (%.1f off) noon %.2f %.2f %.2f night %.2f %.2f %.2f; in the shade (%.1f off) noon %.2f %.2f %.2f night %.2f %.2f %.2f\n",
+             props.size(), lamps.size(), nearL.lampD, nearL.noon.x, nearL.noon.y, nearL.noon.z, nearL.night.x, nearL.night.y, nearL.night.z,
+             farL.lampD, farL.noon.x, farL.noon.y, farL.noon.z, farL.night.x, farL.night.y, farL.night.z);
+      for (const Lit* l : {&nearL, &farL}) {
+        const RoomTap t = roomTap(vol, vec3(l->at.x + 0.5f, l->at.y + base + 0.45f, l->at.z + 0.5f), vec3(0, 1, 0));
+        printf("     tap (%d,%d,%d): inside %d indoor %.2f sun %.1f engine %.1f %.1f %.1f pool %.2f %.2f %.2f\n", l->at.x, l->at.y, l->at.z, (int)t.inside, t.indoor, t.sun, t.engine.x, t.engine.y, t.engine.z, t.pool.x, t.pool.y, t.pool.z);
+      }
+      check(lum(nearL.night) > lum(farL.night) * 1.5f && lum(nearL.noon) > lum(farL.noon), "a prop by a lamp is lit brighter than one in the shade (night " + std::to_string(lum(nearL.night)).substr(0, 4) + " vs " + std::to_string(lum(farL.night)).substr(0, 4) + ")");
+      check(warmth(nearL.noon) > warmth(farL.noon) && warmth(nearL.night) > warmth(farL.night) && nearL.night.x > 1.3f * nearL.night.z, "and warmer: the lamp's colour on it (red over blue, noon " + std::to_string(warmth(nearL.noon)).substr(0, 4) + " vs " + std::to_string(warmth(farL.noon)).substr(0, 4) + ")");
+      // a prop's light is the light of the cell it stands in: the floor's face under it reads the same light
+      int same = 0;
+      for (const Lit& l : props) {
+        const vec3 floorLit = roomLit(vol, vec3(l.at.x + 0.5f, l.at.y + base + 0.0f, l.at.z + 0.5f), vec3(0, 1, 0), rgbAmbient(0.2f));
+        same += glm::length(l.night - floorLit) < 0.2f;
+      }
+      check(same == (int)props.size(), "every prop lit as the floor it stands on (" + std::to_string(same) + "/" + std::to_string(props.size()) + ")");
+      // the room by day darker than the plaza: lamps make pools, the windows' light falls away
+      const vec3 plazaNoon = roomLit(vol, vec3(P->cx + 2.5f, P->F + 1 + base + 0.1f, P->cz + 2.5f), vec3(0, 1, 0));
+      const RoomTap pt = roomTap(vol, vec3(P->cx + 2.5f, P->F + 1 + base + 0.1f, P->cz + 2.5f), vec3(0, 1, 0));
+      const RoomTap it = roomTap(vol, vec3(mid) + vec3(0.5f, base + 0.1f, 0.5f), vec3(0, 1, 0));
+      check(pt.indoor < 0.01f && it.indoor > 0.9f, "the plaza under the open sky, the tavern indoors (" + std::to_string(pt.indoor).substr(0, 4) + ", " + std::to_string(it.indoor).substr(0, 4) + ")");
+      check(lum(plazaNoon) > 0.95f && lum(farL.noon) < 0.7f * lum(plazaNoon), "by day the room is dim where no lamp reaches (" + std::to_string(lum(farL.noon)).substr(0, 4) + ") and the plaza as bright as ever (" + std::to_string(lum(plazaNoon)).substr(0, 4) + ")");
+    } else check(false, "the tavern has props and lamps to light them");
   }
 
   settleSimTests(passes, fails);

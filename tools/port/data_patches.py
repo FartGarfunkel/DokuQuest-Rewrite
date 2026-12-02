@@ -579,3 +579,6 @@ _s33 = _u.spec_from_file_location('space_faces', pathlib.Path(__file__).with_nam
 
 # ---- every creature's parts joined to what they hang from (tools/port/creature_joins.py; after every script that makes models) ----
 _s41 = _u.spec_from_file_location('creature_joins', pathlib.Path(__file__).with_name('creature_joins.py')); _m41 = _u.module_from_spec(_s41); _s41.loader.exec_module(_m41); _m41.main(d)
+
+# ---- the home world's small plants on the plant kit (tools/port/home_flora.py: their part trees beside planet life's in data/parts/) ----
+_s42 = _u.spec_from_file_location('home_flora', pathlib.Path(__file__).with_name('home_flora.py')); _m42 = _u.module_from_spec(_s42); _s42.loader.exec_module(_m42); _m42.main(d)

@@ -64,6 +64,27 @@ struct Plant {
     const vec3 r[4] = {p[3], p[2], p[1], p[0]};
     face(r, uv, sway);
   }
+  // textured leaves (the home world's plants: render/mesh_home_flora.cpp): a leaf, a blade, a petal wears a strip of the
+  // plant's own picture (its pixels, root to tip), not one colour of it; texCols: the picture's unbroken runs of solid
+  // texels down a column (u, v top, v bottom), the strips a leaf can wear whole
+  bool textured = false;
+  const std::vector<vec3>* texCols = nullptr;
+  vec4 win{-1};   // a solid window of the picture (u0, v0, u1, v1) a round part (a berry, a cap, a bulb) wears; x < 0: none
+  void faceUV(const vec3 p[4], const vec2 uv[4], bool sway, float h = -1) {
+    if (h < 0) h = swayH;
+    MV v[4];
+    for (int k = 0; k < 4; k++) {
+      const vec3 n = glm::normalize(glm::cross(p[1] - p[0], p[3] - p[0]) + glm::cross(p[2] - p[1], p[0] - p[1]) + vec3(1e-6f));
+      const float up = std::clamp((p[k].y - y0) / h, 0.f, 1.f);
+      v[3 - k] = {p[k], uv[k], L.sk, L.bl, shadeOf(-n), sway && up > 0.02f ? (u8)(16 + std::lround(15 * up)) : (u8)0};
+    }
+    c.quad(d, v, tile, NORMAL_NONE, Mat::NoRelief);
+  }
+  void bothUV(const vec3 p[4], const vec2 uv[4], bool sway) {
+    faceUV(p, uv, sway);
+    const vec3 r[4] = {p[3], p[2], p[1], p[0]}; const vec2 ru[4] = {uv[3], uv[2], uv[1], uv[0]};
+    faceUV(r, ru, sway);
+  }
 };
 // a frame square to axis A (as the column's: x and z round y)
 inline void frame(vec3 A, vec3& U, vec3& W) {
@@ -78,9 +99,17 @@ inline void prism(Plant& P, vec3 base, vec3 A, float r, float h, float tip, int 
     const float a0 = TAU_F * i / n, a1 = TAU_F * (i + 1) / n;
     const vec3 d0 = U * std::cos(a0) + W * std::sin(a0), d1 = U * std::cos(a1) + W * std::sin(a1);
     const vec3 b0 = base + d0 * r, b1 = base + d1 * r, t0 = base + A * h + d0 * rTop, t1 = base + A * h + d1 * rTop;
-    const vec3 s[4] = {b0, b1, t1, t0}; P.face(s, (i & 1) ? side2 : side, sway);
+    const vec3 s[4] = {b0, b1, t1, t0};
     const vec3 apex = base + A * (h + tip);
-    const vec3 q[4] = {t0, t1, apex, apex}; P.face(q, tipUv, sway);
+    const vec3 q[4] = {t0, t1, apex, apex};
+    if (P.textured && P.texCols && !P.texCols->empty()) {   // (a stalk wears a strip of its picture up its length)
+      const vec3 run = (*P.texCols)[(size_t)(i + (int)(std::fabs(base.x) * 131.f + std::fabs(base.z) * 71.f)) % P.texCols->size()];
+      const vec2 us[4] = {{run.x, run.z}, {run.x, run.z}, {run.x, run.y}, {run.x, run.y}}, uq[4] = {{run.x, run.y}, {run.x, run.y}, {run.x, run.y}, {run.x, run.y}};
+      P.faceUV(s, us, sway); P.faceUV(q, uq, sway);
+      continue;
+    }
+    P.face(s, (i & 1) ? side2 : side, sway);
+    P.face(q, tipUv, sway);
   }
 }
 // a faceted ball: lat rings, lon around, radii r (x, y, z) about c; uvs by height (low, middle, high)
@@ -91,6 +120,12 @@ inline void lumpBall(Plant& P, vec3 c0, vec3 r, int lat, int lon, vec2 lo, vec2 
   };
   for (int i = 0; i < lat; i++) for (int j = 0; j < lon; j++) {
     const vec3 q[4] = {pt(i, j), pt(i, j + 1), pt(i + 1, j + 1), pt(i + 1, j)};
+    if (P.textured && P.win.x >= 0) {   // (it wears its window of the picture round it: a berry its berry, a cap its cap)
+      auto uvAt = [&](int ii, int jj) { return vec2(P.win.x + (P.win.z - P.win.x) * (float)(jj % (lon + 1)) / lon, P.win.y + (P.win.w - P.win.y) * (1.f - (float)ii / lat)); };
+      const vec2 u[4] = {uvAt(i, j), uvAt(i, j + 1), uvAt(i + 1, j + 1), uvAt(i + 1, j)};
+      P.faceUV(q, u, sway);
+      continue;
+    }
     const float h = (float)i / (lat - 1);
     P.face(q, h < 0.34f ? lo : h < 0.67f ? mid : hi, sway);
   }
@@ -100,6 +135,19 @@ inline void leafBlade(Plant& P, vec3 foot, vec3 dir, float len, float w, float r
   const vec3 side = glm::normalize(glm::cross(dir, vec3(0, 1, 0)) + vec3(1e-5f));
   const vec3 m = foot + dir * (len * 0.45f) + vec3(0, rise * 0.6f, 0), tipP = foot + dir * len + vec3(0, rise, 0);
   const vec3 a[4] = {foot - side * (w * 0.4f), foot + side * (w * 0.4f), m + side * w, m - side * w};
+  if (P.textured && P.texCols && !P.texCols->empty()) {
+    // (a strip of the picture up its length, from its foot at the picture's bottom to its tip at its top, on a column
+    // that has something in it, as wide as the leaf is for its length)
+    const u32 hh = (u32)(std::fabs(foot.x) * 7919.f + std::fabs(foot.z) * 104729.f + std::fabs(dir.x + dir.z) * 1301.f + len * 977.f);
+    const vec3 run = (*P.texCols)[hh % P.texCols->size()];   // (u, v at its top, v at its foot: solid all the way)
+    const float uc = run.x, vt = run.y, vb = run.z, vm = vb + (vt - vb) * 0.45f;
+    const vec2 ua[4] = {{uc, vb}, {uc, vb}, {uc, vm}, {uc, vm}};
+    P.bothUV(a, ua, sway);
+    const vec3 b[4] = {m - side * w, m + side * w, tipP, tipP};
+    const vec2 ub[4] = {{uc, vm}, {uc, vm}, {uc, vt}, {uc, vt}};
+    P.bothUV(b, ub, sway);
+    return;
+  }
   P.both(a, uv, sway);
   const vec3 b[4] = {m - side * w, m + side * w, tipP, tipP};
   P.both(b, tipUv, sway);
@@ -110,6 +158,12 @@ struct PlaceRand {
   u32 h;
   float operator()(int k) const { u32 x = h ^ (0x9E3779B9u * (u32)(k + 1)); x ^= x >> 15; x *= 0x2C1B3C6Du; x ^= x >> 12; x *= 0x297A2D39u; x ^= x >> 15; return (x & 0xFFFFFF) / (float)0x1000000; }
 };
+
+// the plant kit's parts (render/mesh_flora.cpp): a leaf of its kind ("blade", "broad", "frond", "lump", "none") from foot
+// along dir, len long, w wide; a head of its kind ("flower", "bulb", "glow", "pod", "puff", "cap", "crown", "none") at
+// `at` on a stalk pointing along `up`, s its size
+void leafPart(Plant& P, const Palette& pal, const std::string& kind, vec3 foot, vec3 dir, float len, float w, PlaceRand R, int salt, bool sway);
+void headPart(Plant& P, const Palette& pal, const std::string& kind, vec3 at, vec3 up, float s, PlaceRand R, int salt, bool sway);
 
 // how many of the same block stand in this column under (x, y, z) and over it (a stacked spire, a tall stalk): the piece's
 // place in its stack (0 at the foot) and the stack's height

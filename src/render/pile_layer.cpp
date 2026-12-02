@@ -322,8 +322,8 @@ public:
           if (g[k].empty()) continue;
           const VoxelModel& im = itemModel(stackModelKey(g[k]));
           if (!im.ready()) continue;
-          const vec3 cc = worktableCellSpot(k);   // (on the drawn squares)
-          const float cs = (worktableGridRect().z - worktableGridRect().x) / 3 * 3;   // the squares' size against thirds of the block
+          const vec3 cc = worktableCellSpot(w, ivec3(x, y, z), k);   // (on the drawn squares: a bench's inlaid ones on its own top)
+          const float cs = worktableCellSize(w, ivec3(x, y, z)) * 3;   // the squares' size against thirds of the block
           mat4 m = glm::translate(base, cc);
           if (im.kind == VoxelModel::Block) m = glm::scale(glm::translate(m, vec3(0, 0.08f * cs, 0)), vec3(0.16f * cs));   // (a block a little under a square)
           else if (im.stand) m = glm::scale(glm::translate(m, vec3(0, 0.11f * cs, 0)), vec3(0.28f * cs));
@@ -334,7 +334,8 @@ public:
           const ItemStack out = r.result();
           const VoxelModel& om = itemModel(stackModelKey(out));
           if (om.ready()) {
-            mat4 m = glm::translate(base, vec3(0.5f, 1.38f + 0.04f * std::sin((float)f.time * 2.f), 0.5f));
+            const vec3 mid = worktableCellSpot(w, ivec3(x, y, z), 4);   // (over the middle square)
+            mat4 m = glm::translate(base, vec3(mid.x, mid.y + 0.38f + 0.04f * std::sin((float)f.time * 2.f), mid.z));
             m = glm::rotate(m, (float)f.time * 1.2f, vec3(0, 1, 0));
             m = glm::scale(m, vec3(om.kind == VoxelModel::Block ? 0.3f : 0.42f));
             VR.draw(om.gl, m * om.matrix(), L, vec4(0), itemGlints(out) ? 1.f : 0.f);

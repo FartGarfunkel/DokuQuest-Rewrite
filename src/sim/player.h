@@ -46,6 +46,10 @@ struct PlayerInput {
   bool techHead = false;   // the head tech's button (sim/tech.h)
   bool dampers = false;    // the pack's dampening switched (floating in no gravity: sim/space_move.cpp; tapping sneak twice does it too)
   bool hotRow = false;   // the hotbar swaps with the next row of the bag (the rows turn round like pages)
+  // at the helm in flight on a pad (src/client/play.cpp), the reference's pad flight: the left stick steers, the triggers
+  // throttle and brake, B boosts, X lands, the bumpers roll (both at once: the pulse drive)
+  bool padHelm = false; float padRT = 0, padLT = 0, padRoll = 0; bool padChord = false;
+  bool freeLook = false;   // (at the helm: LAlt held, or a pad's right stick: the look free of the hull, the reticle still)
   int slot = -1, wheel = 0;
 };
 struct MoveOpts { bool autoJump = false; float slow = 1; bool noLedge = false, noSprint = false;

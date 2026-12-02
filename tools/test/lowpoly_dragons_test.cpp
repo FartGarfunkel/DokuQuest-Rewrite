@@ -1,6 +1,6 @@
 // tools/test/lowpoly_dragons_test.cpp — headless checks for the dragons and drakes in the low-poly look
 // (assets/creature_lowpoly.h, assets/creature_lowpoly_dragons.cpp): every model on the dragon rig (the eight dragons,
-// their drakes, every look of theirs) builds with all its rig parts (a look's own trappings stay voxels) within its
+// their drakes, every look of theirs) builds with all its rig parts (a scarred one's arrows too) within its
 // triangle budget; no part is a plain box; each is painted from its own pictures (synthetic ones, our own tiles); they
 // are shaped like dragons (a neck and a tail tapering in segments that flow into each other, a head with a jaw, horns
 // and frills, a deep chest, clawed feet, wings of finger bones with thin membranes cut in a scalloped edge, spines);
@@ -86,7 +86,7 @@ static const LowPolyMesh* meshOf(const LowPolyCreature& C, const RigModel& M, co
   return i >= 0 && i < (int)C.part.size() && C.shaped[i] && !C.part[i].md.verts.empty() ? &C.part[i] : nullptr;
 }
 static bool isDragon(const RigModel& M) { return M.rig == "dragon"; }
-static bool trapping(const RigPart& p) { return p.name.rfind("v_", 0) == 0; }
+static bool trapping(const RigPart& p) { return p.name.rfind("v_", 0) == 0; }   // (a scarred one's arrows: shaped too, low-poly)
 // the chest, the haunches and the belly: one torso with the body (its single loft), shaped as nothing of their own
 static bool mergedIntoBody(const RigPart& p) { return p.name == "chest" || p.name == "haunch" || p.name == "belly"; }
 
@@ -110,7 +110,7 @@ static void checkBuilds() {
     const int eyes[4] = {M->find("eyeL"), M->find("eyeR"), M->find("hornL"), M->find("hornR")};
     for (size_t i = 0; i < M->parts.size(); i++) {
       const RigPart& p = M->parts[i];
-      if (trapping(p)) { if (C.shaped[i]) bad += " " + p.name + "(a trapping shaped)"; continue; }
+      if (trapping(p)) { if (!C.shaped[i] || C.part[i].md.verts.empty()) bad += " " + p.name + "(an arrow left voxels)"; continue; }   // (a scarred one's arrows: shaft and flights)
       if (mergedIntoBody(p)) { if (!C.shaped[i] || !C.part[i].md.verts.empty()) bad += " " + p.name + "(not merged into the body)"; continue; }
       if (!C.shaped[i] || C.part[i].md.verts.empty()) { bad += " " + p.name + "(not built)"; continue; }
       const LowPolyMesh& m = C.part[i];
@@ -274,7 +274,7 @@ static void checkElements() {
     if (kind[1] == 'd' && kind[2] == 'r' && kind[3] == 'a' && kind[4] == 'g') CHECK(eyes >= 4 && (!more || other >= 8), "%s: its eyes glow (%zu planes)%s (%zu)", k.c_str(), eyes, more ? ", and more of it glows" : "", other);
     else if (!(eyes >= 4)) CHECK(false, "%s: its eyes glow", k.c_str());
   }
-  // the saddle on a drake, shaped; a scarred drake's arrows stay voxels
+  // the saddle on a drake, shaped
   const RigModel& D = *rigModel("frost_drake"); const LowPolyCreature C = buildSynth("frost_drake");
   const LowPolyMesh* sad = meshOf(C, D, "saddle");
   CHECK(sad && meshOf(C, D, "girth") && meshBox(*sad).lo.y < boxMin(D.parts[D.find("saddle")]).y - 1.5f, "a drake's saddle is shaped, its flaps hanging down its sides");

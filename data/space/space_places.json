@@ -1433,11 +1433,12 @@
   "battle": 20,
   "interestTime": 30,
   "shotEvery": 1.6,
-  "hitOdds": 0.6,
+  "hitOdds": 0.5,
   "takeShare": 0.1,
   "scan": "Your hold is being scanned: pirates. Set a course now and they won't catch you.",
   "hail": "Pirates! Fight them off from outside, or set a course to get away.",
-  "loot": "pirate_loot"
+  "loot": "pirate_loot",
+  "faultEvery": 8
  },
  "money": {
   "unitsPerCoin": 2500,

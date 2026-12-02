@@ -39,7 +39,7 @@ bool renderCreatureSheet(GameSession& s, const json& spec, const std::string& pa
     glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glFrontFace(GL_CCW);
     // noon, no fog, nothing glowing about
     FrameCtx f = s.frame;
-    f.lightVolOn = false; f.dyn.clear(); f.fogStart = 1e5f; f.fogEnd = 2e5f; f.nearFog = vec3(0); f.heightFog = vec4(0);
+    f.lightVolOn = false; f.roomOn = false; f.dyn.clear(); f.fogStart = 1e5f; f.fogEnd = 2e5f; f.nearFog = vec3(0); f.heightFog = vec4(0);
     f.underwater = false; f.eyeFluid = 0; f.mist = 0; f.rain = 0; f.flash = 0; f.daylight = 1; f.sunDir = glm::normalize(vec3(0.35f, 0.85f, 0.4f)); f.portalDepth = 0;
     for (size_t r = 0; r < rows.size(); r++) for (size_t c = 0; c < rows[r].size(); c++) {
       const json& e = rows[r][c];

@@ -1,5 +1,9 @@
 # DokuQuest — handoff for a fresh session (written 2026-12-02, ~00:30)
 
+> **UPDATE 2026-12-02 (session 2 ended):** read `~/Documents/DokuQuest-Smooth/handoff-2026-12-02/HANDOFF_SESSION2_FINAL.md`
+> FIRST. It supersedes §3–§5 below (≈55 merges since, the in-flight branches, the owner's new rules and the port plan).
+
+
 Read this whole file first. It replaces the long chat that built everything below. You are the lead: you plan, brief
 agents, merge, test, refresh the owner's test build and report to the owner in plain words. The owner pays per use and
 the last session burned usage too fast — see "Working efficiently" before doing anything.

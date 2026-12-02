@@ -40,6 +40,7 @@ public:
   float breakCd = 0, useRepeat = 0, bowPull = 0, landT = 0, shakeAmt = 0;
   bool useArmed = false, jumpWas = false, sneakWas = false, fightHold = false;
   bool helmTip = false;   // (told once how the helm takes sneak in the air)
+  bool helmLookOn = false; float helmYaw0 = 0, helmPitch0 = 0, helmOffY = 0, helmOffP = 0;   // (the helm's free look: the hull's view and the look off it)
   bool handsStations = false;   // Options → Hands-on Stations (set each frame by the client): the grindstone, smithing, loom, fletching and
                                   // cartography tables worked in the world (the hands-on stations): use lays what's held on the spot you point at (an empty
                                   // hand takes it back), striking it does the work; sneak + use opens its scene

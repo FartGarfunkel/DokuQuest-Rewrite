@@ -84,7 +84,7 @@ public:
 
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     if (!mode || f.portalDepth > 0 || !r) return;
-    vf = f; vf.lightVolOn = false;
+    vf = f; vf.lightVolOn = false; vf.roomOn = false;
     vf.cam = shipViewCamera(f.cam, X, mode == 1);
     if (mode == 1) {   // the world's own sky where nothing of the ship is (its space sky drawn there first)
       s.sky->computeFrame(*s.level, vf, s.app.settings.renderDist, false);

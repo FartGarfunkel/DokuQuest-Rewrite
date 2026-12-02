@@ -262,6 +262,38 @@ std::string trailNextHop(Level& lv) {
   return "";
 }
 
+bool trailWayBack(Level& lv, std::string& star, double& ly) {
+  const TrailPlan& P = trailPlanOf(lv);
+  const int k = trailNext(lv);
+  if (!P.ok() || k > TRAIL_SYSTEMS) return false;   // (the Centre: the Heart Drive's jump, from anywhere in the last band)
+  const TrailStep& S = *P.step(k);
+  const std::string here = shipStarKey(lv);
+  if (here == S.star || std::find(S.route.begin(), S.route.end(), here) != S.route.end()) return false;
+  if (k > 1 && here == P.step(k - 1)->star) return false;   // (its well leads on)
+  const i32 seed = (i32)lv.info.seed;
+  GalaxyStar hs, ts;
+  if (!galaxyStar(seed, here, hs) || !galaxyStar(seed, S.star, ts)) return false;
+  const double reach = shipJumpRange(lv);
+  if (reach > 0 && glm::distance(hs.pos, ts.pos) <= reach) return false;   // (it can jump straight there)
+  int best = -1; double bestD = 1e18; int nearI = -1; double nearD = 1e18;
+  for (size_t i = 0; i < S.route.size(); i++) {
+    GalaxyStar g;
+    if (!galaxyStar(seed, S.route[i], g)) continue;
+    const double d = glm::distance(hs.pos, g.pos);
+    if (d < nearD) { nearD = d; nearI = (int)i; }
+    if (reach > 0 && d <= reach && (int)i > best) { best = (int)i; bestD = d; }
+  }
+  if (best < 0) { best = nearI; bestD = nearD; }
+  if (best < 0) return false;
+  star = S.route[(size_t)best]; ly = bestD;
+  return true;
+}
+std::string trailStarName(const std::string& key) {
+  if (key == "home") return "the home sun";
+  const StarSystem* SS = starSystem(key);
+  return SS && !SS->name.empty() ? SS->name : std::string("a star");
+}
+
 bool trailBeamSpot(Level& lv, int realm, vec3& at) {
   const BodyCard* b = bodyOfRealm(realm);
   if (!b || !b->places.is_array()) return false;
@@ -351,6 +383,17 @@ TrailBearing trailBearing(Level& lv, const Player& p) {
         : k > 1 && trailWellOpen(lv, k - 1) && hs.key == P.step(k - 1)->star ? "the rift well here leads on" : std::to_string((int)std::lround(b.ly - reach)) + " light-years beyond your drive";
   }
   b.text = trailStepName(k) + ": " + std::to_string((int)std::lround(b.ly)) + " light-years, " + way;
+  // off the guide stars with it out of reach: the needle swings to the way back (the nearest guide star the drive reaches)
+  std::string back; double bl = 0;
+  if (trailWayBack(lv, back, bl)) {
+    GalaxyStar bs;
+    if (galaxyStar(seed, back, bs)) {
+      const glm::dvec3 d2 = bs.pos - hs.pos, f2(d2.x, 0, d2.z);
+      if (glm::length(f2) > 1e-6) { const glm::dvec3 n = glm::normalize(f2); b.dir = vec3((float)n.x, 0, (float)n.z); }
+      b.offRoute = true; b.backStar = back; b.backLy = bl;
+      b.text = "Off the guide stars: back to " + trailStarName(back) + ", " + std::to_string((int)std::lround(bl)) + " light-years, then on to " + trailStepName(k);
+    }
+  }
   b.text[0] = (char)std::toupper((unsigned char)b.text[0]);
   return b;
 }

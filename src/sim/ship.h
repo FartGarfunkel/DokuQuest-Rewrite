@@ -73,6 +73,7 @@ void setShipTechStats(ShipTechStatsFn f);
 double shipJumpRange(Level& lv);
 // the star the ship is at ("home", "s3", "s1048923745"): where the galaxy map is centred; under way, where it left from
 std::string shipStarKey(Level& lv);
+bool shipHasJumped(Level& lv);             // the jump coil has taken her to another star at least once
 // the jump coil booster in that player's hand fitted to the ship (aboard, the coil mended, one of each Mk); false and a
 // message to the player when it can't be
 bool shipFitBooster(Level& lv, Player& p);
@@ -104,6 +105,20 @@ int shipRepairsDone(Level& lv);
 // (false: elsewhere). A guest's body is put there as they join, so their first word can't set them down on the home world
 bool shipNewcomerSpot(Level& lv, int& realm, vec3& at);
 bool shipPowered(Level& lv);
+// the next repair, item by item (sim/first_hour.h reads it): its number and name, its lost part (and whether you carry it),
+// that part's wreck (where it lies, and whether its crate has been reached), what it still needs from the bags
+struct RepairNext {
+  int n = 0; std::string key, name, part; bool partHeld = false, locked = false;
+  int site = 0; bool siteKnown = false, siteFound = false; ivec3 siteAt{0};
+  std::vector<std::pair<std::string, int>> missing;
+};
+bool shipNextRepair(Level& lv, Player* p, RepairNext& out);   // false: all eight done
+// the debris sites' rings (the open-space reference's opening: the crash 150-600 blocks out, the shelter 500-1000): site n's
+// spot round where you first came down (the world's seed, its spawn; dry land when the generator is given)
+class DimGenerator;
+bool shipSiteSpot(i32 seed, vec3 spawn, int n, const DimGenerator* g, int& x, int& z);
+float shipSiteRingMax(int n);
+void makeSites(Level& lv);   // (made once the world's start is known; an older world's unbuilt far sites come in once)
 void shipStartFault(Level& lv, const std::string& kind);   // (the old names, for the debug: "breaker" the shields, "coil" the pulse drive, or a part's key)
 void shipLampsRestore(Level& lv);                          // (the lamps up and the emergency lights off: an old breaker fault turned)
 // woken aboard (a bed on the ship, sim/beds.h) before its deck is in: held where the bed is till it is

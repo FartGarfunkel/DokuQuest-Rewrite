@@ -12,6 +12,8 @@
 #include "client/photo_mode.h"
 #include "ui/world_screens.h"
 #include <random>
+#include <glm/gtc/quaternion.hpp>
+#include <glm/gtc/matrix_transform.hpp>
 
 namespace dq {
 
@@ -22,6 +24,7 @@ struct LocalState {
   Player* player = nullptr;
   Level* level = nullptr;
   float chaseLift = 0;   // (the helm's chase camera lifted clear of the land outside)
+  glm::dquat chaseQ{1, 0, 0, 0}; bool chaseQOk = false;   // (the chase camera's own turn in the world outside: it follows the hull's, a beat behind)
   double sneakTapT = -10, deadT = 0;
   bool sneakWas = false;
   // camera smoothing
@@ -102,8 +105,20 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     for (int i = 0; i < 9; i++) if (in.pressed((Act)((int)Act::Hot1 + i))) pi.slot = i;
     pi.wheel = -(int)in.wheel();
     const bool padCast = in.usingPad() && in.down(Act::Sneak) && (in.padButtonDown(4) || in.padButtonDown(5));   // sneak + a bumper casts (render/magic_fx.cpp)
-    if (in.pressed(Act::HotNext) && !padCast) pi.wheel += 1;
-    if (in.pressed(Act::HotPrev) && !padCast) pi.wheel -= 1;
+    const bool helmPad = in.usingPad() && shipHelmSteers(*s.level, p);   // (flying on a pad: the reference's pad flight, sim/ship_fly.cpp)
+    if (in.pressed(Act::HotNext) && !padCast && !helmPad) pi.wheel += 1;
+    if (in.pressed(Act::HotPrev) && !padCast && !helmPad) pi.wheel -= 1;
+    pi.freeLook = in.keyDown(SDL_SCANCODE_LALT);   // (the reference's free look at the helm)
+    if (helmPad) {
+      pi.padHelm = true;
+      for (const PadState& ps : in.pads()) if (glm::length(ps.rstick) > 0.2f) pi.freeLook = true;   // (a pad's right stick looks round)
+      for (const PadState& ps : in.pads()) { pi.padRT = std::max(pi.padRT, ps.rt); pi.padLT = std::max(pi.padLT, ps.lt); }
+      const bool lb = in.padButtonDown(4), rb = in.padButtonDown(5);
+      pi.padRoll = (rb ? 1.f : 0.f) - (lb ? 1.f : 0.f); pi.padChord = lb && rb;
+      pi.sprint = pi.sprint || in.padButtonDown(1);   // B: boost
+      pi.sneak = in.padButtonDown(2);                  // X: land (held), not B
+      pi.drop = pi.dropAll = false;
+    }
     if (in.pressed(Act::Debug)) s.debugOverlay = !s.debugOverlay;
     if (in.pressed(Act::HideHud)) s.hudHidden = !s.hudHidden;
     if (in.pressed(Act::View)) s.viewMode = (s.viewMode + 1) % 4;   // first person, over the shoulder, behind, in front
@@ -239,6 +254,30 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
     if (s.viewMode == 3) { cam.pos = a + glm::dvec3(len * 0.35, h * 0.7 + 2.5, fp.lo.z - len * 0.45); cam.yaw = PI * 0.82f; cam.pitch = -0.16f; }   // (the nose, from a front quarter)
     else { cam.pos = a + glm::dvec3(0, h + 4.0 + len * 0.12 * k, fp.hi.z + len * k); cam.yaw = 0; cam.pitch = -0.2f; }
     cam.roll = 0;
+    // the reference's chase camera: it keeps its own turn in the world outside and eases after the hull's, so the ship is
+    // seen to turn and bank under the pilot's hand while the land, the sky and the traffic hold still (not a camera bolted
+    // to the hull, which swings the whole world round with every touch of the stick)
+    {
+      ShipXform X;
+      if (shipOuterXform(*s.level, X)) {
+        const glm::dquat Rq = glm::normalize(glm::quat_cast(X.R));
+        const glm::dquat Cl = glm::normalize(glm::quat_cast(glm::dmat3(glm::rotate(glm::dmat4(1), (double)cam.yaw, glm::dvec3(0, 1, 0)) *
+                                                                       glm::rotate(glm::dmat4(1), (double)cam.pitch, glm::dvec3(1, 0, 0)))));
+        const glm::dquat target = glm::normalize(Rq * Cl);
+        if (!st.chaseQOk || glm::dot(st.chaseQ, target) < 0.5) { st.chaseQ = target; st.chaseQOk = true; }   // (first frame, or a jump: snap)
+        st.chaseQ = glm::normalize(glm::slerp(st.chaseQ, target, 1.0 - std::exp(-(double)dt * 4.0)));    // (~0.25 s behind the hull)
+        const glm::dquat lag = glm::normalize(glm::conjugate(Rq) * st.chaseQ * glm::conjugate(Cl));       // (the lag, in the ship's frame)
+        const glm::dvec3 pivot(a.x, a.y + h * 0.5, (fp.lo.z + fp.hi.z) * 0.5);                             // (round the hull's middle)
+        cam.pos = pivot + lag * (cam.pos - pivot);
+        const glm::dmat3 C = glm::mat3_cast(glm::normalize(lag * Cl));
+        const glm::dvec3 f = C * glm::dvec3(0, 0, -1);
+        cam.pitch = (float)std::asin(std::clamp(f.y, -1.0, 1.0));
+        cam.yaw = (float)std::atan2(-f.x, -f.z);
+        const glm::dmat3 YP = glm::dmat3(glm::rotate(glm::dmat4(1), (double)cam.yaw, glm::dvec3(0, 1, 0)) * glm::rotate(glm::dmat4(1), (double)cam.pitch, glm::dvec3(1, 0, 0)));
+        const glm::dmat3 Z = glm::transpose(YP) * C;
+        cam.roll = (float)std::atan2(Z[0][1], Z[0][0]);
+      } else st.chaseQOk = false;
+    }
     // never under the land outside (a hillside behind the ship, a crater's rim before it): lifted clear of it, eased
     double oy = 0, gy = 0;
     const double lift = shipOuterGroundAt(*s.level, cam.pos, oy, gy) ? std::max(0.0, gy + 1.5 - oy) : 0.0;
@@ -246,6 +285,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
     cam.pos.y += st.chaseLift;
     return;
   }
+  st.chaseQOk = false;   // (not at the helm's chase view: the next one starts fresh)
   vec3 L = lookVector(p.yaw, p.pitch);
   if (s.viewMode == 1 && !p.dead) {
     // over the shoulder: behind and off to one side, smoothly following

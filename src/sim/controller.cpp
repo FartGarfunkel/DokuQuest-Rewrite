@@ -75,6 +75,7 @@
 #include "sim/mob_carry.h"
 #include "sim/ship_lift.h"
 #include "sim/ship_fly.h"
+#include "sim/ship_flight.h"
 #include "sim/visitor_ships.h"
 
 namespace dq {
@@ -168,7 +169,20 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   if (p.dead) { mining.active = false; return; }
   combatRpgInput(lv, p, in, dt);
   if (in.techHead) techHeadPress(lv, p);   // the head tech (sim/tech.h)
-  if (!(p.riding && (shipHelmSteers(lv, p) || visitorHelmSteers(lv, p)))) { p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f); }   // (at the helm in flight the look steers the ship: sim/ship_fly.h)
+  if (!(p.riding && (shipHelmSteers(lv, p) || visitorHelmSteers(lv, p)))) { p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f); helmLookOn = false; }
+  else {   // at the helm in flight the camera is the hull's (the look moves the reticle: sim/ship_fly.h); held free (LAlt, a pad's
+    // right stick) it looks round the cockpit, 80 degrees either way and 50 up or down, and comes back in 0.8 s let go
+    const auto& T = shipFlightNums().steer;
+    if (!helmLookOn) { helmLookOn = true; helmYaw0 = p.yaw; helmPitch0 = p.pitch; helmOffY = helmOffP = 0; }
+    if (in.freeLook) {
+      helmOffY = clampv(helmOffY - in.lookX, -T.freeLookYaw * 0.0174533f, T.freeLookYaw * 0.0174533f);
+      helmOffP = clampv(helmOffP - in.lookY, -T.freeLookPitch * 0.0174533f, T.freeLookPitch * 0.0174533f);
+    } else {
+      const float k = std::min(1.f, dt * 3.f / std::max(0.1f, T.freeLookReturn));
+      helmOffY -= helmOffY * k; helmOffP -= helmOffP * k;
+    }
+    p.yaw = helmYaw0 + helmOffY; p.pitch = clampv(helmPitch0 + helmOffP, -1.55f, 1.55f);
+  }
   if (in.place && holdingMultitool(p)) multitoolCycleMode(lv, p);   // the multitool in hand: the mode button steps its modes (sim/multitool.h)
   else if (in.place) {
     // a Smooth world, ground in hand: the key puts it into the land, or down as cubes (world/land.h); else slabs and stairs

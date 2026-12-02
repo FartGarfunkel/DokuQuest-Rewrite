@@ -774,7 +774,7 @@ void charRig(const CharModel& M, CharPose pose, const mat4& base0, CharRig& R, b
     const vec3 pR = M.pivot[CP_ARMR_U], pL = M.pivot[CP_ARML_U];
     const vec3 sR(pR.x * b, pR.y - 12, pR.z), sL(pL.x * b, pL.y - 12, pL.z);
     const float l1 = glm::length(M.pivot[CP_ARMR_D] - pR), l2 = BOW_FIST;
-    reachArm(sR, toBody(pose.reachR), l1, l2, vec3(1, -1, 0.3f), A.armR, A.foreR);
+    reachArm(sR, toBody(pose.reachR), l1, l2, pose.reachPoleR, A.armR, A.foreR);
     reachArm(sL, toBody(pose.reachL), l1, l2, vec3(-1, -1, 0.3f), A.armL, A.foreL);
   }
   vec3 hs = vec3(S.head);
