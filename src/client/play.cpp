@@ -49,6 +49,12 @@ static LocalState& stateOf(GameSession& s) {
 }
 float& controllerShake(PlayerController& c) { return c.shakeAmt; }
 PlayerController* localController(GameSession& s) { return s.player ? stateOf(s).ctl.get() : nullptr; }
+bool localRespawn(GameSession& s, Player& p) {
+  PlayerController* c = localController(s);
+  if (!c || &c->p != &p) return false;
+  c->respawn();
+  return true;
+}
 void cameraLeanTo(GameSession& s, glm::dvec3 target, float keep) {
   if (!s.player) return;
   LocalState& st = stateOf(s);

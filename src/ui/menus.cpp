@@ -47,27 +47,38 @@ public:
     Level* lv = a.session ? a.session->level.get() : nullptr;
     Player* p = a.session ? a.session->player : nullptr;
     bool creative = p && p->creative();
+    // two buttons side by side only when both their labels fit half the width (a larger text size: one to a row)
+    auto pairFits = [&](const char* l1, const char* l2) {
+      auto w = [&](const char* l) { std::string s = l; size_t h = s.find("##"); if (h != std::string::npos) s.resize(h); return textSize(F_MID, s.c_str()).x; };
+      return std::max(w(l1), w(l2)) + 14 * z <= half;
+    };
     if (greyButton("Back to Game", ImVec2(bw, bh))) { a.popScreen(); ImGui::End(); ImGui::PopStyleVar(); return; }
-    if (greyButton("Options...", ImVec2(half, bh))) a.pushScreen(makeOptionsScreen());
-    ImGui::SameLine(); if (greyButton("Players & Skins", ImVec2(half, bh))) a.pushScreen(makePlayersScreen());
-    if (greyButton("Photo Mode...", ImVec2(half, bh), !p || p->dead || a.session->split())) {   // the camera flies free (ui/photo_mode.cpp)
+    const bool p1 = pairFits("Options...", "Players & Skins");
+    if (greyButton("Options...", ImVec2(p1 ? half : bw, bh))) a.pushScreen(makeOptionsScreen());
+    if (p1) ImGui::SameLine();
+    if (greyButton("Players & Skins", ImVec2(p1 ? half : bw, bh))) a.pushScreen(makePlayersScreen());
+    const bool p2 = pairFits("Photo Mode...", "Chat...");
+    if (greyButton("Photo Mode...", ImVec2(p2 ? half : bw, bh), !p || p->dead || a.session->split())) {   // the camera flies free (ui/photo_mode.cpp)
       a.popScreen(); a.pushScreen(makePhotoModeScreen(true)); ImGui::End(); ImGui::PopStyleVar(); return;
     }
     // chat for a controller in hand (no button of its own on the pad): the line opens with the on-screen keyboard
-    ImGui::SameLine();
-    if (greyButton("Chat...", ImVec2(half, bh), !p)) { a.popScreen(); a.pushScreen(makeChatScreen("")); ImGui::End(); ImGui::PopStyleVar(); return; }
+    if (p2) ImGui::SameLine();
+    if (greyButton("Chat...", ImVec2(p2 ? half : bw, bh), !p)) { a.popScreen(); a.pushScreen(makeChatScreen("")); ImGui::End(); ImGui::PopStyleVar(); return; }
     bool guest = netIsGuest(a);
     // (netui.js) a guest has no world settings, backups, mode switch or LAN of its own
-    if (greyButton("How to Play", ImVec2(guest ? bw : half, bh))) a.pushScreen(makeHowToScreen());
-    if (!guest) { ImGui::SameLine(); if (greyButton("World Settings", ImVec2(half, bh))) a.pushScreen(makeWorldSettingsScreen({})); }
+    const bool p3 = !guest && pairFits("How to Play", "World Settings");
+    if (greyButton("How to Play", ImVec2(p3 ? half : bw, bh))) a.pushScreen(makeHowToScreen());
+    if (!guest) { if (p3) ImGui::SameLine(); if (greyButton("World Settings", ImVec2(p3 ? half : bw, bh))) a.pushScreen(makeWorldSettingsScreen({})); }
     if (!guest) {
-      if (greyButton(creative ? "Switch to Survival##mode" : "Switch to Creative##mode", ImVec2(half, bh)) && lv && p) {
+      const char* modeL = creative ? "Switch to Survival##mode" : "Switch to Creative##mode";
+      const bool p4 = pairFits(modeL, "Back Up World");
+      if (greyButton(modeL, ImVec2(p4 ? half : bw, bh)) && lv && p) {
         lv->info.mode = p->mode = creative ? "survival" : "creative";
         if (!p->creative()) p->flying = false;
         a.toast(p->creative() ? "Creative mode: every block in the inventory, double-tap jump to fly" : "Survival mode", "good");
       }
-      ImGui::SameLine();
-      if (greyButton("Back Up World", ImVec2(half, bh)) && lv) {
+      if (p4) ImGui::SameLine();
+      if (greyButton("Back Up World", ImVec2(p4 ? half : bw, bh)) && lv) {
         a.session->save();
         fs::path out; std::string err;
         if (backupWorldFolder(lv->folder, lv->info.name, out, err)) { info = "Backup saved: " + out.filename().string(); a.toast("Backup saved", "good"); }
@@ -91,14 +102,32 @@ public:
     int leaveIdx = -1;
     {
       ImVec2 p0 = ImGui::GetCursorScreenPos();
-      float rowH = 30 * z;
+      const float rowH0 = 30 * z;
       GameSession* gs = a.session.get();
       int rows = gs ? (int)gs->locals.size() : 1;
+      auto devOf = [&](int r) {
+        std::string dev;
+        if (!gs || !gs->split()) dev = std::string("Keyboard & mouse") + (a.input.padCount() ? " + Controller" : "");
+        else { const InputSource& src = gs->locals[r].src; dev = src.kb ? "Keyboard & mouse" : ""; if (!src.pads.empty()) dev += std::string(src.kb ? " + " : "") + "Controller"; }
+        return dev;
+      };
+      // each row: does the name have room beside the input it plays with (else the input goes under it)
+      std::vector<float> rowHs; std::vector<char> stacked;
+      for (int r = 0; r < rows; r++) {
+        Player* rp = gs ? gs->locals[r].player : p;
+        const float leaveW = r > 0 ? textSize(F_SMALL, "Leave").x + 32 * z : 0;
+        const float room = bw - 20 * z - rowH0 - 10 * z - leaveW;
+        const float nw = textSize(F_BODY, rp ? rp->name.c_str() : "").x, dw = textSize(F_SMALL, devOf(r).c_str()).x;
+        const bool st = nw + 12 * z + dw > room;
+        stacked.push_back(st);
+        rowHs.push_back(st ? std::max(rowH0, textSize(F_BODY, "Ag").y + textSize(F_SMALL, "Ag").y + 4 * z) : rowH0);
+      }
       const char* hint = rows >= 4 ? "Four players is the most that fit on one screen."
                        : a.input.padCount() > (rows > 1 ? rows - 1 : 0) ? "A free controller is connected \xE2\x80\x94 press Start on it to join."
                        : "Split-screen: plug in another controller and press Start on it to join.";
       float hintH = textSize(F_MID, hint, bw - 20 * z).y;
-      float boxH = 8 * z + textSize(F_MID, "On this screen").y + 6 * z + rows * (rowH + 6 * z) + hintH + 8 * z;
+      float boxH = 8 * z + textSize(F_MID, "On this screen").y + 6 * z + hintH + 8 * z;
+      for (float h : rowHs) boxH += h + 6 * z;
       dl->AddRectFilled(p0, p0 + ImVec2(bw, boxH), IM_COL32(0, 0, 0, 115));
       dl->AddRect(p0, p0 + ImVec2(bw, boxH), col::black, 0, 0, 2 * z);
       float y = p0.y + 8 * z;
@@ -106,6 +135,7 @@ public:
       static const u32 PCOL[4] = {0xffb07a, 0x8fe3ff, 0xb6f06a, 0xe7a6ff};   // .phead.p1 .. p4
       for (int r = 0; r < rows; r++) {
         Player* rp = gs ? gs->locals[r].player : p;
+        const float rowH = rowHs[(size_t)r];
         ImVec2 head(p0.x + 10 * z, y);
         // charparts.js drawSkinHead: your head as a little 3D cube seen from above and to one side (here the real
         // voxel head: a 3D character's hair, ears, horns and hat too)
@@ -113,16 +143,16 @@ public:
           auto spec = resolveCharacter(rp->skin);
           CharPreviewOpts ho; ho.headOnly = true; ho.yaw = PI - 0.62f; ho.elev = 0.48f; ho.dist = 30; ho.time = (float)a.time;
           CharPose hp; hp.still = true; ho.pose = &hp;
-          float fb = ImGui::GetIO().DisplayFramebufferScale.x, hs = rowH * 1.25f;
+          float fb = ImGui::GetIO().DisplayFramebufferScale.x, hs = rowH0 * 1.25f;
           GLuint tex = (r == 0 ? headView : headViews[std::min(r, 3) - 1]).render(*spec, (int)(hs * fb), (int)(hs * fb), ho);
-          if (tex) dl->AddImage((ImTextureID)(intptr_t)tex, head + ImVec2(-rowH * 0.12f, -rowH * 0.14f), head + ImVec2(-rowH * 0.12f, -rowH * 0.14f) + ImVec2(hs, hs), ImVec2(0, 1), ImVec2(1, 0));
+          if (tex) dl->AddImage((ImTextureID)(intptr_t)tex, head + ImVec2(-rowH0 * 0.12f, -rowH0 * 0.14f), head + ImVec2(-rowH0 * 0.12f, -rowH0 * 0.14f) + ImVec2(hs, hs), ImVec2(0, 1), ImVec2(1, 0));
         }
-        dl->AddRectFilled(head + ImVec2(0, rowH - 2 * z), head + ImVec2(rowH, rowH), col::rgb(PCOL[r & 3]), 2 * z);
-        text(dl, F_BODY, ImVec2(head.x + rowH + 10 * z, y + (rowH - textSize(F_BODY, "A").y) * 0.5f), col::rgb(PCOL[r & 3]), rp ? rp->name.c_str() : "");
-        std::string dev;
-        if (!gs || !gs->split()) dev = std::string("Keyboard & mouse") + (a.input.padCount() ? " + Controller" : "");
-        else { const InputSource& src = gs->locals[r].src; dev = src.kb ? "Keyboard & mouse" : ""; if (!src.pads.empty()) dev += std::string(src.kb ? " + " : "") + "Controller"; }
+        dl->AddRectFilled(head + ImVec2(0, rowH0 - 2 * z), head + ImVec2(rowH0, rowH0), col::rgb(PCOL[r & 3]), 2 * z);
+        const std::string dev = devOf(r);
         ImVec2 ds = textSize(F_SMALL, dev.c_str());
+        const float nx = head.x + rowH0 + 10 * z, nh = textSize(F_BODY, "A").y;
+        const std::string nm = rp ? ellipsize(F_BODY, rp->name, p0.x + bw - 10 * z - nx) : std::string();
+        text(dl, F_BODY, ImVec2(nx, stacked[(size_t)r] ? y + 2 * z : y + (rowH - nh) * 0.5f), col::rgb(PCOL[r & 3]), nm.c_str());
         float right = p0.x + bw - 10 * z;
         if (r > 0) {   // a partner can leave
           float lw = textSize(F_SMALL, "Leave").x + 22 * z;
@@ -130,7 +160,8 @@ public:
           if (button(("Leave##party" + std::to_string(r)).c_str(), BTN_NORMAL, true, lw)) leaveIdx = r;
           right -= lw + 10 * z;
         }
-        text(dl, F_SMALL, ImVec2(right - ds.x, y + (rowH - ds.y) * 0.5f), col::muted, dev.c_str());
+        if (stacked[(size_t)r]) text(dl, F_SMALL, ImVec2(nx, y + 2 * z + nh + 2 * z), col::muted, ellipsize(F_SMALL, dev, right - nx).c_str());   // (under the name)
+        else text(dl, F_SMALL, ImVec2(right - ds.x, y + (rowH - ds.y) * 0.5f), col::muted, dev.c_str());
         y += rowH + 6 * z;
       }
       text(dl, F_MID, ImVec2(p0.x + 10 * z, y), col::rgb(0xd8d8d8), hint, bw - 20 * z);
