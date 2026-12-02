@@ -33,6 +33,7 @@ struct BodyCard {
   // data/space/home_system.json): radius of the orbit and of the world in the system's units, where it started (degrees)
   double orbitA = 0, orbitPhase = 0, orbitIncl = 0, radius = 0;
   std::string archetype;
+  std::string parent;                          // a moon's planet ("s1048923745p1"); "" a world that goes round its star
 };
 
 const std::vector<BodyCard>& bodyCards();      // the home system's (data/space/bodies.json)
@@ -65,11 +66,18 @@ struct StarSystem {
   bool pirates = false, centre = false;
   int prime = -1;                              // its rich extra world (its place in worlds), -1 none
   std::vector<bool> ringed;                    // its worlds with rings
+  std::vector<int> moonOf;                     // an open star's: each of its worlds' planet (its place in worlds) when it is a
+                                               // moon of it, -1 a planet; its moons come after its planets
   std::string stationKey() const { return key + "st"; }
   std::string stationName() const { return name + " Station"; }
 };
 // a star's realms: its nth world's and its station's (-1: an open star the ship has never set off for, or no such)
 int starWorldRealm(const StarSystem& s, int n);
+// an open star's moon (its nth world, a moon of one of its planets): its address (the planet's body, its own moon number, a
+// moon's kind of world: airless, icy, dead, now and then volcanic or crystal) for its record (gen/planet_record.h); false: a
+// planet (the address untouched)
+struct PlanetAddress;
+bool farMoonAddress(const StarSystem& s, int n, PlanetAddress& a);
 int starStationRealm(const StarSystem& s);
 const StarSystem* systemOfStation(const std::string& key);   // "s3st" -> its star; null otherwise
 void setGalaxySeed(i32 seed);                 // the open world's (sim/level.cpp, before anything asks)

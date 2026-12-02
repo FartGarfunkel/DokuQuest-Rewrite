@@ -267,6 +267,11 @@ SystemModel buildFar(const StarSystem& st) {
     SysBody b; b.key = wk; b.name = c->name; b.orbit = SysBody::CIRCLE; b.landable = true;
     b.a = c->orbitA > 0 ? c->orbitA : 0.5 + 0.7 * (double)S.bodies.size();
     b.period = 28.0 * std::pow(b.a, 1.5); b.phase0 = c->orbitPhase * DEG; b.incl = c->orbitIncl * DEG;
+    if (!c->parent.empty()) {   // a moon (an open star's, gen/space_systems.cpp): round its planet, listed after it, a few days a turn
+      b.parent = S.find(c->parent);
+      if (b.parent < 0) continue;
+      b.period = 2.0 + 30.0 * b.a;
+    }
     b.radius = c->radius > 0 ? c->radius : 0.012; b.dayDays = c->dayDays;
     auto la = K.byArch.find(c->archetype);
     b.look = lookOrPlain(la != K.byArch.end() ? la->second : std::string("barren_rock"));

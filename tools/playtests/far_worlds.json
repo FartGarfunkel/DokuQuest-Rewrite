@@ -1,0 +1,702 @@
+{
+ "_doc": "The far worlds' own land and life (gen/far_life.h): the ship goes to the first other star and sets you down on each of 8 far worlds in turn (/ship land), each from the landing ground the generator found: a look across the land each way, the ground at your feet, then a few of its creatures called up in front of you. Creative, the owner's settings, world seed hello. Shots to build/tmp/far/shots/ under where the game is started.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "shipLevel": 8
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship goto nextstar"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "orbitPrefix": "s"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s0p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s0p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 600,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s0p0_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s0p0_back.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -40
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s0p0_ground.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -15
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s0p0_0 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s0p0_1 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s0p0_2 1"
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s0p0_life.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s0p1"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s0p1",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 600,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s0p1_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s0p1_back.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -40
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s0p1_ground.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -15
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s0p1_0 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s0p1_1 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s0p1_2 1"
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s0p1_life.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s1p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s1p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 600,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p0_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p0_back.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -40
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p0_ground.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -15
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s1p0_0 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s1p0_1 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s1p0_2 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s1p0_3 1"
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p0_life.png"
+  },
+  {
+   "do": "tp",
+   "x": 229.5,
+   "z": 153.5
+  },
+  {
+   "wait": 400,
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "wait": 120,
+   "do": "lookAt",
+   "entity": "far_s1p0_boss"
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p0_boss.png"
+  },
+  {
+   "do": "tp",
+   "x": 242.5,
+   "z": 153.5
+  },
+  {
+   "wait": 200,
+   "do": "ground",
+   "dy": 3
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "entity": "far_s1p0_boss"
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p0_boss_far.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s1p1"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s1p1",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 600,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p1_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p1_back.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -40
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s1p1_ground.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s2p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s2p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 600,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s2p0_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s2p0_back.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -40
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s2p0_ground.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -15
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s2p0_0 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s2p0_1 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s2p0_2 1"
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s2p0_life.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s3p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s3p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 600,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s3p0_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s3p0_back.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -40
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s3p0_ground.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -15
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s3p0_0 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s3p0_1 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s3p0_2 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s3p0_3 1"
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s3p0_life.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s4p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s4p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 600,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s4p0_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s4p0_back.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -40
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s4p0_ground.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s5p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s5p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 600,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -8
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s5p0_land.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 200,
+   "pitch": -8
+  },
+  {
+   "wait": 90,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s5p0_back.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -40
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s5p0_ground.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -15
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s5p0_0 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s5p0_1 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s5p0_2 1"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/summon far_s5p0_3 1"
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "build/tmp/far/shots/s5p0_life.png"
+  },
+  {
+   "do": "tpship"
+  },
+  {
+   "wait": 10,
+   "do": "quit"
+  }
+ ]
+}
