@@ -493,10 +493,11 @@ ShipLayout customLayoutFromJson(const json& j) {
   if (j.contains("faults") && j["faults"].is_object()) for (auto& [k, a] : j["faults"].items()) L.faults[k] = j3v(a);
   return L;
 }
-std::string chooseShipDesign(const std::string& rule, i32 seed) {
-  const auto& V = shipDesigns();
-  for (auto& k : V) if (k == rule) return k;
-  return V[hash32(seed & 0x7fffffff, 7, 1301, 3) % V.size()];
+// the starting ship is the scout, the owner's example ship, in every new world: modular and upgradable by its parts. The
+// rule can still name another design (tests); older worlds keep the design they stored (sim/level.cpp shipDesignOf).
+std::string chooseShipDesign(const std::string& rule, i32 /*seed*/) {
+  for (auto& k : shipDesigns()) if (k == rule) return k;
+  return "scout";
 }
 
 } // namespace dq
