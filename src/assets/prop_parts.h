@@ -55,6 +55,8 @@ const std::vector<dq::PropScreen>& terminalScreens();   // kind 4: the ship's lo
 void fabricatorP(lpi::Kit& K); void breakerP(lpi::Kit& K); void fuelTankP(lpi::Kit& K); void lifeSupportP(lpi::Kit& K); void navTableP(lpi::Kit& K);
 void driveBaseP(lpi::Kit& K); void driveCoilP(lpi::Kit& K); void driveCapP(lpi::Kit& K); void mendedPanelP(lpi::Kit& K);
 void holoScanP(lpi::Kit& K); void holoShipP(lpi::Kit& K);
+// the air line's props (assets/prop_air.cpp): the tether post, the oxygenator idle and running
+void tetherPostP(lpi::Kit& K); void oxygenatorP(lpi::Kit& K); void oxygenatorOnP(lpi::Kit& K);
 const std::vector<dq::PropScreen>& fabricatorScreens();  // kind 8: what the fabricator's doing
 const std::vector<dq::PropScreen>& holoScanScreens();    // kind 6: the world below
 const std::vector<dq::PropScreen>& holoShipScreens();    // kind 7: the ship's systems

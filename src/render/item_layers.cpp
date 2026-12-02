@@ -113,6 +113,7 @@ void registerItemLayers() {
   registerFurnaceLayer();   // fuel and fire inside furnaces (render/furnace_layer.cpp)
   registerFallenLayer();    // the fallen adventurers as real skeletons (render/fallen_layer.cpp)
   registerStrungLayer();    // chains and ropes strung between blocks (render/strung_layer.cpp)
+  registerAirLineLayer();   // the air line's cords, its posts' lamps, the ship's beam (render/air_line_layer.cpp)
   registerSpawnerLayer();   // the spinning monster inside a monster cage (render/spawner_layer.cpp)
   registerStationWorkLayer();
   registerStationCards(); registerCinematicHands(); // your arms at the crafting table scene (render/cinematic_hands.cpp)

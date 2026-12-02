@@ -9,6 +9,7 @@
 #include "sim/ship.h"
 #include "sim/ship_alerts.h"
 #include "sim/suit.h"
+#include "sim/air_lines.h"
 #include "sim/player.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
@@ -23,14 +24,14 @@ void fillPlaceAudio(GameSession& s, Player& p, AudioScene& sc, double dt) {
   if (const BodyCard* b = bodyOfRealm(p.realm)) sc.body = b->key;
   sc.visor = p.visorDown;
   const float mx = suitOf(p).airMax;
-  sc.airLow = p.visorDown && mx > 0 && p.suitTank >= 0 && p.suitTank < mx * 0.25f;
+  sc.airLow = p.visorDown && mx > 0 && p.suitTank >= 0 && p.suitTank < mx * 0.25f && !(p.airFlags & AIR_LINE);   // (on the air line it fills: calm)
   // the warnings (a few times a second: the list reads the rooms' seals)
   static double alertT = 0; static std::vector<ShipAudio::Alert> alerts;
   if ((alertT -= dt) <= 0) {
     alertT = 0.25;
     alerts.clear();
     for (const ShipAlert& a : shipAlerts(lv, &p))
-      if (p.realm == REALM_SHIP || a.key == "air") alerts.push_back({a.key, a.level, a.tones, a.urgency});   // (the ship's own only aboard)
+      if (p.realm == REALM_SHIP || a.key == "air" || a.key == "crewair") alerts.push_back({a.key, a.level, a.tones, a.urgency});   // (the ship's own only aboard)
   }
   sc.ship.alerts = alerts;
   if (p.realm == REALM_SHIP) {

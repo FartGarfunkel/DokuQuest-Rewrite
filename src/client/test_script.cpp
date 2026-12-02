@@ -24,6 +24,7 @@
 #include "sim/shipcomp.h"
 #include "sim/ship.h"
 #include "sim/suit.h"
+#include "sim/air_lines.h"
 #include "sim/physics.h"
 #include "gen/ship_realm.h"
 #include "sim/celestial.h"
@@ -641,6 +642,9 @@ void runStep(App& a, const json& st) {
     if (st.contains("visor") && p) result(p->visorDown == st.value("visor", false), std::string("the visor ") + (st.value("visor", false) ? "down" : "up") + " (" + (p->visorDown ? "down" : "up") + ")");
     if (st.contains("tankBelow") && p) result(p->suitTank < st.value("tankBelow", 0.f), "the helmet's tank under " + strFormat("%g", st.value("tankBelow", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
     if (st.contains("tankAbove") && p) result(p->suitTank > st.value("tankAbove", 0.f), "the helmet's tank over " + strFormat("%g", st.value("tankAbove", 0.f)) + " (" + strFormat("%.1f", p->suitTank) + ")");
+    // the air line (sim/air_lines.h): on it or not; how many tether posts carry air here
+    if (st.contains("line") && p) result(((p->airFlags & AIR_LINE) != 0) == st.value("line", false), std::string("on the air line: ") + (st.value("line", false) ? "yes" : "no") + " (" + ((p->airFlags & AIR_LINE) ? "yes" : "no") + ")");
+    if (st.contains("linkedPosts") && s && p) { int n = 0; for (const AirNode& a : airNet(*s->level, p->realm).nodes) n += a.kind == AirKind::Post && a.live; result(n == st.value("linkedPosts", 0), "tether posts linked: " + std::to_string(st.value("linkedPosts", 0)) + " (" + std::to_string(n) + ")"); }
     if (st.contains("hpBelow") && p) result(p->hp < st.value("hpBelow", 0.f), "health under " + strFormat("%g", st.value("hpBelow", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
     if (st.contains("hpAbove") && p) result(p->hp > st.value("hpAbove", 0.f), "health over " + strFormat("%g", st.value("hpAbove", 0.f)) + " (" + strFormat("%.1f", p->hp) + ")");
     if (st.contains("exposureAbove") && p) result(p->exposure > st.value("exposureAbove", 0.f), "exposure over " + strFormat("%g", st.value("exposureAbove", 0.f)) + " (" + strFormat("%.1f", p->exposure) + ")");
@@ -942,7 +946,8 @@ void runStep(App& a, const json& st) {
     }
   } else if (op == "ground" && p && s) {   // ground{dy}: just over the land (or the water) here, "dy" above it
     World& w = s->world(); const int x = ifloor(p->pos.x), z = ifloor(p->pos.z), base = dimBase(dimOfY(ifloor(p->pos.y)));
-    for (int y = base + DIM_H - 1; y > base; y--) if (w.isLoaded(x, y, z) && reg().tSolid[w.getBlock(x, y, z)] | reg().tLiquid[w.getBlock(x, y, z)]) { p->pos.y = (float)(y + 1 + st.value("dy", 2)); break; }
+    for (int y = base + DIM_H - 1; y > base; y--)
+      if (w.isLoaded(x, y, z) && (reg().tSolid[w.getBlock(x, y, z)] || reg().tLiquid[w.getBlock(x, y, z)] || (w.smooth && w.getBlock(x, y, z) == AIR && landInside(w.getDens(x, y, z))))) { p->pos.y = (float)(y + 1 + st.value("dy", 2)); break; }   // (a Smooth world's land too)
     p->vel = vec3(0);
   } else if (op == "lanterns" && s) {   // hanging lanterns in a box and what's over them (logged): where a chain falls short
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world(); std::map<std::string, int> kinds; std::string eg;
