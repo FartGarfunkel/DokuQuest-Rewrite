@@ -157,6 +157,14 @@ public:
     if (view != LIST) { view = LIST; return true; }
     return false;
   }
+  // (playtests and shots: favorites, history, lan, direct, add, edit / delete (the first favourite))
+  bool showView(App&, const std::string& v, int) override {
+    static const char* const P[4] = {"favorites", "history", "lan", "direct"};
+    for (int i = 0; i < 4; i++) if (v == P[i]) { kit.page = i; view = LIST; selected = -1; return true; }
+    if (v == "add") { beginAdd(); return true; }
+    if ((v == "edit" || v == "delete") && !favorites.empty()) { kit.page = 0; selected = 0; if (v == "edit") beginEdit(); else view = DELETE; return true; }
+    return false;
+  }
   void onOpen(App&) override {
     ServerLists o = loadServerLists();
     favorites = std::move(o.favorites); history = std::move(o.history); last = std::move(o.last);

@@ -105,6 +105,7 @@ static std::vector<std::string> deadEndItems() {
     "shipPart", "suit", "shipBeacon", "pack", "keelKit", "suitModule", "shipWrench", "airCanister", "oreScanner", "hullWelder",
     "ventTap", "surveyScanner", "terrainShaper",   // (the other worlds' gadgets: sim/planet_tools.cpp)
     "shipModule",   // (a ship part: fitted at a station's ship workshop, sim/ship_builder.h)
+    "techModule",   // (a rolled tech upgrade: fitted at an upgrade bench, sim/tool_bench.h)
     "packTech",     // (pack tech: fitted in the pack's sockets in the tablet's Tech tab, sim/jetpack.h)
     "garment"};   // (clothes are worn in the clothing slots: sim/clothing.h)   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
   // what the ship's repairs ask for (data/space/repairs.json "needs": sim/ship.cpp fits them)

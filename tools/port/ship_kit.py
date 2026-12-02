@@ -229,7 +229,7 @@ SKIN_LAMPS = ('sk_ceiling_light', 'sk_ceiling_light_off', 'redstone_lamp')
 PROPS = {'sk_canopy_bay': 'canopy_bay', 'sk_wall_lamp': 'wall_lantern', 'sk_tool_rack': 'tool_rack', 'sk_wood_crate': 'wood_crate',
          'sk_container_teal': 'container_teal', 'sk_container_red': 'container_red', 'sk_container_ochre': 'container_ochre',
          'sk_captain_seat': 'captain_seat', 'sk_crew_seat': 'crew_seat', 'sk_helm_console': 'helm_console', 'sk_cargo_crate': 'cargo_crate',
-         'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker',
+         'sk_bunk': 'bunk_foot', 'sk_bunk_top': 'bunk_top_foot', 'sk_kit_locker': 'kit_locker', 'sk_bulk_crate': 'bulk_crate',
          # the computers and screens (no cube blocks aboard: src/assets/prop_computers.cpp), the beacons, the lantern, the clutter
          'ship_computer': 'ship_computer', 'computer_monitor': 'crt_monitor', 'computer_keyboard': 'keyboard_stand',
          'sk_status_screen': 'status_kiosk', 'sk_wall_terminal': 'wall_terminal', 'sk_emergency_beacon': 'emergency_beacon',
@@ -360,13 +360,14 @@ def pieces():
     # a bunk bed: two blocks long like a bed, its upper berth placed over it (sim/build.cpp), drawn as low-poly halves
     add('sk_bunk', 'Bunk Bed', 'sk_mattress', 'living', {'sound': 'metal', 'hardness': 2, 'lowpolyHead': 'bunk_head', 'lowpolyItem': 'bunk_item', 'bunkTop': 'sk_bunk_top'}, (['WWW', 'PPP', 'WWW'], {'W': 'white_wool', 'P': Pn}), n=1, base='white_bed')
     add('sk_cryo_pod', 'Cryo Pod', 'sk_frost', 'living', dict(MODEL, light=4, sound='glass', hardness=4), (['GGG', 'GKG', 'PPP'], {'G': 'hull_glass', 'K': 'circuit_board', 'P': Pn}), n=1, model='sk_cryo_pod')
-    add('sk_kit_locker', 'Kit Locker', 'sk_locker_front', 'storage', dict(CONT), (['PPP', 'PCP', 'PPP'], {'P': Pn, 'C': 'chest'}), n=1, model='sk_kit_locker')
+    # (aboard the ship a kit locker opens the ship's hold, sim/ship_hold.h: one store for the whole ship, its slots by the modules)
+    add('sk_kit_locker', 'Kit Locker', 'sk_locker_front', 'storage', dict(CONT, shipHold=True), (['PPP', 'PCP', 'PPP'], {'P': Pn, 'C': 'chest'}), n=1, model='sk_kit_locker')
     add('sk_cargo_crate', 'Cargo Crate', 'sk_crate_side', 'storage', dict(CONT), (['PDP', 'PCP', 'PPP'], {'P': Pn, 'D': 'orange_dye', 'C': 'chest'}), n=1, model='sk_cargo_crate')
     # more crates for stacks (DIRECTION_NOTES B7): a wooden one, and dyed cargo containers that give a hold its colour
     add('sk_wood_crate', 'Wooden Crate', 'sk_wood_crate', 'storage', dict(CONT, sound='wood'), (['WWW', 'WCW', 'WWW'], {'W': 'stick', 'C': 'chest'}), n=1, model='sk_cargo_crate')
     for col, dye in (('teal', 'cyan_dye'), ('red', 'red_dye'), ('ochre', 'yellow_dye')):
         add('sk_container_' + col, col.capitalize() + ' Container', 'sk_container_' + col, 'storage', dict(CONT), (['PDP', 'PCP', 'PPP'], {'P': Pn, 'D': dye, 'C': 'chest'}), n=1, model='sk_cargo_crate')
-    add('sk_bulk_crate', 'Bulk Crate', 'sk_bulk_side', 'storage', dict(METAL, container=27, carry=True, hardness=4), (['PPP', 'YCY', 'PPP'], {'P': Pn, 'Y': 'yellow_dye', 'C': 'chest'}), n=1)
+    add('sk_bulk_crate', 'Bulk Crate', 'sk_bulk_side', 'storage', dict(CONT, hardness=4), (['PPP', 'YCY', 'PPP'], {'P': Pn, 'Y': 'yellow_dye', 'C': 'chest'}), n=1, model='sk_cargo_crate')
     add('sk_galley_counter', 'Galley Counter', 'sk_galley_front', 'living', dict(MODEL, table=True, carry=True, sound='metal', hardness=3), (['III', 'PTP', 'PPP'], {'I': 'iron_ingot', 'T': 'crafting_table', 'P': Pn}), n=1, base='crafting_table', model='sk_galley_counter')
     add('sk_pallet_rack', 'Pallet Rack', 'sk_grating', 'storage', dict(MODEL, sound='metal', hardness=3), (['I I', 'GGG', 'I I'], {'I': 'iron_ingot', 'G': 'sk_grating'}), n=2, model='sk_pallet_rack')
     add('sk_tool_rack', 'Tool Rack', 'sk_pegboard', 'storage', dict(MODEL, sound='metal', hardness=2), (['ISI', 'PPP'], {'I': 'iron_ingot', 'S': 'stick', 'P': Pn}), n=1, model='sk_tool_rack')
@@ -481,6 +482,16 @@ def main(d):
     block('sk_emergency_beacon_off', 'sk_emergency_beacon', dict(METAL, render=6, opaque=False, facingModel=True, lightAtt=0, name='Emergency Beacon', tex='sk_beacon_red', drop='sk_emergency_beacon', light=0, shape='sk_emergency_beacon'))
     for k in ('sk_ceiling_light_off', 'sk_emergency_beacon_off'):
         items.pop(k, None); bkeys[k].pop('lightColor', None)
+    # what's under a module drawn as one mesh inside and out (src/gen/module_shape.h, the template op "shape"): never drawn,
+    # solid, sealed and fixed (the mesh is the module; it's changed by changing modules): the deck you build on and the
+    # walls' collision, light-tight; and the cells under its glass, the daylight let in. To the rooms' skin they close a
+    # room and are dressed by their module (skinSolid). No items of their own.
+    CELL = dict(METAL, render=0, hardness=-1, mech='none', skinSolid=True, tex='sk_hull_panel')
+    block('sk_hull_cell', 'sk_frame', dict(CELL, name='Hull Cell', opaque=True, lightAtt=15))
+    block('sk_glass_cell', 'sk_canopy', dict(CELL, name='Hull Glass Cell', opaque=False, lightAtt=1, sound='glass', tex='sk_framed_glass'))
+    for k in ('sk_hull_cell', 'sk_glass_cell'):
+        items.pop(k, None)
+        for x in ('skin', 'skinFamily', 'itemIcon', 'color', 'drop', 'tool', 'tier'): bkeys[k].pop(x, None)
     # the ship computer's blocks drawn as props, not cubes (their own patch makes them; this runs after it)
     for key, shape in PROP_BLOCKS.items():
         if key in bkeys:

@@ -4,6 +4,8 @@
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
 #include "sim/suit.h"
 #include "sim/jetpack.h"
+#include "sim/multitool.h"
+#include "core/tech_modules.h"
 #include "sim/air_lines.h"
 #include "core/tool_parts.h"
 #include <map>
@@ -52,6 +54,7 @@ static void hudPieceEnd(App& a, ImDrawList* dl, int start, const char* piece) {
 }
 using namespace ui;
 
+bool localRespawn(GameSession& s, Player& p);   // client/play.h (its header and this file's sim headers clash)
 namespace {
 struct Toast { std::string text, kind; double t; double life; std::string pickId; int pickN = 0; };
 struct ChatLine { std::string text, kind; double t; };
@@ -76,6 +79,28 @@ struct HudState {
 };
 HudState& H() { static HudState h; return h; }
 double now() { return app().time; }
+}
+
+void drawMenuToasts(App& a) {
+  auto& h = H();
+  while (!h.toasts.empty() && now() - h.toasts.front().t > h.toasts.front().life + 0.45) h.toasts.pop_front();
+  if (h.toasts.empty()) return;
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const float z = Z(), vw = (float)a.width / std::max(0.1f, z), k = 14.f / 15.f;
+  const float maxW = std::min(420.f, vw * 0.6f) * z - 23 * z;
+  float y = 12 * z;
+  for (auto& t : h.toasts) {
+    const double age = now() - t.t;
+    const float al = age < 0.2 ? (float)(age / 0.2) : age > t.life ? std::max(0.f, 1 - (float)((age - t.life) / 0.4)) : 1.f;
+    const ImVec2 ts = textSize(F_BODY, t.text.c_str(), maxW, k);
+    const ImVec2 p0(12 * z, y), p1(p0.x + ts.x + 23 * z, p0.y + ts.y + 10 * z);
+    const ImU32 bar = t.kind == "good" ? col::xp : t.kind == "warn" || t.kind == "bad" ? col::bad : IM_COL32(120, 230, 255, 255);
+    dl->AddRectFilled(p0, p1, withAlpha(IM_COL32(6, 30, 70, 225), al), 5 * z);
+    glowRect(dl, p0, p1, 5 * z, withAlpha(IM_COL32(110, 215, 255, 210), al), std::max(1.f, z), 2 * z);
+    dl->AddRectFilled(ImVec2(p0.x + 3 * z, p0.y + 4 * z), ImVec2(p0.x + 6 * z, p1.y - 4 * z), withAlpha(bar, al), 1.5f * z);
+    text(dl, F_BODY, p0 + ImVec2(13, 5) * z, withAlpha(GLASS_TEXT, al), t.text.c_str(), maxW, k);
+    y = p1.y + 6 * z;
+  }
 }
 
 void hudToast(const std::string& text, const std::string& kind) {
@@ -237,8 +262,11 @@ public:
   void respawn(App& a) {
     if (!a.session || !a.session->player) { a.popScreen(); return; }
     Player& p = *a.session->player;
-    // the gameplay side respawns the player (bed, rules) and returns false; this is the plain fallback
-    if (a.events.emit("respawn", json::array({p.name}))) {
+    // the sim's own respawn (sim/combat.cpp respawnPlayer): back to your bed in whatever realm it is (sim/beds.h: aboard the
+    // ship wherever it has flown, on the Moon...), else the world's spawn on the home world; the rules and the event with it.
+    // (It had set only the place, the realm left as it was: a bed aboard the ship put you at its spot on the Moon.)
+    if (localRespawn(*a.session, p)) {}
+    else if (a.events.emit("respawn", json::array({p.name}))) {   // (a mod may still take it: the plain fallback)
       p.dead = false; p.hp = p.maxHp; p.vel = vec3(0); p.fallDist = 0;
       p.pos = p.spawnPoint.y >= 0 ? p.spawnPoint : a.session->level->info.spawn;
     }
@@ -665,6 +693,38 @@ public:
         const ImU32 c = drift ? IM_COL32(255, 196, 92, 255) : IM_COL32(140, 226, 255, 255);
         textOutline(dl, F_SMALL, ImVec2(x0 + rowW - ss.x, y - ss.y), c, st.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
         y -= ss.y + 4 * z;
+      }
+    }
+    // the multitool in hand (sim/multitool.h): its mode, its charge (blue) and its heat (amber, red and beating when it has
+    // overheated and is locked while it cools)
+    if (holdingMultitool(p)) {
+      const ItemStack& h = p.held();
+      const MultitoolStats M = multitoolStats(multitoolSpec(h));
+      const float bw = rowW * 0.5f, bh = sp * 0.5f;
+      auto bar = [&](float f, ImU32 fill, const std::string& t, ImU32 ink) {
+        const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
+        dl->AddRectFilled(a0 - ImVec2(1, 1) * z, a1 + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 150), 2 * z);
+        if (f > 0) dl->AddRectFilled(a0, ImVec2(a0.x + bw * clampv(f, 0.f, 1.f), a1.y), fill, 2 * z);
+        const ImVec2 ts = textSize(F_SMALL, t.c_str());
+        textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), ink, t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        y -= bh + 5 * z;
+      };
+      const bool locked = multitoolLocked(p);
+      const float beat = locked ? 0.5f + 0.5f * std::sin((float)now() * 8.f) : 1.f;
+      if (p.mtHeat > 0.01f || locked)
+        bar(p.mtHeat, locked ? IM_COL32(235, 80, 50, (int)(160 + 95 * beat)) : IM_COL32(255, 160 - (int)(90 * p.mtHeat), 60, 230),
+            locked ? "OVERHEATED" : "HEAT " + std::to_string((int)std::lround(p.mtHeat * 100)) + "%", locked ? IM_COL32(255, 150, 120, 255) : IM_COL32(255, 220, 180, 255));
+      const float ch = multitoolCharge(h);
+      const bool low = ch < M.chargeMax * 0.15f;
+      bar(ch / std::max(1.f, M.chargeMax), low ? IM_COL32(230, 90, 60, 230) : IM_COL32(110, 190, 255, 230),
+          "CHARGE " + std::to_string((int)std::lround(ch)), low ? IM_COL32(255, 150, 120, 255) : IM_COL32(200, 230, 255, 255));
+      const MtMode* md = nullptr;
+      if (!multitoolModes().empty()) md = &multitoolModes()[(size_t)std::clamp(multitoolSpec(h).mode, 0, (int)multitoolModes().size() - 1)];
+      if (md) {
+        const std::string t = md->name;
+        const ImVec2 ts = textSize(F_SMALL, t.c_str());
+        textOutline(dl, F_SMALL, ImVec2(x0 + rowW - ts.x, y - ts.y), IM_COL32(180, 240, 255, 255), t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        y -= ts.y + 4 * z;
       }
     }
     // the exposure meter (too cold or too hot for your suit) and the radiation taken in: a bar each, only while they matter

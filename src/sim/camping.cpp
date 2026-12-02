@@ -4,6 +4,7 @@
 #include "sim/immersive.h"
 #include "sim/heat.h"
 #include "sim/camping.h"
+#include "sim/beds.h"
 #include "sim/land_physics.h"
 #include "sim/rope_swing.h"
 #include "sim/physics.h"
@@ -428,8 +429,7 @@ bool sleepingBagSleep(Level& lv, Player& p, int x, int y, int z) {
   World& w = lv.world(p.realm);
   bool bag = w.getBlock(x, y, z) == ids().bag && ids().bag;
   if (!bag) return true;
-  if (jsDimOf(p) != JS_OVERWORLD) { toast(lv, p, "You can't settle down to sleep here", "warn"); return false; }
-  if (!lv.isNight()) { toast(lv, p, "You can only sleep at night"); return false; }
+  if (!bedNightAt(lv, p.realm)) { toast(lv, p, "You can only sleep at night"); return false; }   // (anywhere: the night where you are, sim/beds.h)
   if (!p.stats.contains("bagRestore")) {
     bool here = p.spawnPoint.y >= 0 && ifloor(p.spawnPoint.x) == x && ifloor(p.spawnPoint.z) == z;
     json old = p.spawnPoint.y >= 0 && !here ? json::array({p.spawnPoint.x, p.spawnPoint.y, p.spawnPoint.z}) : json();

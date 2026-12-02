@@ -261,6 +261,13 @@ void applyReplicaState(Entity* e, const json& s, u32 myEid, Player* me) {
     p->sneaking = pf & 1; p->sprinting = pf & 2; p->flying = pf & 4; p->swimming = pf & 8; p->crawling = pf & 16; p->dead = pf & 32;
     if (p != me) {   // the pack on their back and its flames (render/pack_flames.h, render/dyn_light.cpp): drawn only, never saved
       p->packFiring = pf & 64; p->packFlame = p->packFiring ? clampv(s.value("pl", 1.f), 0.f, 1.6f) : 0.f;
+      {   // their multitool's beam or a bolt (render/multitool_beam_layer.cpp): drawn only
+        const json mb = s.value("mb", json());
+        const int mbf = s.value("mbf", 0);
+        p->mtBeam = mbf == 1 && mb.is_array() && mb.size() == 3;
+        p->mtFlash = mbf == 2 ? 0.12f : 0.f;   // (each update says; gone when it says nothing)
+        if (mb.is_array() && mb.size() == 3) p->mtEnd = vec3(mb[0].get<float>(), mb[1].get<float>(), mb[2].get<float>());
+      }
       if (p->cape.empty()) p->cape.resize(1);
       const std::string pk = s.value("pk", std::string());
       if (pk.empty()) p->cape[0].clear(); else if (p->cape[0].id != pk) p->cape[0] = ItemStack(pk, 1);

@@ -34,6 +34,9 @@ bool buildLowPolyItem(const std::string& key, const TileSet& ts, VoxelModel& out
 // built from their shapes alone, in either look
 bool spaceItemKey(const std::string& key);
 bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out);
+// the multitool ("mt:<seed>:<class>:<mk>", from its part pick), the upgrade modules ("tm:<tool|suit|ship>:<class>") and the
+// plain items of both and the battery (assets/item_lowpoly_multitool.cpp), in either look
+bool buildMultitoolItem(const std::string& key, const TileSet& ts, VoxelModel& out);
 // a pack's nozzles (the cape slot's jetpack or thruster pack): where each one's mouth is, the way it blows and its mouth's
 // radius, in the item model's own space (as m * model.matrix() places it); none for anything else. Their flames:
 // render/pack_flames.cpp

@@ -30,6 +30,10 @@
 
 #include <cctype>
 
+#include "sim/tool_bench.h"
+#include "core/tech_modules.h"
+#include "common/seeds.h"
+
 namespace dq {
 
 void openScreen(Level& lv, const Player& p, const std::string& kind, const json& opts);   // sim/gameplay.h (EventBus screenOpen)
@@ -98,7 +102,18 @@ const Repair* nextRepair(Level& lv) { const auto& R = repairs(); const int l = s
 int repairNo(const char* key) { for (const Repair& r : repairs()) if (r.key == key) return r.n; return 99; }
 // what the tank holds now: the reserve bay alone till the fuel tank is mended (the trips to the Moon and to Rust and back
 // fit in it; the giant and its moon need the whole tank)
-int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? SHIP_FUEL_MAX : SHIP_FUEL_RESERVE; }
+// the ship's modules summed (sim/ship_modules.h): its tank once mended, its cruise (the scout's own: SHIP_FUEL_MAX cells, the
+// charts' seconds); a ship of the older designs, with no assembly, keeps the scout's
+// (and the ship upgrades fitted at a bench aboard: sim/tool_bench.h, more cells, a quicker cruise)
+int tankCells(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? shipTankCells(A) : SHIP_FUEL_MAX) + (int)std::lround(shipTechStat(lv, "cells", 0)); }
+}   // namespace
+float shipStat(Level& lv, const std::string& key) { ShipAssembly A; if (!shipAssemblyOf(lv, A)) return 0; const auto s = shipAssemblyStats(A); auto it = s.find(key); return it == s.end() ? 0.f : it->second; }
+float shipScanScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipScanScale(A) : 1.f; }
+float shipAgilityScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipAgilityScale(A) : 1.f; }
+float shipJumpScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipJumpScale(A) : 1.f; }
+namespace {
+float cruiseScale(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? shipCruiseScale(A) : 1.f) / std::max(0.5f, shipTechStat(lv, "cruise", 1)); }
+int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? tankCells(lv) : SHIP_FUEL_RESERVE; }
 
 // where the ship is: in orbit over the home world ("home") or one of the others; under way between them
 std::string orbitKey(Level& lv) { return shipRec(lv).value("orbit", std::string("home")); }
@@ -218,7 +233,7 @@ void buildSite(Level& lv, json& site) {
   }
   const int cy = groundOver(w, x, z, top + 2);
   if (cy >= 0) {
-    w.setBlock(x, cy, z, R.blockId("chest"), 0);
+    w.setBlock(x, cy, z, R.blockId(R.blockId("sk_cargo_crate") ? "sk_cargo_crate" : "chest"), 0);   // (a low-poly crate, opened where it stands: sim/prop_store.h)
     json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);
     int k = 0;
     for (const Repair& rp : repairs()) if (rp.site == n && !rp.part.empty() && R.item(rp.part)) items[k++] = ItemStack(rp.part, 1).toJson();
@@ -335,8 +350,9 @@ std::string stillNeeds(Level& lv, Player& p, const Repair& r) {
 void pourFuel(Level& lv, Player& p, ivec3 at) {
   int fuel = shipFuel(lv);
   const int cap = fuelCap(lv), room = cap - fuel, n = std::min(room, p.held().n);
-  const char* what = cap < SHIP_FUEL_MAX ? "the reserve bay" : "the tank";
-  if (n <= 0) { lv.fx->message(p.id, std::string(cap < SHIP_FUEL_MAX ? "The reserve bay is full (" : "The tank is full (") + std::to_string(fuel) + "/" + std::to_string(cap) + ")"); return; }
+  const bool bay = shipLevel(lv) < repairNo("tank");
+  const char* what = bay ? "the reserve bay" : "the tank";
+  if (n <= 0) { lv.fx->message(p.id, std::string(bay ? "The reserve bay is full (" : "The tank is full (") + std::to_string(fuel) + "/" + std::to_string(cap) + ")"); return; }
   p.held().n -= n; if (p.held().n <= 0) p.held().clear();
   fuel += n; shipRec(lv)["fuel"] = fuel; writeStatus(lv);
   shipSound(lv, "ship_fuel_pour", vec3(at) + vec3(0.5f), 16);
@@ -655,6 +671,10 @@ struct ShipSystem : LevelSystem {
         p.data["ship"]["arriving"] = true;
         p.realm = REALM_SHIP; p.pos = padStand(lv); p.prevPos = p.pos; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = 0;
         if (reg().item("ship_beacon")) p.give(ItemStack("ship_beacon", 1));
+        if (reg().item("multitool")) {   // your own multitool, a plain C-class Mk1 of your own shape, and two batteries (core/tech_modules.h)
+          p.give(makeMultitool((u32)(seeds::mix64(seeds::hashStr(p.name) ^ (u64)(u32)lv.info.seed) % 100000u), CLS_C, 1));
+          if (reg().item("multitool_battery")) p.give(ItemStack("multitool_battery", 2));
+        }
         lv.fx->message(p.id, "You wake aboard your ship, in orbit. Its engines are cold and half its lights are out.", "rare");
         lv.fx->message(p.id, "Stand on the teleporter pad and use it to beam down to the world below. The ship's beacon brings you back up.");
         continue;
@@ -680,8 +700,12 @@ struct ShipSystem : LevelSystem {
       }
       // just beamed aboard: held at the pad until the ship's deck is there under you
       if (p.realm == REALM_SHIP && p.data["ship"].value("arriving", false)) {
-        if (shipLoaded(lv)) p.data["ship"].erase("arriving");
-        else { p.pos = padStand(lv); p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; }
+        if (shipLoaded(lv)) { p.data["ship"].erase("arriving"); p.data["ship"].erase("holdAt"); }
+        else {
+          const json h = p.data["ship"].value("holdAt", json());   // (woken at a bed aboard: held there, sim/beds.h)
+          p.pos = h.is_array() && h.size() >= 3 ? vec3(h[0].get<float>(), h[1].get<float>(), h[2].get<float>()) : padStand(lv);
+          p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0;
+        }
       }
       // adrift in open space round the ship: past 40 blocks its tractor beam draws you back toward it, past 64 its teleporter
       // catches you and brings you back aboard (and anything that falls far below the deck)
@@ -825,6 +849,8 @@ bool shipUse(UseCtx& u) {
   // the ship's beacon: back up to the pad, from anywhere in the home world
   const ItemDef* held = !p.held().empty() ? reg().item(p.held().id) : nullptr;
   if (held && held->has("shipBeacon")) {
+    // (aimed at a store, a crate or a locker, its use comes first: the beacon in hand doesn't stop your hands opening it)
+    if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("container")) return false;
     if (lv.isRemote()) return true;
     if (!shipWorld(lv) && !p.data.contains("ship")) { lv.fx->message(p.id, "It's silent: no ship answers"); return true; }
     if (p.realm == REALM_SHIP) { lv.fx->message(p.id, "You're aboard already"); return true; }
@@ -858,6 +884,10 @@ int shipFuel(Level& lv) { return shipRec(lv).value("fuel", 0); }
 int shipRepairNo(const std::string& key) { return repairNo(key.c_str()); }
 bool shipInTransit(Level& lv) { return underWay(lv); }
 bool shipDriveMended(Level& lv) { return shipLevel(lv) >= repairNo("drive"); }
+bool shipDriveMendedInfo(const LevelInfo& info) {
+  const json* rec = info.data.is_object() && info.data.contains("ship") && info.data["ship"].is_object() ? &info.data["ship"] : nullptr;
+  return rec && rec->value("level", 0) >= repairNo("drive");
+}
 int shipFuelCap(Level& lv) { return fuelCap(lv); }
 float shipTransitLeft(Level& lv) {
   if (!underWay(lv)) return 0;
@@ -870,10 +900,13 @@ std::vector<NavDest> navDestinations(Level& lv) {
   const BodyCard* from = bodyCard(here);
   const StarSystem* hereSys = systemOfWorld(here);   // (null: the home system)
   const int fuel = shipFuel(lv);
+  const float scale = cruiseScale(lv);   // (the cruise: the ship's drives and thrusters against the scout's)
   // someone still down on a world: the ship won't leave them
   std::string below;
   for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm != REALM_SHIP && !static_cast<Player*>(e.get())->dead) { below = static_cast<Player*>(e.get())->name; break; }
+  const float tripFuel = shipTechStat(lv, "tripFuel", 1);   // (the ship's cruise and launch upgrades: each trip takes less)
   auto judge = [&](NavDest& d, int needLevel, const char* notYet) {
+    if (tripFuel < 0.999f) { if (d.cost > 0) d.cost = std::max(1, (int)std::lround(d.cost * tripFuel)); if (d.costBack > 0) d.costBack = std::max(1, (int)std::lround(d.costBack * tripFuel)); }
     if (d.here) { d.why = "The ship is here"; return; }
     if (underWay(lv)) d.why = "Under way already";
     else if (shipLevel(lv) < needLevel) d.why = notYet;
@@ -901,9 +934,9 @@ std::vector<NavDest> navDestinations(Level& lv) {
     d.here = key == here;
     d.cost = (from ? from->tripBack : here == "waystation" ? 1 : 0) + (b ? b->tripOut : way ? 1 : 0);
     d.costBack = b ? b->tripBack : way ? 1 : 0;
-    d.seconds = (from ? from->tripSeconds : here == "waystation" ? 8.f : 0.f) + (b ? b->tripSeconds : way ? 8.f : 0.f);
+    d.seconds = ((from ? from->tripSeconds : here == "waystation" ? 8.f : 0.f) + (b ? b->tripSeconds : way ? 8.f : 0.f)) * scale;   // (its drives' push)
     if (from && from->hops.is_object() && from->hops.contains(key) && from->hops[key].is_object()) {   // (a neighbour: the giant and its moon)
-      d.cost = from->hops[key].value("cost", d.cost); d.seconds = from->hops[key].value("seconds", d.seconds);
+      d.cost = from->hops[key].value("cost", d.cost); d.seconds = from->hops[key].value("seconds", d.seconds / scale) * scale;
     }
     if (hereSys) judge(d, 7, "The drive, the tank and the navigation core must all be mended");
     else {
@@ -971,6 +1004,11 @@ bool shipTravel(Level& lv, Player& p, const std::string& to) {
 
 std::string shipFaultKind(Level& lv) { return faultKind(lv); }
 void shipStartFault(Level& lv, const std::string& kind) { startFault(lv, kind); }
+void shipHoldAt(Level& lv, Player& p, vec3 at) {
+  if (lv.isRemote() || !shipWorld(lv) || !p.data.contains("ship") || !p.data["ship"].is_object()) return;
+  loadShip(lv);
+  p.data["ship"]["arriving"] = true; p.data["ship"]["holdAt"] = json::array({at.x, at.y, at.z});
+}
 
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to) {
   if (lv.isRemote()) contentAction(lv, p, "shipTravel", json{{"to", to}});

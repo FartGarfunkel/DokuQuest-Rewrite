@@ -33,6 +33,17 @@ int chestSlotAt(World& w, ivec3 at, vec3 p);
 int chestSlotAtRay(World& w, ivec3 at, vec3 o, vec3 dir);
 // a cabinet (furniture "cabinet"): its doors swing open on three shelves of three (render/chest_layer.cpp draws them)
 bool isCabinet(World& w, ivec3 at);
+// doors on shelves (a cabinet, a kit locker: sim/prop_store.h), not a lid over a floor or a tray
+bool chestShelved(World& w, ivec3 at);
+vec3 chestFront(World& w, ivec3 at);                 // the way its front faces (whoever works it stands that way from it)
+// a point to look at to reach slot i: its middle; a locker shelf's front edge (from above, the shelf over a lower one hides its back)
+vec3 chestSlotAim(World& w, ivec3 at, int slot);
+// a crate's lid lifts away from whoever opens it (hinged on its far edge, never up into your face): the quarter turn of
+// its hinge from its model's back (sim/prop_store.h) for an opener at `from`; kept in its record when opened by hand
+// ("lidSide", so the others see it the same), 0 for any other store
+int chestLidSideFrom(World& w, ivec3 at, vec3 from);
+void chestLidFaceAway(World& w, ivec3 at, vec3 from);
+int chestLidSide(World& w, ivec3 at);
 constexpr int CABINET_COLS = 3;
 constexpr float CABINET_SHELF[3] = {9.f, 5.5f, 1.5f};   // the shelves' tops (of 16), top shelf first
 constexpr float CABINET_TOP = 12.5f, CABINET_COL_W = 0.25f;
@@ -47,7 +58,7 @@ int chestStoreAll(Level& lv, Player& p, World& w, ivec3 at);       // your bag (
 // inside; kept in the block's meta (saved and shared as ever). Both halves of a large chest go together
 constexpr u8 LID_OPEN = 0x20;
 void chestProgressLoot(World& w, const Player& p, ivec3 at);   // a structure chest first opened: the opener's progress tier adds to its own table (host-side; "lk" marks it)
-bool chestHasLid(World& w, ivec3 at);              // a chest, a barrel, or a coffin (not a cabinet, an ender or a party chest)
+bool chestHasLid(World& w, ivec3 at);              // a store with a lid or doors: a chest, a barrel, a coffin, a cabinet, a crate or a locker
 ivec3 coffinFoot(World& w, ivec3 at);              // a coffin's head half keeps its things in the foot
 bool chestLidOpen(World& w, ivec3 at);
 void setChestLidOpen(World& w, ivec3 at, bool open);

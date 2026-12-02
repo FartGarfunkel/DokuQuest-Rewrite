@@ -4,7 +4,8 @@
 //   on a world      that world from orbit filling the foot of the screen, its air's glow round its edge, its moons and
 //                   neighbours where they really are; the view placed over its day side, turned so the sun lights it
 //   at a station    the station's low-poly hull (assets/station_hull.h) where it hangs over its world, as it really lies
-//   aboard the ship your ship's outside (assets/ship_hull.h) in orbit over the world it keeps station over
+//   aboard the ship your ship as it stands, drawn as the game draws it (render/hull_layer.h ShipHullPicture: its modules,
+//                   moving parts, glass and plumes), in orbit over the world it keeps station over
 // Every body drawn is a real body of that system at its place now; the save's clock runs on while the title is up. The
 // camera drifts slowly. Drawn straight to the window before the menus (ui/title.cpp).
 #pragma once
@@ -24,6 +25,7 @@ struct MenuPlace {
   std::string caption;          // where it is, in words: "Over Home", "Docked at the Waystation", "Aboard your ship, over Rust"
   std::string world;            // the save's name ("" on a first run)
   LevelInfo info;               // the save's clock, seed and records
+  fs::path folder;              // the save's folder ("" on a first run): its ship as the game builds it (sim/ship_builder.h)
   bool fromSave = false;
 };
 // where the player of the save played last stands (none: Home)

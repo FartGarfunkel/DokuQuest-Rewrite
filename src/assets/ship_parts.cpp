@@ -22,6 +22,7 @@ int registerHullMaterial(const std::string& tile, u32 colour, MatKind kind) {
 int hullMaterialCount() { return M_COUNT + (int)extraMats().size(); }
 
 bool matGlows(int m) { if (const ExtraMat* e = extraMat(m)) return e->kind == MK_GLOW; return m >= M_GLOW_AZURE && m < M_COUNT; }
+bool matGlass(int m) { const ExtraMat* e = extraMat(m); return e && e->kind == MK_GLASS; }
 bool matPlate(int m) { if (const ExtraMat* e = extraMat(m)) return e->kind == MK_PLATE; return m >= M_PLATE && m <= M_LIGHT_F; }
 const char* matTile(int m) {
   if (const ExtraMat* e = extraMat(m)) return e->kind == MK_GLOW ? nullptr : e->tile.c_str();
@@ -33,9 +34,9 @@ const char* matTile(int m) {
 }
 u32 matColour(int m) {   // (r | g << 8 | b << 16): the pictures' means (tools/port/ship_hull_paint.py), the glows' colours
   if (const ExtraMat* e = extraMat(m)) return e->colour;
-  static const u32 C[M_COUNT] = {0x3D4144, 0x3C3F42, 0x3A3E41, 0x383B3E, 0x3A3D40, 0x747978, 0x474C4F, 0x2B435D, 0x404447, 0x3E4245, 0x3A3E41, 0x7A7F7E, 0x727776,
-                                 0x43474B, 0x3A3E41, 0x2B2E31, 0x282B2D, 0x2E4C6E, 0x4F4238, 0x2A2C2F, 0x1E2022, 0x3B3F41, 0x1C597C,
-                                 0x7F8483, 0x45494C, 0x2D3034,
+  static const u32 C[M_COUNT] = {0x54595B, 0x53585A, 0x525658, 0x4F5355, 0x515557, 0x747978, 0x5C6264, 0x2E455F, 0x585D5F, 0x555B5D, 0x515658, 0x7A7F7E, 0x727776,
+                                 0x5C6264, 0x4F5456, 0x373A3C, 0x333638, 0x2E4C6E, 0x4F4238, 0x343739, 0x252729, 0x515658, 0x1C597C,
+                                 0x7F8483, 0x5D6365, 0x393C3E,
                                  0xFFC83F, 0xFFF6E8, 0x2E9CFF, 0xD8E03F, 0x7AFF7C, 0x3A30FF, 0x6AFF5A, 0xF2F6FF, 0xFFC860};
   return m >= 0 && m < M_COUNT ? C[m] : 0x808080;
 }
@@ -80,9 +81,18 @@ void Builder::cell(vec3 tl, vec3 tr, vec3 br, vec3 bl, int mat, float k) {
   quadUV(tl, bl, br, tr, vec2(0, 0), vec2(0, 1), vec2(1, 1), vec2(1, 0), mat, k);
 }
 void Builder::poly(const std::vector<vec3>& P, int mat, vec3 face, float k) {
+  // (fanned in pairs; a pair with a sliver of no area split, the sliver left out: a measured section's nearly straight run)
+  auto area = [&](size_t a, size_t b, size_t c) { const vec3 n = glm::cross(P[b] - P[a], P[c] - P[a]); return glm::dot(n, n); };
   size_t i = 1;
-  for (; i + 2 < P.size(); i += 2) quad(P[0], P[i], P[i + 1], P[i + 2], mat, face, k);
-  if (i + 1 < P.size()) tri(P[0], P[i], P[i + 1], mat, face, k);
+  for (; i + 2 < P.size(); i += 2) {
+    const vec3 dg = glm::cross(P[i + 1] - P[0], P[i + 2] - P[i]);   // (its diagonals: none crossing, a fold)
+    if (area(0, i, i + 1) > 1e-12f && area(0, i + 1, i + 2) > 1e-12f && glm::dot(dg, dg) > 1e-12f) quad(P[0], P[i], P[i + 1], P[i + 2], mat, face, k);
+    else {
+      if (area(0, i, i + 1) > 1e-12f) tri(P[0], P[i], P[i + 1], mat, face, k);
+      if (area(0, i + 1, i + 2) > 1e-12f) tri(P[0], P[i + 1], P[i + 2], mat, face, k);
+    }
+  }
+  if (i + 1 < P.size() && area(0, i, i + 1) > 1e-12f) tri(P[0], P[i], P[i + 1], mat, face, k);
 }
 void Builder::bands(const std::vector<vec3>& A, const std::vector<vec3>& B, int mat, vec3 c, bool closed, float k) {
   const size_t n = A.size();
@@ -595,8 +605,8 @@ std::vector<vec2> octagon(float a0, float a1, float y0, float y1, float ct, floa
   return {{a1, y1 - ct}, {a1 - ct, y1}, {a0 + ct, y1}, {a0, y1 - ct}, {a0, y0 + cf}, {a0 + cf, y0}, {a1 - cf, y0}, {a1, y0 + cf}};
 }
 std::vector<vec2> grow(const DoorSpec& d, float g) {
-  const float k = 2.f - std::sqrt(2.f);
-  return octagon(d.a0 - g, d.a1 + g, -g, d.y1 + g, d.cutTop + g * k, d.cutFoot + g * k);
+  const float k = 2.f - std::sqrt(2.f), gf = d.thickFoot >= 0.f && d.thick > 0.f ? g * d.thickFoot / d.thick : g;   // (under the sill: its own width)
+  return octagon(d.a0 - g, d.a1 + g, -gf, d.y1 + g, d.cutTop + g * k, d.cutFoot + gf * k);
 }
 }
 void doorway(Builder& b, const DoorSpec& d) {
@@ -673,9 +683,9 @@ void doorway(Builder& b, const DoorSpec& d) {
     const vec3 n = AZ * (z < mid2.x ? 1.f : -1.f);
     b.quad(vec3(xx, d.cutFoot + 0.1f, z), vec3(xx, d.y1 - d.cutTop - 0.05f, z), vec3(xx + 0.09f * s, d.y1 - d.cutTop - 0.05f, z), vec3(xx + 0.09f * s, d.cutFoot + 0.1f, z), M_GLOW_AMBER, n);
   }
-  {
-    const float xs = (xf + 0.006f) * s;
-    b.quad(vec3(xs, -0.53f, d.a0 - 0.25f), vec3(xs, -0.53f, d.a1 + 0.25f), vec3(xs, -0.11f, d.a1 + 0.25f), vec3(xs, -0.11f, d.a0 - 0.25f), M_SEAM, out);
+  {   // (the slot in the frame's foot, or under it when the foot is too thin to hold it)
+    const float xs = (xf + 0.006f) * s, tf = d.thickFoot >= 0.f ? d.thickFoot : d.thick, s0 = tf > 0.6f ? -0.53f : -tf + 0.05f, s1 = tf > 0.6f ? -0.11f : -0.05f;
+    if (s1 - s0 > 0.06f) b.quad(vec3(xs, s0, d.a0 - 0.25f), vec3(xs, s0, d.a1 + 0.25f), vec3(xs, s1, d.a1 + 0.25f), vec3(xs, s1, d.a0 - 0.25f), M_SEAM, out);
   }
   b.stud(vec3(xf * s, d.y1 + d.thick * 0.55f, mid2.x), out, AZ, 0.55f, 0.06f, 0.07f, M_GLOW_AMBER, 0.02f);
 }

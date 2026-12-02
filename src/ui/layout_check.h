@@ -21,5 +21,10 @@ struct LayoutIssue {
 // ctx: the context that drew dd (its windows tell a scrolling box from a fixed one); bounds: where writing may be
 std::vector<LayoutIssue> layoutIssues(ImGuiContext* ctx, ImDrawData* dd, ImVec2 boundsA, ImVec2 boundsB);
 std::string layoutIssueLine(const LayoutIssue& i);
+// the window's own (flat) menus checked the same way: ask, then App::frameLoop's layoutAfterRender reads the next picture
+// of the main context (bounds: the window), and layoutMainFound gives the lines found (false: not drawn yet)
+void layoutAskMain();
+void layoutAfterRender(ImDrawData* dd, ImVec2 size);
+bool layoutMainFound(std::vector<std::string>& issues);
 
 } // namespace dq

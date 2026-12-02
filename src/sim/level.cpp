@@ -1,4 +1,5 @@
 #include "sim/level.h"
+#include "sim/ship_hold.h"
 #include "sim/ship_modules.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
@@ -93,20 +94,21 @@ json farLandFor(const LevelInfo& info, const fs::path& folder) {
 
 // the world's ship design, chosen once and kept in its data: the rule shipDesign, else by the seed; a ship already built
 // before there were designs (its realm saved, no design noted) is the scout it was built as
-std::string shipDesignOf(Level& lv) {
-  json& rec = lv.info.data["ship"];
+std::string shipDesignOf(Level& lv) { return shipDesignOfInfo(lv.info, lv.folder); }
+std::string shipDesignOfInfo(LevelInfo& info, const fs::path& folder) {
+  json& rec = info.data["ship"];
   if (!rec.is_object()) rec = json::object();
   std::string d = rec.value("design", std::string());
   bool fresh = false;
   if (d.empty()) {
     std::error_code ec;
-    if (fs::exists(lv.folder / ("realm" + std::to_string(REALM_SHIP)), ec)) d = "scout";
-    else { d = chooseShipDesign(lv.info.rules.is_object() ? lv.info.rules.value("shipDesign", std::string("random")) : std::string("random"), lv.info.seed); fresh = true; }
+    if (fs::exists(folder / ("realm" + std::to_string(REALM_SHIP)), ec)) d = "scout";
+    else { d = chooseShipDesign(info.rules.is_object() ? info.rules.value("shipDesign", std::string("random")) : std::string("random"), info.seed); fresh = true; }
     rec["design"] = d;
   }
   // its modules' cuts (sim/ship_modules.h), kept: a new ship's the seed's picks; a ship saved before cuts were part trees
   // keeps the cuts the old pick gave it (stored here once)
-  if (!rec.contains("cuts") && d != "custom") rec["cuts"] = shipCutsFor(d, lv.info.seed, !fresh);
+  if (!rec.contains("cuts") && d != "custom") rec["cuts"] = shipCutsFor(d, info.seed, !fresh);
   if (d == "custom") {   // (a ship the crew built: its layout from the record, set again only when it changes)
     static std::string seen;
     const std::string sig = rec.contains("custom") ? rec["custom"].dump() : std::string();
@@ -115,9 +117,10 @@ std::string shipDesignOf(Level& lv) {
   return d;
 }
 
-json shipCutsOf(Level& lv) {
-  shipDesignOf(lv);
-  const json& rec = lv.info.data["ship"];
+json shipCutsOf(Level& lv) { return shipCutsOfInfo(lv.info, lv.folder); }
+json shipCutsOfInfo(LevelInfo& info, const fs::path& folder) {
+  shipDesignOfInfo(info, folder);
+  const json& rec = info.data["ship"];
   return rec.is_object() && rec.contains("cuts") && rec["cuts"].is_object() ? rec["cuts"] : json::object();
 }
 
@@ -197,6 +200,8 @@ void Level::tick(double dt) {
   { const bool im = rule(*this, "immersive"); for (auto& [r, w] : realms) w->immersive = im; recipeGate().immersive = im; }
   { const int sl = info.data.is_object() && info.data.contains("ship") && info.data["ship"].is_object() ? info.data["ship"].value("level", 0) : 0;
     for (auto& [r, w] : realms) w->shipLevel = sl;
+    const int hs = info.rules.is_object() && info.rules.value("shipStart", false) ? shipHoldSlots(*this) : 0;   // (sim/ship_hold.h)
+    for (auto& [r, w] : realms) w->holdSlots = hs;
     recipeGate().shipLevel = sl; recipeGate().fabricator = false; }   // (the gate: sim/crafting.h, for every recipe and smelt this tick)
   if (prof) {
     for (auto& [r, w] : realms) for (auto& s : w->systems) { FxRealmScope in(*this, r); double t = nowSeconds(); s->tick(*w, dt); t = nowSeconds() - t; pms[std::string("world.") + s->name()] += t; hitch(std::string("world.") + s->name(), t); }

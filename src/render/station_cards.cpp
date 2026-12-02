@@ -15,6 +15,7 @@
 #include "sim/ench_work.h"
 #include "assets/local_models.h"
 #include "sim/anvil_work.h"
+#include "sim/tool_bench.h"
 #include "sim/enchanting.h"
 #include "sim/player.h"
 #include "sim/physics.h"
@@ -127,9 +128,15 @@ public:
     if (!s.player) return;
     EnchantView ev; AnvilView av;
     const bool en = cinematicEnchantView(ev), an = cinematicAnvilView(av);
-    if (!en && !an && worldTables.empty()) return;
+    // an upgrade bench aimed at with a multitool on it (sim/tool_bench.h): its card over it
+    std::vector<BenchLine> bench; ivec3 benchAt(0);
+    if (s.target.hit && reg().block(s.target.id).has("toolBench") && glm::distance(vec3(s.target.block) + vec3(0.5f), s.player->pos) < 6.f) {
+      benchAt = s.target.block; bench = benchCard(s.world(), benchAt, s.player->held());
+    }
+    if (!en && !an && worldTables.empty() && bench.empty()) return;
     ContentDraw& cd = contentDraw();
     if (!cd.begin(f, f.cam.viewProj)) return;
+    if (!bench.empty()) drawBench(f, cd, benchAt, bench);
     if (en) drawEnchant(s, f, cd, ev);
     else for (const WorldTable& t : worldTables) {   // (the hands-on tables: their offers over them, where you are)
       EnchantView wv; wv.at = t.at; wv.world = true; wv.hover = hoverAt == t.at ? hoverK : -1;
@@ -212,6 +219,26 @@ public:
         billboard(cd, f, gs.tex, at, sz, sz, vec4(0.95f, 0.85f, 1.f, 1), vec4((i % 26) / 26.f, 0, (i % 26 + 1) / 26.f, 1));
       }
     }
+  }
+
+  // the upgrade bench's card: the tool on it, its upgrades, and what the one in your hand would change
+  void drawBench(const FrameCtx& f, ContentDraw& cd, ivec3 at, const std::vector<BenchLine>& L) {
+    std::string all; for (const BenchLine& l : L) all += l.text + "|" + std::to_string(l.tone) + "\n";
+    const int H = 40 + 44 * (int)L.size();
+    const CanvasPic pic = canvasPaint("bench/card", std::hash<std::string>()(all), 620, H, [&](ImDrawList* dl, ImVec2 S) {
+      static const ImU32 CLS[4] = {IM_COL32(120, 190, 255, 255), IM_COL32(120, 235, 140, 255), IM_COL32(205, 150, 255, 255), IM_COL32(255, 205, 90, 255)};
+      dl->AddRectFilled(ImVec2(4, 4), ImVec2(S.x - 4, S.y - 4), IM_COL32(16, 22, 28, 235), 14);
+      dl->AddRect(ImVec2(4, 4), ImVec2(S.x - 4, S.y - 4), IM_COL32(110, 200, 235, 255), 14, 0, 3);
+      float y = 20;
+      for (const BenchLine& l : L) {
+        const ImU32 c = l.tone == 0 ? IM_COL32(230, 245, 255, 255) : l.tone == 2 ? IM_COL32(130, 240, 140, 255) : l.tone == 3 ? IM_COL32(255, 120, 100, 255)
+                      : l.tone >= 10 ? CLS[(l.tone - 10) & 3] : IM_COL32(180, 195, 205, 255);
+        text(dl, l.tone == 0 ? ui::F_BIG : ui::F_MID, l.tone == 0 ? -38.f : -30.f, ImVec2(24, y), c, l.text);
+        y += 44;
+      }
+    });
+    const float wd = 0.8f, ht = wd * pic.h / (float)pic.w;
+    billboard(cd, f, pic.tex, vec3(at) + vec3(0.5f, 1.35f + ht * 0.5f, 0.5f), wd, ht);
   }
 
   void drawAnvil(GameSession& s, const FrameCtx& f, ContentDraw& cd, const AnvilView& av) {

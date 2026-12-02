@@ -10,8 +10,12 @@
 //   the plumes    the drive's flames behind the thruster drums, added to what's behind them (the translucent pass): a soft
 //                 idle burn once the drive is mended, full while the ship is under way, none while it's burnt out
 //   far off       past the model's farFrom blocks, its silhouette alone (the masses, a few hundred triangles)
+//   the glass     a module's own windows (gen/module_shape.h: a module drawn as one mesh inside and out), drawn blended
+//                 over what's behind them from either side, a faint tint and a sheen; the faces inside a module are lit by
+//                 its room (the light in the cell they look into, past the module's own light-tight cells)
 // What it costs: one draw for the body and one a moving part, one for the plumes; the light under its corners is looked up
 // again twice a second and uploaded only when it changed.
+#include "render/hull_layer.h"
 #include "sim/ship_lift.h"
 #include "client/session.h"
 #include "client/app.h"
@@ -30,7 +34,9 @@ namespace dq {
 namespace {
 
 struct HV { float x, y, z, u, v, layer, shade; u8 col[4]; u8 light[2], pad[2]; };   // 36 bytes
-struct Part { Mesh mesh; std::vector<HV> v; std::vector<ivec3> c; };               // a mesh, its vertices, the cell each takes its light from
+// a mesh, its vertices, the cell each takes its light from and the way on past it (a face inside a module looks into its
+// room; where the cell it looks into is one of the module's light-tight cells, the light is the next one's on)
+struct Part { Mesh mesh; std::vector<HV> v; std::vector<ivec3> c, d; };
 
 class HullLayer : public RenderLayer {
 public:
@@ -67,10 +73,24 @@ public:
     if (!f.cam.frustum.sphere(rel + mid, glm::length(M->hi - M->lo) * 0.5f + 8.f)) return;
     visible = true;
     farView = glm::length(rel + mid) > M->farFrom;
+    drawModel(f, glm::translate(mat4(1), rel));
+  }
+  // the title's view (render/hull_layer.h ShipHullPicture): the same model drawn with no world open, at m
+  void drawStandalone(const hull::Model& M, const FrameCtx& f, const mat4& m, float burnK, double dt) {
+    if (failed || (!shader.ok() && !shader.load("ship_hull.glsl", "ship_hull.glsl"))) { failed = true; return; }
+    const TileSet& ts = app->tiles;
+    const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
+    if (&M != model || stamp != tilesStamp) { model = &M; tilesStamp = stamp; build(ts); }   // (its corners lit as under the open sky: build's)
+    deploy = 0; burn = burnK; plume = burnK; farView = false; visible = true; clock += dt;
+    drawModel(f, m);
+    drawModelClear(f, m);
+  }
+  // the body and its moving parts (or far off its silhouette) at m
+  void drawModel(const FrameCtx& f, const mat4& m) {
+    const hull::Model* M = model;
     setup(f);
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
-    const mat4 m = glm::translate(mat4(1), rel);
     shader.set("uModel", m); shader.set("uPlume", 0.f);
     if (farView) farMesh.mesh.draw();
     else {
@@ -86,15 +106,31 @@ public:
     if (!cull) glDisable(GL_CULL_FACE);
   }
   void drawTranslucent(GameSession& s, const FrameCtx& f) override {
-    if (!visible || !model || farView || plume < 0.02f || !plumes.mesh.indexCount()) return;
+    if (!visible || !model || farView) return;
+    drawModelClear(f, glm::translate(mat4(1), rel));
+  }
+  // what's drawn over what's behind it at m: the modules' glass, then the plumes
+  void drawModelClear(const FrameCtx& f, const mat4& m) {
+    const bool panes = glass.mesh.indexCount() > 0, flames = plume >= 0.02f && plumes.mesh.indexCount() > 0;
+    if (!panes && !flames) return;
     setup(f);
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     glDisable(GL_CULL_FACE); glEnable(GL_DEPTH_TEST); glDepthMask(GL_FALSE);
-    glEnable(GL_BLEND); glBlendFunc(GL_ONE, GL_ONE);
-    const float flicker = 0.9f + 0.06f * std::sin((float)clock * 31.f) + 0.04f * std::sin((float)clock * 13.f + 1.7f);
-    shader.set("uModel", glm::translate(mat4(1), rel)); shader.set("uPlume", plume * flicker);
-    plumes.mesh.draw();
-    shader.set("uPlume", 0.f);
+    glEnable(GL_BLEND);
+    shader.set("uModel", m);
+    if (panes) {   // the modules' own windows: seen through from both sides, a faint tint and sheen
+      glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+      shader.set("uPlume", 0.f); shader.set("uGlass", 1.f);
+      glass.mesh.draw();
+      shader.set("uGlass", 0.f);
+    }
+    if (flames) {
+      glBlendFunc(GL_ONE, GL_ONE);
+      const float flicker = 0.9f + 0.06f * std::sin((float)clock * 31.f) + 0.04f * std::sin((float)clock * 13.f + 1.7f);
+      shader.set("uPlume", plume * flicker);
+      plumes.mesh.draw();
+      shader.set("uPlume", 0.f);
+    }
     glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA); glDepthMask(GL_TRUE);
     if (cull) glEnable(GL_CULL_FACE);
   }
@@ -105,7 +141,7 @@ private:
   const hull::Model* model = nullptr;
   std::string design, tilesStamp;
   json cuts;   // (the ship record's module cuts)
-  Part body, plumes, farMesh;
+  Part body, plumes, farMesh, glass;
   std::vector<std::unique_ptr<Part>> movers;
   u64 frameNo = 0, lightAt = 0;
   bool landed = false;
@@ -140,13 +176,17 @@ private:
     return false;
   }
   void build(const TileSet& ts) {
-    for (Part* p : {&body, &plumes, &farMesh}) { p->v.clear(); p->c.clear(); }
+    for (Part* p : {&body, &plumes, &farMesh, &glass}) { p->v.clear(); p->c.clear(); p->d.clear(); }
     movers.clear();
     for (size_t i = 0; i < model->movers.size(); i++) movers.push_back(std::make_unique<Part>());
     std::vector<int> layer((size_t)hull::hullMaterialCount(), -1);
+    std::vector<bool> room((size_t)hull::hullMaterialCount(), false);   // (a room's own pictures: its faces lit by its lamps as its props are)
     for (int i = 0; i < hull::hullMaterialCount(); i++) {
       layer[i] = -1;
-      if (const char* t = hull::matTile(i)) { auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second; }
+      if (const char* t = hull::matTile(i)) {
+        auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second;
+        const std::string n(t); room[(size_t)i] = n.rfind("sk_skin", 0) == 0 || n == "sk_carbon_deck";
+      }
     }
     auto add = [&](const hull::Quad& q, Part& P) {
       const vec3 n = q.normal();
@@ -157,14 +197,17 @@ private:
         h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
         h.layer = (float)std::max(0, q.mat < layer.size() ? layer[q.mat] : 0); h.shade = q.shade[k];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
-        h.col[3] = glow ? 255 : flat ? 128 : 0;
+        h.col[3] = glow ? 255 : flat ? 128 : q.mat < room.size() && room[q.mat] ? 26 : 0;   // (26: a room's face)
         h.light[0] = 255; h.light[1] = 0;
         P.v.push_back(h);
         P.c.push_back(ivec3(glm::floor(q.p[k] + n * 0.45f)));   // (the cell its face looks into)
+        const vec3 a = glm::abs(n);
+        P.d.push_back(a.x >= a.y && a.x >= a.z ? ivec3(n.x > 0 ? 1 : -1, 0, 0) : a.y >= a.z ? ivec3(0, n.y > 0 ? 1 : -1, 0) : ivec3(0, 0, n.z > 0 ? 1 : -1));
       }
     };
     for (const hull::Quad& q : model->quads) {
       if (q.part == hull::P_PLUME) add(q, plumes);
+      else if (hull::matGlass(q.mat)) add(q, glass);
       else if (q.part >= hull::P_MOVER && (size_t)(q.part - hull::P_MOVER) < movers.size()) add(q, *movers[(size_t)(q.part - hull::P_MOVER)]);
       else add(q, body);
     }
@@ -172,22 +215,25 @@ private:
     const std::vector<VertexAttrib> at = {{0, 3, GL_FLOAT, GL_FALSE, false, 0}, {1, 2, GL_FLOAT, GL_FALSE, false, 12}, {2, 1, GL_FLOAT, GL_FALSE, false, 20},
                                           {3, 1, GL_FLOAT, GL_FALSE, false, 24}, {4, 4, GL_UNSIGNED_BYTE, GL_TRUE, false, 28}, {5, 2, GL_UNSIGNED_BYTE, GL_TRUE, false, 32}};
     auto upload = [&](Part& P) { P.mesh.setup(sizeof(HV), at); if (!P.v.empty()) P.mesh.uploadQuads(P.v.data(), P.v.size() * sizeof(HV), P.v.size() / 4); };
-    upload(body); upload(plumes); upload(farMesh);
+    upload(body); upload(plumes); upload(farMesh); upload(glass);
     for (auto& m : movers) upload(*m);
   }
-  // the light under each corner, looked up again; uploaded when it changed (a moving part takes the light where it's built)
+  // the light under each corner, looked up again; uploaded when it changed (a moving part takes the light where it's built;
+  // a corner looking into a light-tight cell takes the light a cell or two on past it)
   void relight(World& w, int base) {
+    const Registry& R = reg();
     auto pass = [&](Part& P) {
       bool changed = false;
       for (size_t i = 0; i < P.v.size(); i++) {
-        const ivec3 c = P.c[i];
+        ivec3 c = P.c[i];
+        for (int k = 0; k < 2; k++) { const BlockId b = w.getBlock(c.x, c.y + base, c.z); if (b == AIR || !R.tOpaque[b]) break; c += P.d[i]; }
         const u8 l = w.getLight(c.x, c.y + base, c.z);
         const u8 sky = (u8)((l >> 4) * 17), blk = (u8)((l & 15) * 17);
         if (P.v[i].light[0] != sky || P.v[i].light[1] != blk) { P.v[i].light[0] = sky; P.v[i].light[1] = blk; changed = true; }
       }
       if (changed && !P.v.empty()) P.mesh.uploadQuads(P.v.data(), P.v.size() * sizeof(HV), P.v.size() / 4);
     };
-    pass(body); pass(farMesh);
+    pass(body); pass(farMesh); pass(glass);
     for (auto& m : movers) pass(*m);
   }
 };
@@ -195,5 +241,10 @@ private:
 }  // namespace
 
 void registerHullLayer() { registerRenderLayer([](GameSession& s) { return std::make_shared<HullLayer>(&s.app); }); }
+
+struct ShipHullPicture::Impl { HullLayer layer; explicit Impl(App* a) : layer(a) {} };
+ShipHullPicture::ShipHullPicture(App& a) : impl_(std::make_unique<Impl>(&a)) {}
+ShipHullPicture::~ShipHullPicture() = default;
+void ShipHullPicture::draw(const hull::Model& M, const FrameCtx& f, const mat4& model, float burn, double dt) { impl_->layer.drawStandalone(M, f, model, burn, dt); }
 
 } // namespace dq

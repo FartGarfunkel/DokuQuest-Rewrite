@@ -50,5 +50,8 @@ void registerWorldScreensLayer();
 std::string worldScreenDebug();
 bool worldScreenAim(GameSession& s, vec2 uv);
 bool worldScreenLookAt(GameSession& s, ivec3 pos, int idx, vec2 uv);   // from your eyes at screen idx of the block there
+// every screen about you, each of its apps laid out at its own size: how many lines of text cross the picture's edge
+// (0: all fit), and what was checked (playtests' screenFit)
+int worldScreensFitCheck(GameSession& s, std::string& report);
 
 } // namespace dq

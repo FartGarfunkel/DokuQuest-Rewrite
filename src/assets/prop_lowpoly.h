@@ -33,11 +33,12 @@ u64 propModelsStamp(const TileSet& ts);                // a hash of every prop a
 // space) to `angle` radians when fully open. Its body without them is the model "prop:<name>@base" (with its dark inside,
 // so the open box isn't hollow), part i "prop:<name>@part<i>" (its underside or back painted dark).
 struct PropHinge { vec3 pivot{0}, axis{1, 0, 0}; float angle = 0; };
-struct PropOpening { int parts = 1; PropHinge hinge[2]; float splitY = 0; bool doors = false; };
+struct PropOpening { int parts = 1; PropHinge hinge[2]; float splitY = 0; bool doors = false; bool printer = false; };   // printer: the fabricator (part 0 its print head, sliding along its gantry; its body without the head or the half-made part: sim/fabricator.h prints the real one)
 const PropOpening* propOpening(const std::string& name);
 mat4 propPartMatrix(const PropOpening& o, int part, float open);   // model space: part `part` turned `open` (0..1) of the way
 void registerPropLayer();                              // render/prop_layer.cpp
 float propOpenNow(ivec3 pos);                          // how far a container there stands open (0..1; render/prop_layer.cpp)
+int propLidSideNow(ivec3 pos);                         // ... and the quarter turn of the edge its lid lifts on (sim/chest_work.h chestLidSide)
 // where a prop is drawn over its cell (block units, the cell's low corner at 0): its model (foot at y = -0.5, back toward
 // -z) turned by its block's quarter turn (meta & 3: its back toward -z, +x, +z, -x), sunk onto a bottom half slab under it
 // (sinkPx: world/shapes.h sinkOffset, sixteenths), then placed as it was set down (placed: world/placement.h, the offset

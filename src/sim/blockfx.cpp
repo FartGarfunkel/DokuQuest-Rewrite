@@ -3,6 +3,7 @@
 #include "sim/blockfx.h"
 #include "world/dirs.h"
 #include "sim/catchup.h"
+#include "sim/beds.h"
 #include "sim/endstory.h"
 #include "sim/rules.h"
 #include "world/carve_faces.h"
@@ -338,9 +339,12 @@ void tickSleep(Level& lv, double dt) {
     }
     if (woken) return;
   }
-  advanceSimClock(lv, playSecondsBetween(lv, lv.info.time, DAY_LEN * 0.02));   // the night slept away still passes (sim/catchup.h)
-  lv.info.time = DAY_LEN * 0.02;
-  lv.info.day++;
+  {   // on to the morning where they lie (sim/beds.h: the home world's dawn, or a world's own sunrise); the night slept away
+      // still passes for everything (sim/catchup.h)
+    std::vector<Player*> sleepers;
+    for (Player* p : all) if (p->sleeping) sleepers.push_back(p);
+    bedPassNight(lv, sleepers);
+  }
   for (Player* p : all) { riseFromBed(*p); p->sleeping = false; }
   toastAll(lv, "Good morning", "good");
   // dreams: as the world wears thin the sleepers dream of the same place (the story; riftDream says what, "" = none)

@@ -15,7 +15,8 @@ thrusters on its sides, legs under it, a scanner or turret on top).
               A family file may also define PICTURES(P) -> {tile name: 32x32 image}, P the hull's paint helpers
               (tools/port/ship_hull_paint.py: the Base pack's hand), for materials its builders register (registerHullMaterial).
               A mount family may say where its kinds fit on other families' modules, FITS = {module: {face: [kinds]}}
-              (added to their snaps), and add SHOWCASES = {name: assembly} (its parts fitted to a ship, for the test pad).
+              (added to their snaps), and add SHOWCASES = {name: assembly} (its parts fitted to a ship, for the test pad);
+              a family may add cuts to another's module, FITS_CUTS = {module: [variants]}.
   assemblies  here: each design's starting assembly: its spine (modules nose first, each at its fore cell's z) and its
               mounts (module, the spine module it's on, the face, its own params over the module's); the scout is the
               owner's example ship
@@ -35,6 +36,7 @@ KINDS = {
     'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
     'lift': {'mount': ['belly'], 'name': 'Lift'},
     'scanner': {'mount': ['top'], 'name': 'Scanner Mast'},
+    'cowl': {'mount': ['top'], 'name': 'Cowl'},   # (a structural piece over a section: the raked wedge over the engines)
     'shield': {'mount': ['top'], 'name': 'Shield Housing'},
     'turret': {'mount': ['top', 'belly'], 'name': 'Turret'},
     'generator': {'mount': ['top', 'port', 'starboard'], 'name': 'Generator'},
@@ -54,9 +56,30 @@ OUTLINES = {
 
 def _pair(module, on, **params):   # a mount on both sides (one variant: a matched pair)
     return [dict({'module': module, 'on': on, 'face': f}, **({'params': params} if params else {})) for f in ('port', 'starboard')]
-_SCOUT_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[1.5, 3.2]], 'keel': -1.1}}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
-               {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}]
-_SCOUT_STERN = [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_stern', 'z': 6}]
+# the scout: the reference's cockpit d (tools/port/ship_parts/cockpits.py), its flange against the cabin's fore cell; the
+# short ring hab (its 1x1 room core with the big doorway: tools/port/ship_parts/habs.py) z -3..3, the pad at its middle; the
+# engine room (its 1x1 core: engines.py) z 4..10, the cowl over it, the stacks on its sides. Every module at 7/6 blocks a
+# metre; all inside z -16..15. Short and stout like the owner's shots (about three times as long as it stands, gear and cowl
+# in: the 1x2 hab made it twice that)
+_SCOUT_SPINE = [{'module': 'cockpit_d', 'z': -11}, {'module': 'hab_core_1x1', 'z': -3}, {'module': 'engine_room', 'z': 4}]
+_NOSE_GEAR = {'at': [[1.45, 3.5]]}
+# the gear: a pair under the nose's skid rails, a pair under the hab's fore end (ahead of the doorway), a pair under the engine room, standing
+# the shallow ring hull its belly about three quarters of a block off the ground (the reference's squat gear: the belly a
+# metre or less up; the owner's shots: the belly low over the grass)
+_SCOUT_GROUND = -1.1
+_SCOUT_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': dict(_NOSE_GEAR, ground=_SCOUT_GROUND)},
+               {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[2.2, 1.0]], 'ground': _SCOUT_GROUND}},
+               {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.2, 3.5]], 'ground': _SCOUT_GROUND}}]
+# the stacks: three drums up each side of the engine room, from its middle out past its stern under the cowl's overhang;
+# the wings low on its sides ahead of them
+_SCOUT_STACKS = _pair('thrusters_stack3', 2, x=4.32, y0=-0.33, pitch=1.3, r=0.64, z0=3.0, z1=7.9)
+_SCOUT_WINGS = _pair('wing_swept', 2, x=3.45, y=0.15, z0=0.2, z1=3.0, span=3.6, tz0=1.7, tz1=3.0, thick=0.5, tipThick=0.24)
+_SCOUT_MOUNTS = [{'module': 'cowl_raked', 'on': 2, 'face': 'top'}] + _SCOUT_STACKS + _SCOUT_WINGS + _SCOUT_LEGS
+# the block-built body before it (the drive and wing-set showcases, the long test ship): the nose at z -11 on the portal hab
+_NOSE = {'module': 'cockpit_d', 'z': -11}
+_OLD_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': _NOSE_GEAR}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+             {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}]
+_SCOUT_STERN = [_NOSE, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_stern', 'z': 6}]
 
 ASSEMBLIES = {
     # showcases of the drive and wing-set families (tools/port/ship_parts/drives.py, wingsets.py) fitted to the scout's cells:
@@ -64,39 +87,41 @@ ASSEMBLIES = {
     # manoeuvring thrusters and a pair of wings on its sides (the rule shipAssembly picks one: tools/playtests/
     # ship_drives_wings_showcase.json)
     'showcase_drive_twin': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_twin', 'on': 2, 'face': 'aft'}] + _pair('thrusters_slot', 2, y0=0.45)
-                            + _pair('rcs_quad', 2, at=[[4.0, 0.7]]) + _pair('wing_pod', 2) + _SCOUT_LEGS},
+                            + _pair('rcs_quad', 2, at=[[4.0, 0.7]]) + _pair('wing_pod', 2) + _OLD_LEGS},
     'showcase_drive_ring': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_ring', 'on': 2, 'face': 'aft'}] + _pair('thrusters_cage', 2)
-                            + _pair('wing_delta', 2, y=-1.15) + _SCOUT_LEGS},
+                            + _pair('wing_delta', 2, y=-1.15) + _OLD_LEGS},
     'showcase_drive_pods': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_pods', 'on': 2, 'face': 'aft'}] + _pair('rcs_quad', 2)
-                            + _pair('wing_blade', 2) + _SCOUT_LEGS},
+                            + _pair('wing_blade', 2) + _OLD_LEGS},
     'showcase_drive_caged': {'spine': _SCOUT_STERN, 'mounts': [{'module': 'drive_caged', 'on': 2, 'face': 'aft'}] + _pair('thrusters_stack3', 2)
-                             + _pair('wing_nacelle', 2, y=-1.1) + _SCOUT_LEGS},
-    'scout': {   # the owner's example ship: the glazed cockpit, the portal hab, the cowled engines, swept wings, three drums a side
-        'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
-        'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
-                   {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
-                   {'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[1.5, 3.2]], 'keel': -1.1}}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
-                   {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}],
+                             + _pair('wing_nacelle', 2, y=-1.1) + _OLD_LEGS},
+    'scout': {   # the owner's example ship: cockpit d, the ring hab with its big doorway, the engine room under its cowl
+        'spine': _SCOUT_SPINE, 'mounts': _SCOUT_MOUNTS,
+    },
+    # the scout with the other nose the owner may pick: cockpit c9 (its nose gear under the head's keel pod)
+    'scout_c9': {
+        'spine': [{'module': 'cockpit_c9', 'z': -11}] + _SCOUT_SPINE[1:],
+        'mounts': [m for m in _SCOUT_MOUNTS if m['on'] != 0]
+                  + [{'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[0.85, 3.4]], 'keel': -0.42, 'ground': _SCOUT_GROUND}}],
     },
     # a test of modules composing: the scout with a second hab inserted (the engines moved aft) and a lift under it; its
     # cells come from the templates alone (gen/ship_shell.h), its outside from the families (tools/test_ship_parts.cpp)
     'test_long': {
-        'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'hab_portal', 'z': 6},
+        'spine': [_NOSE, {'module': 'hab_portal', 'z': -3}, {'module': 'hab_portal', 'z': 6},
                   {'module': 'engine_cowled', 'z': 15}],
         'mounts': [{'module': 'wing_swept', 'on': 3, 'face': 'port'}, {'module': 'wing_swept', 'on': 3, 'face': 'starboard'},
                    {'module': 'thrusters_stack3', 'on': 3, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 3, 'face': 'starboard'},
-                   {'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': {'at': [[1.5, 3.2]], 'keel': -1.1}}, {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
+                   {'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': _NOSE_GEAR}, {'module': 'legs_squat', 'on': 2, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
                    {'module': 'legs_squat', 'on': 3, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}, {'module': 'lift_platform', 'on': 2, 'face': 'belly'}],
     },
     # showcases: the scout's cells dressed in other parts, to see them on the test pad (the rule shipAssembly picks one;
     # tools/playtests/ship_parts_showcase.json); their spines are the scout's, so only mounts differ
-    'showcase_gear': {
-        'spine': [{'module': 'cockpit_glazed', 'z': -10}, {'module': 'hab_portal', 'z': -3}, {'module': 'engine_cowled', 'z': 6}],
-        'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
-                   {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
-                   {'module': 'legs_wheels', 'on': 0, 'face': 'belly', 'params': {'at': [[1.4, 3.2]], 'keel': -1.1}}, {'module': 'legs_crawler', 'on': 1, 'face': 'belly', 'params': {'at': [[2.9, 7.6]]}},
-                   {'module': 'legs_pods', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}},
-                   {'module': 'lift_platform', 'on': 1, 'face': 'belly'}],
+    'showcase_gear': {   # the other gear and the belly lift (under the cabin's aft end, clear of the pad: its hatch at (0, 3))
+        'spine': _SCOUT_SPINE,
+        'mounts': [{'module': 'cowl_raked', 'on': 2, 'face': 'top'}] + _SCOUT_STACKS + _SCOUT_WINGS
+                  + [{'module': 'legs_wheels', 'on': 0, 'face': 'belly', 'params': dict(_NOSE_GEAR, ground=_SCOUT_GROUND)},
+                     {'module': 'legs_crawler', 'on': 1, 'face': 'belly', 'params': {'at': [[2.2, 1.0]], 'ground': _SCOUT_GROUND}},
+                     {'module': 'legs_pods', 'on': 2, 'face': 'belly', 'params': {'at': [[2.2, 3.5]], 'ground': _SCOUT_GROUND}},
+                     {'module': 'lift_platform', 'on': 1, 'face': 'belly', 'params': {'at': [0.0, 6.5]}}],
     },
 }
 
@@ -124,6 +149,13 @@ def modules():
             if k not in mods: raise SystemExit('ship_modules: %s fits its kinds on %s, no such module' % (name, k))
             snaps = mods[k]['snaps'] = {f: list(ks) for f, ks in mods[k].get('snaps', {}).items()}
             for f, kinds in faces.items(): snaps.setdefault(f, []).extend(x for x in kinds if x not in snaps.get(f, []))
+    for name, m in families():   # a family's FITS_CUTS = {module: [variants]}: more cuts of another family's module (its parts
+        for k, vs in getattr(m, 'FITS_CUTS', {}).items():   # measured on the same head, say)
+            if k not in mods: raise SystemExit('ship_modules: %s adds cuts to %s, no such module' % (name, k))
+            ids = {v.get('id') for v in mods[k].get('variants', [])}
+            for v in vs:
+                if v.get('id') in ids: raise SystemExit('ship_modules: %s cut %s twice' % (k, v.get('id')))
+                mods[k]['variants'] = list(mods[k].get('variants', [])) + [v]
     return mods
 
 def showcases():   # the families' SHOWCASES = {name: assembly}: their parts fitted to a ship, to see them on the test pad

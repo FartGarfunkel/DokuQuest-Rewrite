@@ -219,3 +219,69 @@ the shared nozzle, plume, petal, loft and cage pieces in `engine_bits.h`):
   covers and seals its cells.
 - **Left**: the reference's dense greebles round the bells (ours: petals and a skirt), its curved plate wings (ours are
   flat facets), its smooth single-pod engines and the ducted-fan plate.
+
+## 8. Measured modules: one mesh inside and out (from 2026-12-01)
+
+The owner's ruling: a module is not built from blocks. Like the reference's modules, each is **one low-poly mesh inside
+and out** (its room's walls, ceiling, frames and glass are the mesh's inner faces, at any angle; its outside the outer
+faces), and blocks stay only as what the game needs underneath, never drawn: the **deck** you stand on and build on
+(blocks, benches, work tables, storage, machines: a customised ship is a mobile base) and an invisible volume of cells for
+**collision and air**. The same builder serves any module with a room: cockpits now, then habs, corridors, hangars, a
+station's decks, a derelict's.
+
+- **Measured, not impressed.** Each module is sliced across its length at a dozen stations (the study's section
+  slices), each section fitted as five points a side (the keel's corner, the glass's sill, the waist, the glass's head,
+  the roof's corner) for the outside and again for the room; per interval, which facets are glass; the details (spines,
+  skids, pods, balls, bumpers, lamps) as boxes and caps with their measured places; the whole outside's side, top and
+  front silhouettes binned a quarter metre. All of it numbers in `tools/port/ship_parts/<family>.py` (our measurements,
+  never mesh copies).
+- **One scale for every module: 7/6 blocks a metre.** The reference's 6 m room cell is then 7 blocks (modules join on
+  whole blocks), its 2.8 m clear room 3.3 blocks over our one-block deck (three cells of air for a player 1.8 tall, a
+  little headroom over them), its proportions kept.
+- **The shape** (`src/gen/module_shape.h`, its "shape" param): the stations, the floor's height (our deck's top), where
+  the flange is (where the next module joins), the bulkhead's depth and a round doorway through it. Between stations
+  every point runs straight.
+- **The mesh** (`src/assets/ship_parts/module_mesh.h`): the outer facets in plates a cell at a time, glass facets as
+  panes seen through from both sides (a hull material of its own, drawn blended after the rest) in thin frames (along
+  every edge where glass meets plate, across at chosen stations, mullions down the windscreen); inside, the room's
+  facets in the rooms' own pictures (the carbon deck, plated walls under timber, the ceiling's panels), the wall's
+  thickness round every window, a light run down the ceiling and cool light along the windows' sills, the bulkhead's
+  face and the doorway's short tunnel with a lit ring. The hull layer lights the inner faces by the room's own light.
+- **The cells** (the template op `shape`, `src/gen/ship_shell.h`): the room's air (a cell whose box, less a fifth of a
+  block round its sides, is inside the room; a doorway's cells by their middles), round it the solid cells: under glass
+  `sk_glass_cell` (the daylight let in), elsewhere `sk_hull_cell` (light-tight), both never drawn, unbreakable and fixed
+  (the module is changed by changing modules), closing the room to the skin; the deck under the room; the bulkhead across
+  the flange's outline but the doorway. Under sloped glass the cells are simply solid.
+- **Proof** (`tools/test_ship_parts`): each measured module's side, top and front silhouettes within a quarter block of
+  the reference's (each bin's extremes from the triangles' corners and edge crossings, both sides the same way); its air
+  inside its room, a deck under every cell you stand in, sealed round, cells under its glass, its doorway walked
+  through. Overlay sheets (ours over the reference's from the side, top, front and front quarter) are made in the study.
+- **cockpit_d** (the owner's pick, the scout's nose): a low wedge of a bridge 6.1 m across its back, 3.0 m tall, a raked
+  windscreen in three panes from 3.4 m to its nose's lip, a big triangle of glass each side from 1.85 m, a round doorway
+  1.18 m in radius at its back; its bridge five cells wide and three high at its back, two under the windscreen; the
+  captain's seat where the reference's pilot sits, the helm before it, the deck under the windscreen left clear.
+- **The body** (2026-12-02): the reference's room cores measured the same way (`tools/port/ship_measure.py`: one section for
+  both, its 1x2 and 1x1 cores' outsides with their side walls': 6.04 m across, the flank straight from 0.12 m to 2.78 m, a
+  deep chamfer in to the roof at 3.04 m, a small one down to the keel at -0.1 m with two rails under it; the room an octagon
+  over a floor at 0.13 m, 5 cells wide and 3 high at 7/6). `hab_core` (12 m, 14 blocks) and `engine_room` (6 m, 7 blocks)
+  are each one mesh inside and out (`src/assets/ship_parts/habs.cpp`, `engines.cpp`), their outsides the reference's ring
+  in the kit's language (`ringOutside` in `module_mesh.h`: the flanks' plate columns and the shoulders' plates where the
+  shape leaves its flanks and chamfers open, raised frame rings at 0, 6 and 12 m, V grooves every 1.5 m across the roof
+  and keel, hatch plates on the roof, the rails), timber ribs inside at the frames and beams at the grooves. The hab is
+  open at both ends (its neighbours' bulkheads close its room); its big octagonal doorway near its back in the port flank
+  (the owner's shots: just before the engines), a flat bay inside where the room's curved wall gives way to it, the ramp
+  hinged under its sill. The engine room's bulkhead has the cockpit's round doorway; behind its closed stern the kit's
+  housing. The cowl is a mount (`cowl_raked`, kind `cowl` on an engine section's top): the reference's raked structural
+  piece's top profile (0.5 m rising to 3.0 m over 6 m), its rise drawn to the owner's shots at 0.55 of the piece's (the
+  full piece would stand the stern twice the body's height), wide enough to overhang the stacks. Lamps in these rooms are
+  invisible cells in the ceiling's row giving light (`tools/port/ship_lamp_cells.py`); the meshes draw the light runs.
+  Proved like the nose: silhouettes within a quarter block, cells sealed with a deck under every standing cell.
+- **cockpit_c9** (the alternative nose the owner may pick over d): the reference's cockpit c9 measured the same way (its
+  head and its sides piece sliced at 16 stations, the cabin's sections where measured, the silhouettes binned a quarter
+  metre): a narrow faceted head 3.2 m across with a ridge 3 m up, glass up the roof's chamfers and over the ridge from
+  2 m and a glass bubble of a nose from 4.5 m, a keel pod under the cabin; the sides piece's blocks either side of the
+  head's back with a round intake facing forward, stepping down to tails, pipes along the head's flanks, louvres, masts.
+  Its cabin is the reference's single-pilot one, three cells wide and two high (the floor rising into the nose), so the
+  design `scout_c9` (the same spine and mounts) keeps only the seat, the computer and its monitor, the status kiosk and
+  the holo panel on the bridge, the crew seat and the locker in the cabin's fore end.
+

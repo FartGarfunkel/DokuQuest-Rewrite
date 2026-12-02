@@ -1,5 +1,6 @@
 // sim/ship_modules.cpp — see ship_modules.h.
 #include "sim/ship_modules.h"
+#include "sim/ship.h"
 #include "common/seeds.h"
 #include <algorithm>
 #include <mutex>
@@ -173,6 +174,35 @@ std::map<std::string, float> shipAssemblyStats(const ShipAssembly& a) {
   std::map<std::string, float> s;
   for (auto* L : {&a.spine, &a.mounts}) for (const PlacedModule& m : *L) for (auto& [k, v] : m.def->stats) s[k] += v;
   return s;
+}
+
+namespace {
+float statOf(const std::map<std::string, float>& s, const char* k) { auto it = s.find(k); return it == s.end() ? 0.f : it->second; }
+// the scout's sums: the measure (its tank SHIP_FUEL_MAX cells, its cruise as the charts give it)
+const std::map<std::string, float>& scoutStats() {
+  static const std::map<std::string, float> S = [] { ShipAssembly A; return shipAssembly("scout", 0, A) ? shipAssemblyStats(A) : std::map<std::string, float>(); }();
+  return S;
+}
+}
+int shipTankCells(const ShipAssembly& a) {
+  const float base = statOf(scoutStats(), "fuel"), f = statOf(shipAssemblyStats(a), "fuel");
+  if (base <= 0) return SHIP_FUEL_MAX;
+  return std::clamp((int)std::lround(SHIP_FUEL_MAX * f / base), SHIP_FUEL_RESERVE, SHIP_FUEL_MAX * 3);
+}
+namespace {
+float againstScout(const ShipAssembly& a, const char* k, float lo, float hi) {
+  const float base = statOf(scoutStats(), k), v = statOf(shipAssemblyStats(a), k);
+  return base > 0 ? std::clamp(v / base, lo, hi) : 1.f;
+}
+}
+float shipScanScale(const ShipAssembly& a) { return againstScout(a, "scan", 0.25f, 6.f); }
+float shipShieldPoints(const ShipAssembly& a) { return statOf(shipAssemblyStats(a), "shield"); }
+float shipAgilityScale(const ShipAssembly& a) { return againstScout(a, "agility", 0.25f, 4.f); }
+float shipJumpScale(const ShipAssembly& a) { return againstScout(a, "jump", 0.f, 8.f); }
+float shipCruiseScale(const ShipAssembly& a) {
+  const float base = statOf(scoutStats(), "speed"), v = statOf(shipAssemblyStats(a), "speed");
+  if (base <= 0) return 1.f;
+  return std::clamp(base / std::max(0.05f, v), 0.4f, 3.f);   // (a ship with no drive at all still crawls along: three times as long)
 }
 
 } // namespace dq

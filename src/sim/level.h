@@ -147,6 +147,10 @@ void registerLevelSystem(LevelSystemFactory f);   // added to every level when i
 
 // the world's ship design (gen/ship_designs.cpp), chosen the first time it's asked for and kept in the level's data
 std::string shipDesignOf(Level& lv);
+// the same from a save's record with no world open (the title's view of your ship: render/menu_scene.cpp): its level.json
+// and its folder (a copy of the record: what it notes stays there)
+std::string shipDesignOfInfo(LevelInfo& info, const fs::path& folder);
+json shipCutsOfInfo(LevelInfo& info, const fs::path& folder);
 // the far worlds this save keeps on their land from before the planet records (gen/space_bodies.h setFarLandVersions):
 // its note ("farLand" in its data) when it has one, else (a save from before the note) every far world whose realm the
 // save already holds, at version 1. A new world's note is empty: every far world it visits rolls from its record.

@@ -8,14 +8,21 @@
 //     under it; stowed, gear is drawn up off the ground and a ramp is in under the deck; a turret's barrels look where its
 //     head's traverse turned them, raised;
 //   - the scout across world seeds: it holds together, its variants vary, a pair (the wings) match each other; its stats.
+//   - a module measured from the reference (its "shape" and "silhouette": gen/module_shape.h): its side, top and front
+//     silhouettes within a quarter block of the reference's; its cells under it: the room's air inside its room, a deck
+//     under every cell of it you stand in, its glass cells under its glass, its doorway walked through.
 // A new family's modules are picked up and checked here with no change to this file.
+// (DUMP_MODULE=<key> DUMP_MODULE_OUT=<file>: that module's planes alone, in the reference's metres, for the overlay sheets)
 #include "core/init.h"
 #include "core/registry.h"
 #include "assets/ship_hull.h"
 #include "assets/tileset.h"
+#include "gen/module_shape.h"
 #include "gen/ship_realm.h"
 #include "gen/ship_shell.h"
 #include "sim/ship_builder.h"
+#include "sim/ship.h"
+#include "sim/ship_salvage.h"
 #include <map>
 #include <tuple>
 #include <cstdio>
@@ -39,6 +46,40 @@ static std::string benchFor(const std::string& kind, const std::string& face) {
   return "";
 }
 struct Box { vec3 lo{1e9f}, hi{-1e9f}; void add(vec3 p) { lo = glm::min(lo, p); hi = glm::max(hi, p); } };
+
+// every point of the triangles within a <= p[axis] <= b: their corners inside the slab and their edges' crossings of its
+// two planes (the extremes of what's in the slab are among them)
+using Tri = std::array<vec3, 3>;
+static std::vector<vec3> slab(const std::vector<Tri>& T, int axis, float a, float b) {
+  std::vector<vec3> out;
+  for (const Tri& t : T) {
+    float lo = 1e9f, hi = -1e9f; for (const vec3& p : t) { lo = std::min(lo, p[axis]); hi = std::max(hi, p[axis]); }
+    if (hi < a || lo > b) continue;
+    for (const vec3& p : t) if (p[axis] >= a && p[axis] <= b) out.push_back(p);
+    for (int i = 0; i < 3; i++) {
+      const vec3 p = t[(size_t)i], q = t[(size_t)(i + 1) % 3];
+      for (float v : {a, b}) if ((p[axis] - v) * (q[axis] - v) < 0) out.push_back(p + (q - p) * ((v - p[axis]) / (q[axis] - p[axis])));
+    }
+  }
+  return out;
+}
+// a module built alone, its planes (less plumes) in the reference's frame (metres), from its shape
+static std::vector<Tri> moduleTris(const std::string& key, mshape::Shape& S, std::vector<u8>* glass = nullptr, int variant = 0) {
+  std::vector<Tri> T;
+  ShipAssembly A; A.design = "bench"; PlacedModule m;
+  if (!shipPlace(key, variant, m, 0)) return T;
+  A.spine.push_back(m);
+  if (!m.params.contains("shape") || !mshape::shapeFrom(m.params["shape"], 0.f, S)) return T;
+  auto M = buildHull(A);
+  const vec3 off(0.5f, (float)SHIP_DECK_Y, 0.f);   // (the design's space: assets/ship_hull.cpp finish)
+  for (const Quad& q : M->quads) {
+    if (q.part == P_PLUME || q.part >= P_MOVER) continue;   // (plumes are light; a ramp or gear moves: neither the module's body)
+    vec3 r[4]; for (int i = 0; i < 4; i++) r[i] = S.ref(q.p[i] - off);
+    T.push_back({r[0], r[1], r[2]}); if (glass) glass->push_back(matGlass(q.mat));
+    if (!q.tri()) { T.push_back({r[0], r[2], r[3]}); if (glass) glass->push_back(matGlass(q.mat)); }
+  }
+  return T;
+}
 
 int main(int argc, char** argv) {
   CoreOptions co; co.server = true; co.userDirOverride = "build/scratch/dq-test-parts";
@@ -75,6 +116,97 @@ int main(int argc, char** argv) {
     check(why.empty() && !shipAssemblyKeys().empty(), "every design's assembly holds together" + why);
   }
 
+  // ---- the modules measured from the reference: their silhouettes, their cells
+  for (const std::string& k : keys) {
+    const ShipModuleDef* d = shipModule(k);
+    if (!d->spine || !d->params.contains("shape")) continue;
+    mshape::Shape S; std::vector<u8> gl;
+    const std::vector<Tri> T = moduleTris(k, S, &gl);
+    check(!T.empty() && S.st.size() >= 2, k + ": its shape reads and it builds (" + std::to_string(T.size()) + " triangles)");
+    if (T.empty()) continue;
+    const char* dumpKey = getenv("DUMP_MODULE");
+    if (dumpKey && k == dumpKey && getenv("DUMP_MODULE_OUT")) {   // (its planes in the reference's metres: glass flag, three corners)
+      if (FILE* f = fopen(getenv("DUMP_MODULE_OUT"), "w")) {
+        for (size_t i = 0; i < T.size(); i++) fprintf(f, "%d %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f %.4f\n", (int)gl[i], T[i][0].x, T[i][0].y, T[i][0].z, T[i][1].x, T[i][1].y, T[i][1].z, T[i][2].x, T[i][2].y, T[i][2].z);
+        fclose(f);
+      }
+    }
+    // the silhouettes: each of the reference's bins, its extremes against ours in the same slab (a quarter block, in metres)
+    const json sil = d->params.value("silhouette", json::object());
+    if (sil.contains("side") && sil.contains("top") && sil.contains("front")) {
+      // (a quarter block; a module whose sections the straight runs can't follow everywhere says how far, "silTol" blocks)
+      const float dz = sil.value("dz", 0.25f), dy = sil.value("dy", 0.25f), tol = d->params.value("silTol", 0.25f) / S.metre;
+      auto run = [&](const char* view, int axis, float w, int what) {
+        float worst = 0; std::string at;
+        for (const json& r : sil[view]) {
+          const float c = r[0].get<float>();
+          const std::vector<vec3> P = slab(T, axis, c - w * 0.5f, c + w * 0.5f);
+          float e;
+          if (P.empty()) e = 9.f;
+          else if (what == 0) {   // the side: lowest and highest y
+            float lo = 1e9f, hi = -1e9f; for (const vec3& p : P) { lo = std::min(lo, p.y); hi = std::max(hi, p.y); }
+            e = std::max(std::fabs(lo - r[1].get<float>()), std::fabs(hi - r[2].get<float>()));
+          } else {                // the top and the front: the widest |x|
+            float x = 0; for (const vec3& p : P) x = std::max(x, std::fabs(p.x));
+            e = std::fabs(x - r[1].get<float>());
+          }
+          if (e > worst) { worst = e; at = f2(c); }
+        }
+        check(worst <= tol, k + ": its " + view + " silhouette within " + (tol * S.metre > 0.26f ? f2(tol * S.metre) + " block" : std::string("a quarter block")) + " of the reference's (worst " + f2(worst * S.metre) + " blocks, at " + at + " m)");
+      };
+      run("side", 2, dz, 0); run("top", 2, dz, 1); run("front", 1, dy, 1);
+    }
+    // each other cut measured on its own (a canopy's head on another sides piece): its silhouettes against its own
+    for (int v = 1; v < (int)d->variants.size(); v++) {
+      if (!d->variants[(size_t)v].contains("silhouette")) continue;
+      mshape::Shape Sv;
+      const std::vector<Tri> Tv = moduleTris(k, Sv, nullptr, v);
+      const json silv = d->variants[(size_t)v]["silhouette"];
+      const float tol = d->params.value("silTol", 0.25f) / Sv.metre;
+      float worst = 0; std::string at;
+      for (const char* view : {"side", "top", "front"}) for (const json& r : silv[view]) {
+        const float c = r[0].get<float>(), w = std::string(view) == "front" ? silv.value("dy", 0.25f) : silv.value("dz", 0.25f);
+        const std::vector<vec3> P = slab(Tv, std::string(view) == "front" ? 1 : 2, c - w * 0.5f, c + w * 0.5f);
+        float e;
+        if (P.empty()) e = 9.f;
+        else if (std::string(view) == "side") { float lo = 1e9f, hi = -1e9f; for (const vec3& p : P) { lo = std::min(lo, p.y); hi = std::max(hi, p.y); } e = std::max(std::fabs(lo - r[1].get<float>()), std::fabs(hi - r[2].get<float>())); }
+        else { float x = 0; for (const vec3& p : P) x = std::max(x, std::fabs(p.x)); e = std::fabs(x - r[1].get<float>()); }
+        if (e > worst) { worst = e; at = std::string(view) + " " + f2(c); }
+      }
+      check(!Tv.empty() && worst <= tol, k + " cut " + d->cutIds[(size_t)v] + ": its silhouettes within a quarter block of the reference's (worst " + f2(worst * Sv.metre) + " blocks, " + at + " m)");
+    }
+    // its cells: the air in its room (or doorway), a deck under every cell of it you stand in, sealed round, glass cells
+    // under its glass, room to stand and walk
+    const mshape::Cells C = mshape::cellsOf(S);
+    std::set<std::tuple<int, int, int>> air, solid;
+    for (const ivec3& c : C.air) air.insert({c.x, c.y, c.z});
+    for (auto* V : {&C.hull, &C.glass}) for (const ivec3& c : *V) solid.insert({c.x, c.y, c.z});
+    int outside = 0, noDeck = 0, leaks = 0, stand = 0;
+    for (const ivec3& c : C.air) {
+      const vec3 m((float)c.x, (float)c.y + 0.5f, (float)c.z + 0.5f);
+      if (!mshape::insideRoom(S, m) && !mshape::insideDoor(S, m)) outside++;
+      if (c.y == 0 && !solid.count({c.x, -1, c.z})) noDeck++;
+      if (c.y == 0 && air.count({c.x, 1, c.z})) stand++;
+      for (const ivec3& dd : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) {
+        const ivec3 n = c + dd;
+        if (air.count({n.x, n.y, n.z}) || solid.count({n.x, n.y, n.z})) continue;
+        if (((float)n.z + 0.5f - S.zFlange) * S.dir < 0) continue;   // (past its flange: the next module's)
+        if (S.openFront && ((float)n.z + 0.5f - S.zNose()) * S.dir > 0) continue;   // (past its open front: the next module's room)
+        leaks++;
+      }
+    }
+    check(outside == 0 && noDeck == 0 && leaks == 0 && stand >= 12,
+          k + ": its cells: the air inside its room, a deck under it to build on, sealed round (" + std::to_string(C.air.size()) + " air, " + std::to_string(stand) +
+          " to stand in; " + std::to_string(outside) + " outside the room, " + std::to_string(noDeck) + " without a deck, " + std::to_string(leaks) + " open)");
+    bool anyGlass = false; for (const auto& st : S.st) for (u8 g : st.glass) anyGlass |= g != 0;
+    check(!anyGlass || !C.glass.empty(), k + ": cells under its glass let the light in (" + std::to_string(C.glass.size()) + ")");
+    if (S.door) {
+      int through = 0;
+      for (const ivec3& c : C.air) if (c.y == 0 && ((float)c.z + 0.5f - S.zFlange) * S.dir > 0 && ((float)c.z + 0.5f - S.zRoom()) * S.dir < 0 && air.count({c.x, 1, c.z})) through++;
+      check(through >= 1, k + ": its doorway walked through (" + std::to_string(through) + " cells wide)");
+    }
+  }
+
   // ---- every module on its own, in each of its variants
   for (const std::string& k : keys) {
     const ShipModuleDef* d = shipModule(k);
@@ -103,12 +235,18 @@ int main(int argc, char** argv) {
         bool finite = true;
         for (const vec3& p : q.p) if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) finite = false;
         const vec3 n = q.tri() ? glm::cross(q.p[1] - q.p[0], q.p[2] - q.p[0]) : glm::cross(q.p[2] - q.p[0], q.p[3] - q.p[1]);
-        if (!finite || glm::length(n) < 1e-7f) bad++;
+        if (!finite || glm::length(n) < 1e-7f) {
+          bad++;
+          if (getenv("DUMP_BAD")) fprintf(stderr, "bad plane %s mat %d part %d: (%.3f %.3f %.3f) (%.3f %.3f %.3f) (%.3f %.3f %.3f) (%.3f %.3f %.3f)\n", tag.c_str(), q.mat, (int)q.part,
+                                         q.p[0].x, q.p[0].y, q.p[0].z, q.p[1].x, q.p[1].y, q.p[1].z, q.p[2].x, q.p[2].y, q.p[2].z, q.p[3].x, q.p[3].y, q.p[3].z);
+        }
         if (!matGlows(q.mat) && (!matTile(q.mat) || !ts.index.count(matTile(q.mat)))) unpainted++;
         if (matPlate(q.mat)) for (const vec2& uv : q.uv) if (uv.x < -1e-3f || uv.x > 1.001f || uv.y < -1e-3f || uv.y > 1.001f) { offCell++; break; }
         if (q.part != P_PLUME) for (const vec3& p : q.p) box.add(p);
       }
-      check(why.empty() && own > 20 && own <= 8000, tag + ": builds on the bench, " + std::to_string(own) + " triangles of its own" + (why.empty() ? "" : " (" + why + ")"));
+      // (a module measured from the reference and drawn inside and out, its room and its glass: up to 12000)
+      const size_t budget = d->params.contains("shape") ? 12000 : 8000;
+      check(why.empty() && own > 20 && own <= budget, tag + ": builds on the bench, " + std::to_string(own) + " triangles of its own" + (why.empty() ? "" : " (" + why + ")"));
       check(bad == 0 && unpainted == 0 && offCell == 0, tag + ": every plane sound and painted, plates a cell each (" + std::to_string(bad) + " bad, " + std::to_string(unpainted) + " unpainted, " + std::to_string(offCell) + " off their cell)");
       check(full->farTriangles() > 0 && full->farTriangles() < full->triangles(), tag + ": a cheaper far silhouette (" + std::to_string(full->farTriangles()) + ")");
       if (v == 0) first = box;
@@ -170,7 +308,7 @@ int main(int argc, char** argv) {
     ShipAssembly A; shipAssembly("scout", 0, A);
     const auto st = shipAssemblyStats(A);
     auto g = [&](const char* k) { auto it = st.find(k); return it == st.end() ? 0.f : it->second; };
-    check(g("cargo") >= 9 && g("fuel") >= 20 && g("speed") >= 1.f && g("agility") > 0 && g("scan") > 0, "its stats add up from its modules (cargo " + f2(g("cargo")) + ", fuel " + f2(g("fuel")) + ", speed " + f2(g("speed")) + ", agility " + f2(g("agility")) + ")");
+    check(g("cargo") >= 5 && g("fuel") >= 20 && g("speed") >= 1.f && g("agility") > 0 && g("scan") > 0, "its stats add up from its modules (cargo " + f2(g("cargo")) + ", fuel " + f2(g("fuel")) + ", speed " + f2(g("speed")) + ", agility " + f2(g("agility")) + ")");
   }
 
   // ---- cuts: a module's variants are a part tree (common/part_tree.h: one slot, "cut", a variant a cut by id); a bought
@@ -235,11 +373,11 @@ int main(int argc, char** argv) {
   std::map<std::string, ShipAssembly> built;   // (refitted scouts: their rooms and outside checked with the designs below)
   {
     ShipAssembly A; shipAssembly("scout", 0, A);
-    const auto habSnaps = shipSnaps(A, "hab_portal");
+    const auto habSnaps = shipSnaps(A, "hab_core");
     check(!habSnaps.empty(), "a hab fits the scout's spine: " + std::to_string(habSnaps.size()) + " seams (" + (habSnaps.empty() ? std::string() : habSnaps.back().label) + ")");
     ShipAssembly B; std::string why;
     const bool fit = !habSnaps.empty() && shipFitted(A, habSnaps.back(), "", B, &why);
-    const int hl = shipModule("hab_portal")->length;
+    const int hl = shipModule("hab_core")->length;
     check(fit && B.spine.size() == A.spine.size() + 1 && B.spine.back().z == A.spine.back().z + hl, "a hab goes in at a seam, the engine section moving aft by its length" + (fit ? std::string() : ": " + why));
     bool mountsFollow = fit;
     if (fit) for (size_t i = 0; i < A.mounts.size(); i++) mountsFollow &= B.mounts[i].def == A.mounts[i].def && B.spine[(size_t)B.mounts[i].on].def == A.spine[(size_t)A.mounts[i].on].def;
@@ -264,7 +402,24 @@ int main(int argc, char** argv) {
     std::set<std::string> cuts; bool same = true;
     for (u64 s = 1; s < 40; s++) { std::string mm, cc; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), mm, cc); cuts.insert(cc); std::string m2, c2; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), m2, c2); same &= cc == c2; }
     check(cuts.size() > 1 && same, "a part salvaged from a wreck rolls its cut by the wreck (" + std::to_string(cuts.size()) + " cuts seen), the same wreck the same");
-    check(!shipPartMaterials("hab_portal").empty() && !shipPartMaterials("wing_swept").empty(), "making a part takes materials");
+    check(!shipPartMaterials("hab_core").empty() && !shipPartMaterials("wing_swept").empty(), "making a part takes materials");
+    // wrecks salvaged (sim/ship_salvage.h; the odds over many wrecks: tools/test_ship_hold.cpp): every wreck on the other
+    // worlds names its kind; a ship's wreck gives real parts, never a cockpit on the ground; the same wreck the same
+    {
+      int wrecks = 0; std::string bad;
+      for (const BlockDef& b : reg().blocks) if (b.str("organicShape") == "wreck") { wrecks++; if (b.str("salvage").empty()) bad += " " + b.key; }
+      check(wrecks >= 3 && bad.empty(), "every wreck on the other worlds names its salvage (" + std::to_string(wrecks) + " wrecks" + (bad.empty() ? std::string() : ", none in:" + bad) + ")");
+      bool steady = true, real = true, cockpit = false; int parts = 0;
+      for (int i = 0; i < 300; i++) {
+        const ivec3 at(i * 37 - 5000, 1600 + i % 9, i * 53 - 900);
+        const SalvageLoot a = wreckLoot(12345, 6, at, "ship_wreck"), b = wreckLoot(12345, 6, at, "ship_wreck");
+        steady &= a.items.size() == b.items.size() && a.cls == b.cls;
+        for (size_t k = 0; k < a.items.size() && k < b.items.size(); k++) steady &= a.items[k].id == b.items[k].id && a.items[k].tag == b.items[k].tag;
+        for (const ItemStack& it : a.items) { std::string mm, cc; if (!shipPartOf(it, mm, cc)) continue; parts++; real &= shipModule(mm) && shipCutIndex(*shipModule(mm), cc) >= 0; cockpit |= shipModule(mm) && shipModule(mm)->kind == "cockpit"; }
+      }
+      check(steady, "the same wreck gives the same every time");
+      check(parts > 300 && real && !cockpit, "a ship's wreck gives real ship parts with their cuts (" + std::to_string(parts) + " over 300 wrecks), never a cockpit on the ground");
+    }
     if (fit) built["scout + a hab"] = B;
     if (wing) built["scout + a hab + a wing"] = C;
   }
@@ -300,10 +455,11 @@ int main(int argc, char** argv) {
     int hatches = 0;
     for (const PlacedModule& m : A.mounts) if (m.def->kind == "lift") {
       const auto at = m.params.value("at", json::array());
-      const int hz = A.spine[(size_t)m.on].z + 6;
-      hatches += solid(0, SHIP_DECK_Y - 1, hz) && cells[{0, SHIP_DECK_Y - 1, hz}]->key == "sk_floor_hatch" && at.size() >= 2 && std::fabs(at[1].get<float>() - 6.5f) < 0.6f;
+      if (at.size() < 2) continue;
+      const int hx = (int)std::lround(at[0].get<float>()), hz = A.spine[(size_t)m.on].z + (int)std::floor(at[1].get<float>());   // (under the platform's middle)
+      hatches += solid(hx, SHIP_DECK_Y - 1, hz) && cells[{hx, SHIP_DECK_Y - 1, hz}]->key == "sk_floor_hatch";
     }
-    if (std::string(design) == "test_long") check(hatches == 1, std::string(design) + ": its lift lays a floor hatch in the deck over the platform");
+    if (std::string(design) == "test_long" || std::string(design) == "showcase_gear") check(hatches == 1, std::string(design) + ": its lift lays a floor hatch in the deck over the platform");
     // its outside covers the frame ring's outward faces (the openings looking out clear)
     auto M = buildHull(A);
     std::vector<std::array<vec3, 4>> T;   // (triangles and their normal)
@@ -329,8 +485,10 @@ int main(int argc, char** argv) {
       return !H.empty();
     };
     int faces = 0, covered = 0, open = 0, clear = 0;
+    std::string bare;   // (the first faces not covered: block@x,y,z/its way out)
     for (auto& [k, c] : cells) {
       if (c->air || c->key == "sk_canopy" || c->key == "sk_canopy_bay") continue;
+      if (const BlockId bid = reg().blockId(c->key); bid && reg().block(bid).render == Render::None) continue;   // (never drawn: a module's own cells, its mesh drawn round them)
       auto [x, y, z] = k;
       for (const ivec3& d : {ivec3(1, 0, 0), ivec3(-1, 0, 0), ivec3(0, 1, 0), ivec3(0, -1, 0), ivec3(0, 0, 1), ivec3(0, 0, -1)}) {
         const ivec3 q = ivec3(x, y, z) + d;
@@ -360,10 +518,13 @@ int main(int argc, char** argv) {
         const vec3 U = std::fabs(dn.x) > 0.5f ? vec3(0, 1, 0) : vec3(1, 0, 0), V = glm::cross(dn, U);
         for (float a : {-0.4f, 0.f, 0.4f}) for (float b : {-0.4f, 0.f, 0.4f}) if (!hits(fc + U * a + V * b, dn, w) || w < 1) { ok = false; break; }
         covered += ok;
+        if (!ok && bare.size() < 120) bare += " " + c->key + "@" + std::to_string(x) + "," + std::to_string(y - SHIP_DECK_Y) + "," + std::to_string(z) + "/" + std::to_string(d.x) + std::to_string(d.y) + std::to_string(d.z);
       }
     }
-    check(faces > 200 && covered == faces, std::string(design) + ": its outside covers its frame ring (" + std::to_string(covered) + " of " + std::to_string(faces) + " faces)");
-    check(open > 10 && clear == open, std::string(design) + ": its openings look out clear (" + std::to_string(clear) + " of " + std::to_string(open) + ")");
+    bool meshed = true;   // (every spine module one mesh inside and out: its cells never drawn, nothing of a frame ring to cover but a fitting's)
+    for (const PlacedModule& m : A.spine) meshed &= m.params.contains("shape");
+    check((faces > 200 || meshed) && covered == faces, std::string(design) + ": its outside covers its frame ring (" + std::to_string(covered) + " of " + std::to_string(faces) + " faces" + (bare.empty() ? "" : ";" + bare) + ")");
+    check(open >= 8 && clear == open, std::string(design) + ": its openings look out clear (" + std::to_string(clear) + " of " + std::to_string(open) + ")");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

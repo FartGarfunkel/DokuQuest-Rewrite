@@ -8,6 +8,8 @@
 #include "ui/theme.h"
 #include "assets/font_files.h"
 #include "ui/layout_check.h"
+#include <imgui_internal.h>
+#include <algorithm>
 #include <cstdio>
 #include <map>
 #include "ui/osk.h"
@@ -269,7 +271,7 @@ void bookUiSetRect(vec2 lo, vec2 hi) { g_lo = lo; g_hi = hi; g_rect = hi.x - lo.
 // shadow, the glass's own deep blue). Coloured things (hearts, bars, the amber accents, the glass's own blues and
 // cyans) and pictures (items, icons, the map) are left as they are. Screens that draw their own glass (ui/theme.h
 // glassPanel, glassKey) pass through it untouched.
-static void glassOnTablet(ImDrawData* dd, ImVec2 white, float z) {
+static void glassOnTablet(ImDrawData* dd, ImVec2 white, float z, const std::vector<const ImDrawList*>* only = nullptr) {
   struct HSL { float h, s, l; };
   auto hsl = [](ImU32 c) {
     const float r = (c & 255) / 255.f, g = (c >> 8 & 255) / 255.f, b = (c >> 16 & 255) / 255.f;
@@ -298,6 +300,7 @@ static void glassOnTablet(ImDrawData* dd, ImVec2 white, float z) {
     return ((u64)(u32)std::lround(a.uv.x * 65535.f) << 48) ^ ((u64)(u32)std::lround(a.uv.y * 65535.f) << 32) ^ ((u64)(u32)std::lround(b.uv.x * 65535.f) << 16) ^ (u64)(u32)std::lround(b.uv.y * 65535.f);
   };
   for (ImDrawList* dl : dd->CmdLists) {
+    if (only && std::find(only->begin(), only->end(), dl) == only->end()) continue;   // (a flat menu's own windows only)
     ImDrawVert* V = dl->VtxBuffer.Data;
     const ImDrawIdx* I = dl->IdxBuffer.Data;
     std::vector<char> done(dl->VtxBuffer.Size, 0);
@@ -350,6 +353,18 @@ static void glassOnTablet(ImDrawData* dd, ImVec2 white, float z) {
       }
     }
   }
+}
+
+int bookUiWindowsBegun() { return GImGui ? GImGui->WindowsActiveCount : 0; }
+void bookUiGlassOver(ImDrawData* dd, const std::vector<std::pair<int, int>>& spans) {
+  if (!dd || spans.empty()) return;
+  ImGuiContext& g = *GImGui;
+  std::vector<const ImDrawList*> lists;
+  for (ImGuiWindow* w : g.Windows) {
+    if (!w || !w->DrawList || w->LastFrameActive != g.FrameCount) continue;
+    for (auto& [s0, s1] : spans) if (w->BeginOrderWithinContext >= s0 && w->BeginOrderWithinContext < s1) { lists.push_back(w->DrawList); break; }
+  }
+  if (!lists.empty()) glassOnTablet(dd, ImGui::GetIO().Fonts->TexUvWhitePixel, ui::Z(), &lists);
 }
 
 void drawStationBag(App& a, int padCur);

@@ -38,10 +38,13 @@ enum Mat : u8 {
   M_COUNT };
 // a family's own picture or glow, added at run time (its id from M_COUNT up; the same tile and kind give the same id): a
 // plate picture (laid a cell at a time), a fill (by position), or a glow (unlit, `colour`). Call it from a builder.
-enum MatKind : u8 { MK_PLATE, MK_FILL, MK_GLOW };
+// MK_GLASS: a pane seen through (drawn blended after the rest, both its faces, `colour` its tint; its picture only its
+// sheen's place), the glass of a module's own windows (gen/module_shape.h)
+enum MatKind : u8 { MK_PLATE, MK_FILL, MK_GLOW, MK_GLASS };
 int registerHullMaterial(const std::string& tile, u32 colour, MatKind kind);
 int hullMaterialCount();       // M_COUNT and the families' own
 bool matGlows(int m);          // unlit (a plume too)
+bool matGlass(int m);          // a pane seen through
 bool matPlate(int m);          // a plate picture (laid a cell at a time)
 const char* matTile(int m);    // its picture's tile (null: a glow or a plume)
 u32 matColour(int m);          // a glow's colour; a picture's mean, for a pack without the picture (r | g << 8 | b << 16)
@@ -157,7 +160,8 @@ void canopy(Builder& b, const CanopySpec& c);
 // `proud` out of the flank, bevelled both sides; its reveal in to the room, a warm lit lip down the inner edge; a threshold
 // plate at the sill and the ramp's slot under it.
 struct DoorSpec { int side = -1; float x = 4.9f, xIn = 4.5f, a0 = -2.f, a1 = 2.f, y1 = 3.f, cutTop = 1.f, cutFoot = 0.3f, thick = 0.85f, proud = 0.35f;
-                  float yF0 = -0.6f, yF1 = 3.6f; };   // (the flank's foot and top: it leaves the frame's z span bare over them)
+                  float yF0 = -0.6f, yF1 = 3.6f;    // (the flank's foot and top: it leaves the frame's z span bare over them)
+                  float thickFoot = -1.f; };        // the frame's width under the sill (< 0: thick; a shallow hull under its deck: less)
 void doorway(Builder& b, const DoorSpec& d);
 
 // The ramp (its planes take the builder's part: a moving part), let down from a doorway's sill: hinged along z at (hinge), width w across the door, length L,

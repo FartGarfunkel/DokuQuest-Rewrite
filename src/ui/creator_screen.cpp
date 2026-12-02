@@ -5,7 +5,9 @@
 // choices, X a random pick for the row, Y the whole tab, LT / RT and the right stick turn and tilt the model, L3 shows the
 // body in its underwear, R3 the camera back, View (Back) undoes; B steps back to the first tab, then leaves (Start, the
 // pause button, leaves too). The mouse clicks a row's arrows or swatches, drags to turn and wheels to zoom; the
-// keyboard's arrows walk the rows, [ and ] the tabs, R a random row, U the underwear. The camera follows the tab (the
+// keyboard's arrows walk the rows, [ and ] the tabs, R a random row, U the underwear. A colour of your own by the pad: A on a
+// row of colours opens three bars under it (hue, strength, brightness): up / down pick a bar, left / right change it, A or B
+// closes them (the mouse keeps its picker at the row's end). B on the unsaved-changes question is "Keep editing". The camera follows the tab (the
 // whole body, or the head for Face and Hair, hats off so the hair shows).
 // Saves a version 2 character file (userDir()/characters/<name>.json; assets/char_creator.h) you can wear
 // (Settings::skin = "creator:<name>"), the clothes handed out as items the first time you play.
@@ -96,7 +98,8 @@ public:
 
   bool onBack(App& a) override {
     (void)a;
-    if (confirmLeave) { confirmLeave = false; return true; }
+    if (!padCol.empty()) { refocus = padCol; padCol.clear(); ui::playClick(); return true; }   // (the pad's colour bars: closed, the highlight back on their row)
+    if (confirmLeave) { confirmLeave = false; closeAsk = true; return true; }   // (the question: keep editing)
     if (tab != T_START && !ImGui::GetIO().WantTextInput) { setTab(T_START); return true; }   // (B walks back to the first tab, then leaves)
     if (dirty) { confirmLeave = true; return true; }
     return false;
@@ -179,6 +182,7 @@ public:
     if (leaveFor) { auto sc = std::move(leaveFor); leaveFor = nullptr; endWin(); a.pushScreen(std::move(sc)); return; }
     if (confirmLeave) ImGui::OpenPopup("Unsaved changes##cc");
     if (ImGui::BeginPopupModal("Unsaved changes##cc", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
+      if (closeAsk) { closeAsk = false; ImGui::CloseCurrentPopup(); }   // (B: keep editing)
       ImGui::Text("Save this character before leaving?");
       bool close = false;
       if (ImGui::Button("Save & close")) { save(a, false); close = true; }
@@ -206,7 +210,10 @@ private:
   std::string wornCape, wornCapeName;
 
   bool focusFirst = false;   // the next row drawn takes the pad's highlight (a new tab: its first row)
-  void setTab(int t) { if (t != tab) focusFirst = true; tab = t; }
+  bool closeAsk = false;     // B on the unsaved-changes question: close it (keep editing)
+  std::string padCol; int padBar = 0; float padHSV[3] = {0, 0, 0.5f};   // the pad's colour bars: under which row, which bar, the colour
+  std::string refocus;   // a row to take the pad's highlight back (ImGui's own B lets go of it)
+  void setTab(int t) { if (t != tab) { focusFirst = true; padCol.clear(); } tab = t; }
   // ---- what changes do
   void push() { undo.push_back(look); if (undo.size() > 100) undo.erase(undo.begin()); redo.clear(); }
   void doUndo() { if (undo.empty()) return; redo.push_back(look); look = undo.back(); undo.pop_back(); apply(); }
@@ -281,7 +288,7 @@ private:
   }
 
   // ---- rows: one focusable line each; left / right (the pad, the arrow keys, or the arrows' clicks) change it
-  struct RowAt { bool focused = false, hovered = false; int step = 0; ImVec2 a, b; bool clicked = false; };
+  struct RowAt { bool focused = false, hovered = false; int step = 0; ImVec2 a, b; bool clicked = false; ImGuiID id = 0; };
   RowAt rowFrame(const char* id, float lines = 1) {
     RowAt r;
     ImGui::PushID(id);
@@ -289,9 +296,11 @@ private:
     const float w = ImGui::GetContentRegionAvail().x;
     r.a = ImGui::GetCursorScreenPos(); r.b = ImVec2(r.a.x + w, r.a.y + h);
     if (focusFirst) { focusFirst = false; ImGui::SetKeyboardFocusHere(); ImGui::SetScrollHereY(0); }
+    else if (!refocus.empty() && refocus == id) { refocus.clear(); ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
     r.clicked = ImGui::Selectable((std::string("##") + id).c_str(), false, ImGuiSelectableFlags_AllowOverlap, ImVec2(w, h));   // (its name: the pad's tests find it)
     r.focused = ImGui::IsItemFocused(); r.hovered = ImGui::IsItemHovered();
     const ImGuiID iid = ImGui::GetItemID();
+    r.id = iid;
     ImGui::PopID();
     if (r.focused && ui::navVisible()) {
       for (ImGuiKey k : {ImGuiKey_GamepadDpadLeft, ImGuiKey_GamepadDpadRight, ImGuiKey_GamepadLStickLeft, ImGuiKey_GamepadLStickRight, ImGuiKey_LeftArrow, ImGuiKey_RightArrow, ImGuiKey_GamepadFaceLeft})
@@ -374,12 +383,68 @@ private:
     ImGui::SetCursorScreenPos(ImVec2(r.a.x, r.b.y + ImGui::GetStyle().ItemSpacing.y));
     ImGui::Dummy(ImVec2(0, 0));
     if (noneLabel && idx == 0 && r.hovered) ui::setTooltip("%s", noneLabel);
+    if (r.clicked && r.focused && app().input.usingPad()) {   // (A on the row: the pad's colour bars, or closed again)
+      if (padCol == lab) padCol.clear();
+      else {
+        padCol = lab; padBar = 0;
+        const ImVec4 c0 = hexCol(v.empty() ? "#808080" : v);
+        ImGui::ColorConvertRGBtoHSV(c0.x, c0.y, c0.z, padHSV[0], padHSV[1], padHSV[2]);
+        push();
+      }
+      ui::playClick();
+    }
+    if (padCol == lab && !r.focused && !ImGui::IsKeyDown(ImGuiKey_GamepadFaceRight) && !ImGui::IsKeyDown(ImGuiKey_Escape)) padCol.clear();   // (the highlight went elsewhere: closed; B's own letting go is the screen's to answer)
+    if (padCol == lab) { padColourBars(r, v, after); return; }
     int pick = clicked;
     if (r.step) pick = floormod((idx < 0 ? 0 : idx) + r.step, n);
     if (rollRow(r)) { if (!rollTab) push(); v = all[(size_t)(hash32((int)(t * 1000), n, idx, 7) % (u32)n)]; if (after) after(); apply(); return; }
     if (pick >= 0 && pick != idx) { push(); v = all[(size_t)pick]; if (after) after(); apply(); }
   }
   bool colourEditing = false;
+  // the pad's colour bars under a row of colours: hue, strength, brightness; up / down a bar (the keys kept from the
+  // highlight so it stays on the row), left / right change it (the row's own step), held for a run
+  void padColourBars(const RowAt& r, std::string& v, const std::function<void()>& after) {
+    for (ImGuiKey k : {ImGuiKey_GamepadDpadUp, ImGuiKey_GamepadDpadDown, ImGuiKey_GamepadLStickUp, ImGuiKey_GamepadLStickDown, ImGuiKey_UpArrow, ImGuiKey_DownArrow})
+      ImGui::SetKeyOwner(k, r.id);
+    const int dy = app().input.navStep().y;
+    if (dy) { padBar = clampv(padBar + (dy > 0 ? 1 : -1), 0, 2); ui::playClick(); }
+    if (r.step) {
+      float& c = padHSV[padBar];
+      c = padBar == 0 ? std::fmod(c + r.step / 36.f + 1.f, 1.f) : clampv(c + r.step * 0.05f, 0.f, 1.f);
+      float rgb[3]; ImGui::ColorConvertHSVtoRGB(padHSV[0], padHSV[1], padHSV[2], rgb[0], rgb[1], rgb[2]);
+      v = colHex(rgb); if (after) after(); apply();
+    }
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float z = ui::Z(), bh = std::round(ImGui::GetFrameHeight() * 0.7f), gap = std::round(5 * z), fh = ImGui::GetFontSize();
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    const float x0 = r.a.x + (r.b.x - r.a.x) * 0.42f, x1 = r.b.x - 6 * z;
+    static const char* const NAMES[3] = {"Hue", "Strength", "Brightness"};
+    const ImU32 txt = ImGui::GetColorU32(ImGuiCol_Text), dim = ImGui::GetColorU32(ImGuiCol_TextDisabled);
+    for (int b = 0; b < 3; b++) {
+      const float y0 = at.y + b * (bh + gap), y1 = y0 + bh;
+      dl->AddText(ImVec2(r.a.x + 14 * z, (y0 + y1) * 0.5f - fh * 0.5f), b == padBar ? txt : dim, NAMES[b]);
+      auto colAt = [&](float t) {
+        float h = padHSV[0], s = padHSV[1], vv = padHSV[2];
+        (b == 0 ? h : b == 1 ? s : vv) = t;
+        if (b == 0) { s = std::max(s, 0.6f); vv = std::max(vv, 0.6f); }   // (the hue bar shown bright enough to read)
+        float c[3]; ImGui::ColorConvertHSVtoRGB(h, s, vv, c[0], c[1], c[2]);
+        return ImGui::ColorConvertFloat4ToU32(ImVec4(c[0], c[1], c[2], 1));
+      };
+      const int seg = b == 0 ? 12 : 4;
+      for (int i = 0; i < seg; i++) {
+        const float t0 = (float)i / seg, t1 = (float)(i + 1) / seg;
+        const ImU32 c0 = colAt(t0), c1 = colAt(t1);
+        dl->AddRectFilledMultiColor(ImVec2(x0 + (x1 - x0) * t0, y0), ImVec2(x0 + (x1 - x0) * t1, y1), c0, c1, c1, c0);
+      }
+      dl->AddRect(ImVec2(x0, y0), ImVec2(x1, y1), b == padBar ? IM_COL32(170, 238, 255, 255) : IM_COL32(90, 180, 240, 150), 2 * z, 0, b == padBar ? 2 * z : z);
+      const float mx = x0 + (x1 - x0) * padHSV[b];
+      dl->AddRectFilled(ImVec2(mx - 1.5f * z, y0 - 2 * z), ImVec2(mx + 1.5f * z, y1 + 2 * z), IM_COL32(255, 255, 255, 255));
+      dl->AddRect(ImVec2(mx - 2.5f * z, y0 - 3 * z), ImVec2(mx + 2.5f * z, y1 + 3 * z), IM_COL32(0, 14, 34, 220), 0, 0, z);
+    }
+    const float hy = at.y + 3 * (bh + gap);
+    dl->AddText(ImVec2(r.a.x + 14 * z, hy), dim, "Up / down: a bar \xC2\xB7 left / right: change it \xC2\xB7 A or B: done");
+    ImGui::Dummy(ImVec2(0, 3 * (bh + gap) + fh + gap));
+  }
   // a slider in steps: left / right a step, a click or a drag along the bar
   void slider(const char* lab, float& v, float lo, float hi, int steps = 10) {
     RowAt r = rowFrame(lab);

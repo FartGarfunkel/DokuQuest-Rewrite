@@ -70,6 +70,17 @@ int shipCutIndex(const ShipModuleDef& d, const std::string& id);   // -1: no suc
 std::string shipAssemblyProblem(const ShipAssembly& a);
 // what the assembly adds up to (the modules' stats summed)
 std::map<std::string, float> shipAssemblyStats(const ShipAssembly& a);
+// what the sums drive (sim/ship.cpp), each against the scout's own (it keeps its numbers): the tank's cells once it's
+// mended ("fuel": the engines' tanks, SHIP_FUEL_MAX for the scout's, never under the reserve bay's), and the cruise's
+// seconds scaled ("speed": the drives' and thrusters' push; the scout's 1, a faster ship's less, a slower one's more)
+int shipTankCells(const ShipAssembly& a);
+float shipCruiseScale(const ShipAssembly& a);
+// and the rest, each against the scout's own (1: the scout's) or summed: the scanners' reach (scan), the shields' points
+// (shield), how it turns (agility), the jump drive's reach (jump: the galaxy's jumps read it; 1 the scout's)
+float shipScanScale(const ShipAssembly& a);
+float shipShieldPoints(const ShipAssembly& a);
+float shipAgilityScale(const ShipAssembly& a);
+float shipJumpScale(const ShipAssembly& a);
 // the pick before cuts were part trees: ships saved before keep the cuts it gave them (stored in their record once)
 int shipModuleVariant(const ShipModuleDef& d, i32 seed);
 // a module placed by hand (a test bench, an upgrade): its variant's params merged in; false: no such module

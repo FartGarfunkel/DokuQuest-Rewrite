@@ -13,6 +13,10 @@
 #include "world/placement.h"
 #include "world/shapes.h"
 #include "render/chest_layer.h"
+#include "sim/chest_work.h"
+#include "sim/fabricator.h"
+#include "sim/tool_bench.h"
+#include "core/tool_parts.h"
 #include "sim/player.h"
 #include "sim/level.h"
 #include "audio/audio.h"
@@ -35,14 +39,15 @@ public:
     const Registry& R = reg();
     if (keys.empty()) {   // (a bed's head half, meta bit 4, may be its own prop: "lowpolyHead")
       keys.assign(R.blocks.size(), std::string()); headKeys.assign(R.blocks.size(), std::string()); radius.assign(R.blocks.size(), 0.9f);
-      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f); openings.assign(R.blocks.size(), nullptr);
+      rests.assign(R.blocks.size(), 0); six.assign(R.blocks.size(), 0); benches.assign(R.blocks.size(), 0); solidProp.assign(R.blocks.size(), 0); tops.assign(R.blocks.size(), -1.f); openings.assign(R.blocks.size(), nullptr);
       for (size_t i = 1; i < R.blocks.size(); i++) {
         const std::string p = R.blocks[i].str("lowpoly"), h = R.blocks[i].str("lowpolyHead");
         if (!p.empty()) {
           keys[i] = "prop:" + p; headKeys[i] = h.empty() ? keys[i] : "prop:" + h;
           vec3 lo, hi; propBounds(p, lo, hi); radius[i] = std::max(glm::length(lo), glm::length(hi)) + 0.2f;   // (a hull piece reaches past its cell)
           rests[i] = R.blocks[i].has("restsOn"); six[i] = R.blocks[i].has("facing6"); solidProp[i] = R.blocks[i].has("skinSolid");
-          if (R.blocks[i].has("container")) openings[i] = propOpening(p);   // (a crate or a locker opens in the world)
+          if (R.blocks[i].has("container") || p == "fabricator") openings[i] = propOpening(p);   // (a crate or a locker opens in the world; the fabricator prints)
+          benches[i] = R.blocks[i].has("toolBench");
         }
       }
     }
@@ -75,8 +80,42 @@ public:
       const float drop = rests[b] ? dropOnto(w.getBlock(p.x, p.y - 1, p.z)) : 0.f;   // (clutter: onto the top of what's under it)
       const mat4 m = glm::translate(mat4(1), rel + vec3(0, drop, 0)) * propCellMatrix(w.placeRec(p.x, p.y, p.z), sinkOffset(b, nb), meta);
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+      // the fabricator (sim/fabricator.h): its body, its print head sweeping along the gantry while it prints (parked aside
+      // when the part is done), and the part itself on the bed, growing up from it layer by layer
+      if (openings[b] && openings[b]->printer) {
+        const VoxelModel& base = itemModel(keys[b] + "@base");
+        const VoxelModel& head = itemModel(keys[b] + "@part0");
+        if (base.ready() && head.ready()) {
+          const FabState fs = s.level ? fabState(*s.level, w, p) : FabState();
+          const float dx = fs.printing ? 0.2f * std::sin((float)f.time * 4.1f) : fs.ready ? -0.3f : 0.f;
+          VR.draw(base.gl, m * base.matrix(), L);
+          VR.draw(head.gl, m * glm::translate(mat4(1), vec3(dx, fs.printing ? 0.01f * std::sin((float)f.time * 9.f) : 0.f, 0)) * head.matrix(), L);
+          if (!fs.out.empty()) {
+            const VoxelModel& part = itemModel(fs.out);
+            if (part.ready()) {
+              const float grow = fs.ready ? 1.f : std::max(0.06f, fs.progress), sc = 0.3f;
+              const mat4 pm = m * glm::translate(mat4(1), vec3(0.02f, 0.09f, 0.03f)) * glm::scale(mat4(1), vec3(sc, sc * grow, sc)) * glm::translate(mat4(1), vec3(0, 0.5f, 0));
+              VR.draw(part.gl, pm * part.matrix(), L);
+            }
+          }
+          continue;
+        }
+      }
+      // the upgrade bench (sim/tool_bench.h): what's laid on it lies flat on its mat, its top up
+      if (benches[b]) {
+        const ItemStack on = benchItem(w, p);
+        if (!on.empty()) {
+          std::string k = partToolModelKey(on); if (k.empty()) k = on.id;
+          const VoxelModel& tm = itemModel(k);
+          if (tm.ready()) {
+            if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
+            const mat4 lay = m * glm::translate(mat4(1), vec3(0.02f, 0.395f, 0.04f)) * glm::rotate(mat4(1), -PI / 2, vec3(1, 0, 0)) * glm::rotate(mat4(1), PI / 4, vec3(0, 0, 1)) * glm::scale(mat4(1), vec3(0.62f));
+            VR.draw(tm.gl, lay * tm.matrix(), L);
+          }
+        }
+      }
       // a container standing open (or swinging): its body and its lid or doors, each turned on its hinge
-      if (openings[b]) {
+      if (openings[b] && !openings[b]->printer) {
         auto it = opened.find({p.x, p.y, p.z});
         if (it != opened.end() && it->second.t > 0.001f) {
           const VoxelModel& base = itemModel(keys[b] + "@base");
@@ -85,7 +124,8 @@ public:
           if (parts) {
             const float e = it->second.t * it->second.t * (3 - 2 * it->second.t);
             VR.draw(base.gl, m * base.matrix(), L);
-            for (int k = 0; k < openings[b]->parts; k++) { const VoxelModel& pm = itemModel(keys[b] + "@part" + std::to_string(k)); VR.draw(pm.gl, m * propPartMatrix(*openings[b], k, e) * pm.matrix(), L); }
+            const mat4 turn = glm::rotate(mat4(1), it->second.side * PI / 2, vec3(0, 1, 0));   // (a lid hinged on the edge away from its opener)
+            for (int k = 0; k < openings[b]->parts; k++) { const VoxelModel& pm = itemModel(keys[b] + "@part" + std::to_string(k)); VR.draw(pm.gl, m * turn * propPartMatrix(*openings[b], k, e) * glm::inverse(turn) * pm.matrix(), L); }
             continue;
           }
         }
@@ -99,12 +139,15 @@ public:
   void update(GameSession& s, double dt) override {
     if (!s.player || openings.empty()) return;
     World& w = s.world();
-    std::set<std::tuple<int, int, int>> want;
+    std::set<std::tuple<int, int, int>> want, byHand;
     bool mine = false; ivec3 mineAt{0};
     for (const ivec3& p : found) {
       const BlockId b = w.getBlock(p.x, p.y, p.z);
-      if (b >= openings.size() || !openings[b]) continue;
+      if (b >= openings.size() || !openings[b] || openings[b]->printer) continue;
       if (chestScreenWants(p)) { want.insert({p.x, p.y, p.z}); if (!mine) { mine = true; mineAt = p; } continue; }
+      // its lid or doors opened by hand where it stands (sim/chest_work.h: kept in its meta, so the others see it too; its
+      // sound made where it stands by whoever opened it)
+      if (chestLidOpen(w, p)) { want.insert({p.x, p.y, p.z}); byHand.insert({p.x, p.y, p.z}); continue; }
       for (auto& e : s.level->entities()) if (e && e.get() != s.player && !e->removed && e->isPlayer() && e->realm == s.player->realm) {
         const Player& o = *static_cast<const Player*>(e.get());
         if (o.stationKind == 21 && glm::distance(o.workAt, vec3(p) + vec3(0.5f, 0.9f, 0.5f)) < 0.6f) want.insert({p.x, p.y, p.z});
@@ -117,8 +160,15 @@ public:
     for (const auto& k : want) if (!opened.count(k)) opened[k] = Swing{};
     for (auto it = opened.begin(); it != opened.end();) {
       const bool on = want.count(it->first) > 0;
+      if (on) it->second.hand = byHand.count(it->first) > 0;
+      {   // which edge its lid lifts on: its record's (opened by hand: the same for everyone), else away from you (a screen's)
+        const ivec3 q(std::get<0>(it->first), std::get<1>(it->first), std::get<2>(it->first));
+        if (openings[w.getBlock(q.x, q.y, q.z)] && openings[w.getBlock(q.x, q.y, q.z)]->doors) it->second.side = 0;
+        else if (on && it->second.hand) it->second.side = chestLidSide(w, q);
+        else if (on && it->second.t <= 0.001f) it->second.side = chestLidSideFrom(w, q, vec3(s.player->pos));
+      }
       const ivec3 p(std::get<0>(it->first), std::get<1>(it->first), std::get<2>(it->first));
-      if (on != it->second.wasOn && s.app.audio) {
+      if (on != it->second.wasOn && s.app.audio && !it->second.hand) {
         const bool doors = openings[w.getBlock(p.x, p.y, p.z)] && openings[w.getBlock(p.x, p.y, p.z)]->doors;
         s.app.audio->playAt(on ? (doors ? "door_open" : "chest") : (doors ? "door_close" : "chest_close"), vec3(p) + vec3(0.5f), 12, 0.7f, doors ? 1.3f : 1.1f);
         it->second.wasOn = on;
@@ -131,8 +181,9 @@ public:
   ~PropLayer() override { if (live() == this) live() = nullptr; }
   static PropLayer*& live() { static PropLayer* p = nullptr; return p; }
   float openAt(ivec3 p) const { auto it = opened.find({p.x, p.y, p.z}); return it == opened.end() ? 0.f : it->second.t; }
+  int sideAt(ivec3 p) const { auto it = opened.find({p.x, p.y, p.z}); return it == opened.end() ? 0 : it->second.side; }
 private:
-  struct Swing { float t = 0; bool wasOn = false; };
+  struct Swing { float t = 0; bool wasOn = false, hand = false; int side = 0; };   // (hand: opened by hand, its sound the sim's)
   std::map<std::tuple<int, int, int>, Swing> opened;   // containers open or swinging
   std::vector<const PropOpening*> openings;            // per block: how it opens (null: it doesn't)
   // how far a thing resting on a block is drawn down: onto its prop's top (the highest point of its model), else none
@@ -147,6 +198,7 @@ private:
     return tops[below] - 1.f;
   }
   std::vector<u8> rests;     // drawn resting on the prop under it
+  std::vector<u8> benches;   // an upgrade bench: what's laid on it drawn on its mat
   std::vector<u8> six;       // a six-way machine (its meta its front's way)
   std::vector<u8> solidProp; // fills its cell, light-tight (its light read in front of it)
   std::vector<float> tops;   // each prop's top over its cell's floor (-1: not measured yet)
@@ -159,6 +211,7 @@ private:
 }  // namespace
 
 float propOpenNow(ivec3 pos) { return PropLayer::live() ? PropLayer::live()->openAt(pos) : 0.f; }
+int propLidSideNow(ivec3 pos) { return PropLayer::live() ? PropLayer::live()->sideAt(pos) : 0; }
 void registerPropLayer() { registerRenderLayer([](GameSession&) { return std::make_shared<PropLayer>(); }); }
 
 } // namespace dq

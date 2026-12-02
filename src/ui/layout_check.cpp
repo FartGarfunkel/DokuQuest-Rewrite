@@ -14,6 +14,7 @@ namespace {
 struct GlyphInfo { unsigned cp; float u0, v0, u1, v1, y0, h, fontSize, space; };   // y0, h: its top and height in the font, space: the font's space (pixels at FontSize)
 struct Glyph {
   int list; int seq;          // which draw list, its order in it
+  int quad = 0;               // its quad's number in the list, boxes and pictures counted too (letters drawn back to back: one piece)
   ImVec2 a, b;                // its quad
   ImVec4 clip;                // the clip rect it was drawn under
   unsigned cp; float size;    // the letter (0: not known) and its font's size here
@@ -69,19 +70,21 @@ std::vector<LayoutIssue> layoutIssues(ImGuiContext* ctx, ImDrawData* dd, ImVec2 
   for (int li = 0; li < dd->CmdListsCount; li++) {
     const ImDrawList* dl = dd->CmdLists[li];
     const ImDrawVert* V = dl->VtxBuffer.Data; const ImDrawIdx* I = dl->IdxBuffer.Data;
-    int seq = 0;
+    int seq = 0, quadNo = 0;
     for (const ImDrawCmd& cmd : dl->CmdBuffer) {
-      if (cmd.UserCallback || cmd.GetTexID() != atlas->TexID) continue;
+      if (cmd.UserCallback) continue;
+      if (cmd.GetTexID() != atlas->TexID) { quadNo += (int)cmd.ElemCount / 6; continue; }   // (a picture between letters)
       for (unsigned e = 0; e + 5 < cmd.ElemCount;) {
         const unsigned i0 = cmd.VtxOffset + I[cmd.IdxOffset + e];
         const bool quad = I[cmd.IdxOffset + e + 1] + cmd.VtxOffset == i0 + 1 && I[cmd.IdxOffset + e + 2] + cmd.VtxOffset == i0 + 2 &&
                           I[cmd.IdxOffset + e + 3] + cmd.VtxOffset == i0 && I[cmd.IdxOffset + e + 4] + cmd.VtxOffset == i0 + 2 && I[cmd.IdxOffset + e + 5] + cmd.VtxOffset == i0 + 3;
         if (!quad) { e += 3; continue; }
-        e += 6;
+        e += 6; quadNo++;
         const ImDrawVert &t = V[i0], &r = V[i0 + 2];
         if (t.uv.x == white.x && t.uv.y == white.y) continue;   // (a filled box)
+        if (std::fabs(V[i0 + 1].pos.y - t.pos.y) > 0.5f || std::fabs(V[i0 + 3].pos.x - t.pos.x) > 0.5f) continue;   // (a letter drawn turned, the title's splash: its box isn't its place)
         if ((t.col >> 24) < 40) continue;                        // (all but invisible)
-        Glyph g; g.list = li; g.seq = seq++; g.a = t.pos; g.b = r.pos; g.clip = cmd.ClipRect; g.col = t.col; g.cp = 0; g.size = r.pos.y - t.pos.y;
+        Glyph g; g.list = li; g.seq = seq++; g.quad = quadNo; g.a = t.pos; g.b = r.pos; g.clip = cmd.ClipRect; g.col = t.col; g.cp = 0; g.size = r.pos.y - t.pos.y;
         auto tl = byTL.find(uvKey(t.uv.x, t.uv.y));
         const GlyphInfo* gi = nullptr;
         if (tl != byTL.end()) {
@@ -144,6 +147,9 @@ std::vector<LayoutIssue> layoutIssues(ImGuiContext* ctx, ImDrawData* dd, ImVec2 
     const float step = r2.a.y - r1.a.y;
     if (step < r1.size * 0.8f || step > r1.size * 1.6f || std::fabs(r2.a.x - r1.a.x) > 2.5f) continue;
     if (r1.text.find(' ') != std::string::npos || r1.last - r1.first < 2) continue;
+    if (G[(size_t)r2.first].quad != G[(size_t)r1.last].quad + 1) continue;   // (not one piece of writing: a button's frame between, a list of names)
+    if (r1.b.x - r1.a.x < 0.85f * (r2.b.x - r2.a.x)) continue;              // (a short line before a longer one: a line ended on purpose; a word broken fills its line)
+    if (G[(size_t)r1.last].clip.z - r1.b.x > 3.f * (r1.b.x - r1.a.x) / std::max(1, r1.last - r1.first + 1)) continue;   // (it stops short of its box's side: a list of names, not a word that ran out of room)
     if (!letter(G[(size_t)r1.last].cp) || !letter(G[(size_t)r2.first].cp)) continue;
     std::string w2 = r2.text.substr(0, r2.text.find(' '));
     add("broken", r1.text + "|" + w2, r1.a, r2.b);
@@ -155,7 +161,8 @@ std::vector<LayoutIssue> layoutIssues(ImGuiContext* ctx, ImDrawData* dd, ImVec2 
     for (size_t j = i + 1; j < R.size(); j++) {
       const Run &p = R[i], &q = R[j];
       const float tp = p.size * 0.15f, tq = q.size * 0.15f;
-      const ImVec2 a(std::max(p.a.x, q.a.x), std::max(p.a.y + tp, q.a.y + tq)), b(std::min(p.b.x, q.b.x), std::min(p.b.y - tp, q.b.y - tq));
+      const ImVec4 cp = G[(size_t)p.first].clip, cq = G[(size_t)q.first].clip;   // (what each shows of itself: its box cut to where it's drawn)
+      const ImVec2 a(std::max({p.a.x, q.a.x, cp.x, cq.x}), std::max({p.a.y + tp, q.a.y + tq, cp.y, cq.y})), b(std::min({p.b.x, q.b.x, cp.z, cq.z}), std::min({p.b.y - tp, q.b.y - tq, cp.w, cq.w}));
       if (b.x <= a.x || b.y <= a.y) continue;
       const float inter = (b.x - a.x) * (b.y - a.y);
       const float ap = (p.b.x - p.a.x) * (p.b.y - p.a.y - 2 * tp), aq = (q.b.x - q.a.x) * (q.b.y - q.a.y - 2 * tq);
@@ -168,6 +175,15 @@ std::vector<LayoutIssue> layoutIssues(ImGuiContext* ctx, ImDrawData* dd, ImVec2 
     }
   return out;
 }
+
+namespace { bool g_mainAsked = false, g_mainDone = false; std::vector<std::string> g_mainIssues; }
+void layoutAskMain() { g_mainAsked = true; g_mainDone = false; }
+void layoutAfterRender(ImDrawData* dd, ImVec2 size) {
+  if (!g_mainAsked) return;
+  g_mainAsked = false; g_mainDone = true; g_mainIssues.clear();
+  for (const LayoutIssue& i : layoutIssues(ImGui::GetCurrentContext(), dd, ImVec2(0, 0), size)) g_mainIssues.push_back(layoutIssueLine(i));
+}
+bool layoutMainFound(std::vector<std::string>& issues) { if (!g_mainDone) return false; issues = g_mainIssues; return true; }
 
 std::string layoutIssueLine(const LayoutIssue& i) {
   char buf[96]; std::snprintf(buf, sizeof buf, " at %.0f,%.0f..%.0f,%.0f", i.a.x, i.a.y, i.b.x, i.b.y);
