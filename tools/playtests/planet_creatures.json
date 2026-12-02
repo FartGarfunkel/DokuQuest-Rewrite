@@ -1,0 +1,19 @@
+{
+ "_doc": "The other worlds' creatures from the creature kit (tools/port/life_kit.py, tools/port/planet_life.py), in the low-poly look, posed side by side (render/creature_sheet.h): the four worlds' own, their great ones, then the far kinds of world's. Shots to scratch/kit_*.png where the game is started from.",
+ "steps": [
+  {"wait": 60, "do": "cmd", "text": "/time set noon"},
+  {"wait": 10, "do": "creatureSheet", "path": "scratch/kit_worlds.png", "cell": [260, 260], "span": 2.4, "rows": [
+   [{"type": "regolith_hopper", "yaw": 135, "look": 1}, {"type": "regolith_mite", "yaw": 135, "look": 1}, {"type": "moon_wisp", "yaw": 135, "look": 1}, {"type": "salt_hopper", "yaw": 135, "look": 1}, {"type": "rust_crawler", "yaw": 135, "look": 1}, {"type": "dust_devil", "yaw": 135, "look": 1, "span": 3}],
+   [{"type": "brine_wader", "yaw": 135, "look": 1, "span": 3}, {"type": "sand_lurker", "yaw": 135, "look": 1}, {"type": "snapjaw", "yaw": 135, "look": 1}, {"type": "rust_beetle", "yaw": 135, "look": 1}, {"type": "spark_wisp", "yaw": 135, "look": 1}, {"type": "cloud_skipper", "yaw": 135, "look": 1, "fly": true, "camPitch": 0.4}],
+   [{"type": "magma_hopper", "yaw": 135, "look": 1}, {"type": "sulphur_hopper", "yaw": 135, "look": 1}, {"type": "ember_wisp", "yaw": 135, "look": 1}, {"type": "ash_hound", "yaw": 135, "look": 1}, {"type": "ember_thistle", "yaw": 135, "look": 1}, {"type": "sulphur_crab", "yaw": 135, "look": 1}]
+  ]},
+  {"wait": 10, "do": "creatureSheet", "path": "scratch/kit_great.png", "cell": [360, 400], "span": 5, "rows": [
+   [{"type": "lunar_warden", "yaw": 135, "look": 1}, {"type": "cinder_colossus", "yaw": 135, "look": 1}, {"type": "lunar_warden", "yaw": 45, "look": 1}, {"type": "cinder_colossus", "yaw": 45, "look": 1}]
+  ]},
+  {"wait": 10, "do": "creatureSheet", "path": "scratch/kit_kinds.png", "cell": [260, 260], "span": 2.6, "rows": [
+   [{"type": "glade_grazer", "yaw": 135, "look": 1, "span": 3}, {"type": "stalk_cat", "yaw": 135, "look": 1}, {"type": "prism_moth", "yaw": 135, "look": 1, "fly": true, "camPitch": 0.4}, {"type": "shell_grazer", "yaw": 135, "look": 1}, {"type": "frost_weevil", "yaw": 135, "look": 1}],
+   [{"type": "puffball_grazer", "yaw": 135, "look": 1, "span": 3.2}, {"type": "burst_bulb", "yaw": 135, "look": 1}, {"type": "glow_hound", "yaw": 135, "look": 1}, {"type": "shard_crawler", "yaw": 135, "look": 1}, {"type": "gazelle", "yaw": 135, "look": 1}]
+  ]},
+  {"wait": 5, "do": "quit"}
+ ]
+}

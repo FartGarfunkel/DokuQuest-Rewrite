@@ -55,6 +55,8 @@ PLANS = {
     'wisp':    {'base': 'cinder_wisp', 'mob': 'cinder_wisp', 'back': 'core', 'head': 'core', 'surface': 'lava', 'size': (1.0, 1.0), 'drop': ()},
     'blob':    {'base': 'slime', 'mob': 'slime', 'back': 'cube', 'head': 'cube', 'surface': 'wet', 'size': (1.0, 1.0), 'drop': ()},
     'rooted':  {'base': 'aechor_plant', 'mob': 'aechor_plant', 'back': 'head', 'head': 'head', 'surface': 'leaf', 'size': (0.9, 1.3), 'drop': ()},
+    'hopper':  {'base': 'frog', 'mob': 'frog', 'back': 'body', 'head': 'head', 'surface': 'lava', 'size': (1.2, 2.0), 'drop': ('tongue', 'eyeL', 'eyeR')},
+    'floater': {'base': 'hydrogen_jellyfish', 'mob': 'hydrogen_jellyfish', 'back': 'body', 'head': 'body', 'surface': 'wet', 'size': (0.8, 1.3), 'drop': ()},
     'gust':    {'base': 'whirlwind', 'mob': 'dust_devil', 'back': 'core', 'head': 'core', 'surface': 'wet', 'size': (1.0, 1.2), 'drop': ()},
     # the great ones (a world's guardian, its colossus): a golem's frame, bigger, with more parts on it (its shoulders too)
     'brute':   {'base': 'iron_golem', 'mob': 'cinder_golem', 'back': 'body', 'head': 'head', 'shoulders': ('armR', 'armL'), 'surface': 'scale', 'size': (1.2, 1.5), 'drop': ('nose',)},
@@ -146,8 +148,10 @@ class Painter:
             elif r == 'glow': im = recolour(self.surface('wet'), glow, soft=True)
             else:   # the face: the hide with its eyes and mouth, the way the pack paints them
                 n = g.get('eyes', 2)
-                spots = [(16, 12)] if n == 1 else [(10, 13), (21, 13)] if n == 2 else [(9, 11), (22, 11), (12, 17), (19, 17)]
-                im = mouth(eyes(hide, spots, glow if g.get('glowEyes') else mix(glow, (255, 255, 255), 0.2)), 12, 19, 22)
+                if n == 0: im = hide   # (a plant: no face, its maw is its shape)
+                else:
+                    spots = [(16, 12)] if n == 1 else [(10, 13), (21, 13)] if n == 2 else [(9, 11), (22, 11), (12, 17), (19, 17)]
+                    im = mouth(eyes(hide, spots, glow if g.get('glowEyes') else mix(glow, (255, 255, 255), 0.2)), 12, 19, 22)
             out[t] = ('%s_%s' % (key, r if r != 'face' else 'face'), im)
         # (two names of one role share one picture)
         return out
@@ -170,6 +174,47 @@ def retex(t, m):
     if isinstance(t, str): return m[t]
     return {f: retex(v, m) for f, v in t.items()}
 
+# ---- pose sliders: proportions that vary together (a lanky one has long legs, a slim body and a small head; a stocky one
+# the other way; a reaching one a long neck and tail), picked from the seed unless the genome sets them ("build", "reach",
+# each -1..1); the legs' length lifts the body so the feet stay on the ground ----
+SLIDER_PLANS = ('strider', 'hunter', 'stalker', 'bulk', 'runner', 'brute', 'curler')
+def pose_sliders(m, parts, g, rnd):
+    build = g.get('build', rnd.uniform(-1, 1)); reach = g.get('reach', rnd.uniform(-1, 1))
+    L, G, H = 1 + 0.25 * build, 1 - 0.14 * build, 1 - 0.1 * build + 0.08 * reach
+    N, T, Z = 1 + 0.35 * reach, 1 + 0.4 * reach, 1 + 0.12 * reach
+    byName = {p['name']: p for p in parts}
+    kids = {}
+    for p in parts: kids.setdefault(p.get('parent'), []).append(p)
+    def box(p, sx, sy, sz): b = p['box']; p['box'] = [round(b[0] * sx, 3), round(b[1] * sy, 3), round(b[2] * sz, 3), round(b[3] * sx, 3), round(b[4] * sy, 3), round(b[5] * sz, 3)]
+    def kidsAt(p, sx, sy, sz):
+        for c in kids.get(p['name'], []): c['at'] = [round(c['at'][0] * sx, 3), round(c['at'][1] * sy, 3), round(c['at'][2] * sz, 3)]
+    delta = 0.0
+    for p in parts:   # the legs: each root leg and the shin under it, longer or shorter
+        if p.get('parent') is None and p['name'].startswith('leg'):
+            chain, q = [p], p
+            while True:
+                nxt = [c for c in kids.get(q['name'], []) if c['name'].startswith('shin')]
+                if not nxt: break
+                q = nxt[0]; chain.append(q)
+            length = sum(-c['box'][1] for c in chain)
+            for c in chain: box(c, 1, L, 1); kidsAt(c, 1, L, 1)
+            delta = max(delta, length * (L - 1))
+            p['at'] = [round(p['at'][0] * G, 3), p['at'][1], round(p['at'][2] * Z, 3)]
+    body = byName.get('body')
+    if body: box(body, G, G, Z); kidsAt(body, G, G, Z)
+    if 'head' in byName: box(byName['head'], H, H, H); kidsAt(byName['head'], H, H, H)
+    if 'neck' in byName: box(byName['neck'], 1, N, 1); kidsAt(byName['neck'], 1, N, 1)
+    for p in parts:
+        if p['name'].startswith('tail'):
+            b = p['box']; ext = [abs(b[3] - b[0]), abs(b[4] - b[1]), abs(b[5] - b[2])]
+            ax = ext.index(max(ext)); s = [1, 1, 1]; s[ax] = T; box(p, *s)
+    for p in parts:
+        if p.get('parent') is None: p['at'] = [p['at'][0], round(p['at'][1] + delta, 3), p['at'][2]]
+    for f in ('hipY', 'height', 'bodyY'):
+        if f in m: m[f] = round(m[f] + delta, 3)
+    if 'legH' in m: m['legH'] = round(m['legH'] * L, 3)
+    return {'build': round(build, 2), 'reach': round(reach, 2)}
+
 def build_model(models, key, plan, g, pics, part_pics):
     m = copy.deepcopy(models[plan['base']])
     for k in ('packBase', 'packTex', 'packTint'): m.pop(k, None)
@@ -182,9 +227,12 @@ def build_model(models, key, plan, g, pics, part_pics):
             if g.get('parts', {}).get('glow') and any(role_of(t) == 'glow' for t in texes_of(p['tex'])): p['glow'] = True   # (its glow organs lit)
             p['tex'] = retex(p['tex'], {t: pics[t][0] for t in pics})
         parts.append(p)
+    if g['plan'] in SLIDER_PLANS: g['sliders'] = pose_sliders(m, parts, g, random.Random(g['seed'] * 13 + 5))
     byName = {p['name']: p for p in parts}
-    def add(name, parent, at, box, tex, **kw):
-        q = {'name': name, 'parent': parent, 'at': at, 'box': box, 'tex': tex}; q.update(kw); parts.append(q)
+    # (the parts' own sizes go with the body they sit on: a golem's crystals are a golem's size)
+    big = max(1.0, (byName[plan['back']]['box'][3] - byName[plan['back']]['box'][0]) / 7) if plan['back'] in byName else 1.0
+    def add(name, parent, at, box, tex, sized=False, **kw):   # (sized: its box already taken from the body's: not scaled again)
+        q = {'name': name, 'parent': parent, 'at': at, 'box': [round(v * (1 if sized else big), 3) for v in box], 'tex': tex}; q.update(kw); parts.append(q)
     rnd = random.Random(g['seed'] * 7 + 3)
     back = byName.get(plan['back']); head = byName.get(plan['head'])
     for slot, kind in g.get('parts', {}).items():
@@ -196,18 +244,21 @@ def build_model(models, key, plan, g, pics, part_pics):
             for i in range(n):
                 z = z0 + (z1 - z0) * (i + 0.5) / n
                 w = (x1 - x0) * (0.35 if kind != 'plates' else 0.55)
-                if kind == 'plates': add('v_plate%d' % i, back['name'], [0, y1 - 0.2, round(z, 3)], [-w / 2, 0, -1.2, w / 2, 0.9, 1.2], tex, rest=[-0.35, 0, 0])
+                if kind == 'plates': add('v_plate%d' % i, back['name'], [0, y1 - 0.2, round(z, 3)], [-w / 2, 0, -1.2, w / 2, 0.9, 1.2], tex, rest=[-0.35, 0, 0], sized=True)
                 elif kind == 'spines': add('v_spine%d' % i, back['name'], [round((i - 1) * 0.6, 3), y1 - 0.2, round(z, 3)], [-0.35, 0, -0.35, 0.35, 2.6 - 0.4 * i, 0.35], tex, rest=[-0.4, 0, 0])
                 elif kind == 'crystals': add('v_crystal%d' % i, back['name'], [round((i - 1) * 0.9, 3), y1 - 0.2, round(z, 3)], [-0.8, 0, -0.8, 0.8, 2.6 - 0.5 * i, 0.8], tex, glow=True, rest=[(i - 1) * 0.25, 0, (i - 1) * 0.2])
-                elif kind == 'fungus': add('v_fungus%d' % i, back['name'], [round((i - 1) * 1.0, 3), y1 - 0.1, round(z, 3)], [-1.4 + 0.3 * i, 0, -1.4 + 0.3 * i, 1.4 - 0.3 * i, 0.9, 1.4 - 0.3 * i], tex)
-                elif kind == 'sail': add('v_sail', back['name'], [0, y1 - 0.2, round((z0 + z1) / 2, 3)], [-0.25, 0, -(z1 - z0) * 0.35, 0.25, 3.2, (z1 - z0) * 0.35], tex)
+                elif kind == 'fungus': add('v_fungus%d' % i, back['name'], [round((i - 1) * (x1 - x0) * 0.22, 3), y1 - 0.1, round(z, 3)], [-(x1 - x0) * (0.26 - 0.04 * i), 0, -(x1 - x0) * (0.26 - 0.04 * i), (x1 - x0) * (0.26 - 0.04 * i), (x1 - x0) * 0.16, (x1 - x0) * (0.26 - 0.04 * i)], tex, sized=True)
+                elif kind == 'sail': add('v_sail', back['name'], [0, y1 - 0.2, round((z0 + z1) / 2, 3)], [-0.25, 0, -(z1 - z0) * 0.35, 0.25, 3.2, (z1 - z0) * 0.35], tex, sized=True)
         elif slot == 'crest' and head:
             x0, y0, z0, x1, y1, z1 = head['box']
             if kind == 'horns':
                 for s, nm in ((1, 'R'), (-1, 'L')): add('v_horn' + nm, head['name'], [round(s * (x1 - x0) * 0.3, 3), y1 - 0.3, round(z0 * 0.4, 3)], [-0.45, 0, -0.45, 0.45, 2.6, 0.45], tex, rest=[0.5, 0, -s * 0.35])
-            elif kind == 'frill': add('v_frill', head['name'], [0, (y0 + y1) / 2, z1 - 0.2], [-(x1 - x0) * 0.9, -(y1 - y0) * 0.6, 0, (x1 - x0) * 0.9, (y1 - y0) * 0.9, 0.3], tex, rest=[-0.25, 0, 0])
+            elif kind == 'frill': add('v_frill', head['name'], [0, (y0 + y1) / 2, z1 - 0.2], [-(x1 - x0) * 0.9, -(y1 - y0) * 0.6, 0, (x1 - x0) * 0.9, (y1 - y0) * 0.9, 0.3], tex, rest=[-0.25, 0, 0], sized=True)
             elif kind == 'feelers':
                 for s, nm in ((1, 'R'), (-1, 'L')): add('v_feeler' + nm, head['name'], [round(s * (x1 - x0) * 0.25, 3), y1 - 0.2, z0 + 0.4], [-0.2, 0, -0.2, 0.2, 3.4, 0.2], tex, rest=[-0.6, 0, -s * 0.3])
+        elif slot == 'core' and back:   # a glowing heart set in its chest, a crystal standing out of it
+            x0, y0, z0, x1, y1, z1 = back['box']
+            add('v_crystal_core', back['name'], [0, round(y0 + (y1 - y0) * 0.62, 3), round(z0 + 0.2, 3)], [-0.7, -0.7, -1.6, 0.7, 0.7, 0], tex, glow=True)
         elif slot == 'shoulders' and plan.get('shoulders'):
             for s, nm in zip((1, -1), plan['shoulders']):
                 a = byName.get(nm)
@@ -243,12 +294,13 @@ def build_mob(mobs, key, plan, g, model):
         if v is None: m.pop(k, None)
         else: m[k] = v
     role = ROLES[g['role']]
-    h = base.get('h', 1) * g['size']
+    body = mobs.get(plan['base'], base)   # (its size from the body it's built on: a golem's frame, a moth's)
+    h = body.get('h', 1) * g['size']
     cls, hp, dmg, xp = size_class(h)
     tier = g.get('tier', 1)
     hp = hp * TIER_HP[tier] * (1.2 if g['role'] in ('hunter', 'stalker') else 1)
-    m.update({'model': key, 'label': g['label'], 'hp': round(hp), 'w': round(base.get('w', 0.5) * g['size'], 3), 'h': round(h, 3),
-              'xp': max(1, round(xp * (1 + 0.25 * (tier - 1)))), 'spaceLife': True, 'planetLife': True, 'kit': {'plan': g['plan'], 'seed': g['seed'], 'size': cls}})
+    m.update({'model': key, 'label': g['label'], 'hp': round(hp), 'w': round(body.get('w', 0.5) * g['size'], 3), 'h': round(h, 3),
+              'xp': max(1, round(xp * (1 + 0.25 * (tier - 1)))), 'spaceLife': True, 'planetLife': True, 'lifeKit': {'plan': g['plan'], 'seed': g['seed'], 'size': cls}})
     if role.get('hostile') or g['role'] in ('neutral', 'curler', 'ambusher', 'rooted'):
         m['damage'] = round(dmg * TIER_DMG[tier], 1) if g['role'] != 'curler' else round(dmg * 0.5, 1)
     else: m.pop('damage', None)

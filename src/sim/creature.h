@@ -20,6 +20,8 @@ class Player;
 // character like the players (render/creature_layer), so its render rig is always the biped regardless of skin.
 struct CreatureType {
   std::string key, model, label, voice, sound, ai, faction, family, element, ride;
+  std::string ways;                   // a kit creature that behaves as another kind does (mobs.json "ways": a wisp's volleys, a slime's hops); "" its own
+  const std::string& waysKey() const { return ways.empty() ? key : ways; }
   bool explicitSkin = false;          // mobs.json said "skin": "<file>.png" (as opposed to inferring it from the model name)
   std::string skin;   // a player-skin reference for this mob ("" = the voxel models in data/models.json)
   std::vector<std::string> variants, food, prey;

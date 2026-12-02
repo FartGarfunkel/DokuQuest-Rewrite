@@ -243,12 +243,21 @@
      ]
     },
     {
-     "type": "crystal_wisp",
+     "type": "moon_wisp",
      "where": "cave",
      "weight": 2,
      "group": [
       1,
       1
+     ]
+    },
+    {
+     "type": "regolith_hopper",
+     "where": "surface",
+     "weight": 4,
+     "group": [
+      2,
+      4
      ]
     }
    ]
@@ -532,6 +541,34 @@
       1,
       2
      ]
+    },
+    {
+     "type": "brine_wader",
+     "where": "surface",
+     "weight": 3,
+     "group": [
+      3,
+      5
+     ],
+     "day": true
+    },
+    {
+     "type": "sand_lurker",
+     "where": "surface",
+     "weight": 2,
+     "group": [
+      1,
+      1
+     ]
+    },
+    {
+     "type": "snapjaw",
+     "where": "surface",
+     "weight": 2,
+     "group": [
+      1,
+      2
+     ]
     }
    ]
   },
@@ -759,51 +796,32 @@
    },
    "life": [
     {
-     "type": "frost_fuseling",
+     "type": "shell_grazer",
      "where": "surface",
-     "weight": 3,
+     "weight": 4,
      "group": [
-      1,
-      2
+      2,
+      4
+     ],
+     "day": true
+    },
+    {
+     "type": "frost_weevil",
+     "where": "surface",
+     "weight": 4,
+     "group": [
+      3,
+      5
      ],
      "night": true
     },
     {
-     "type": "polar_bear",
-     "where": "surface",
-     "weight": 2,
-     "group": [
-      1,
-      1
-     ],
-     "day": true
-    },
-    {
-     "type": "snow_fox",
-     "where": "surface",
-     "weight": 3,
-     "group": [
-      1,
-      2
-     ],
-     "day": true
-    },
-    {
-     "type": "frost_golem",
-     "where": "cave",
-     "weight": 1,
-     "group": [
-      1,
-      1
-     ]
-    },
-    {
-     "type": "stray",
+     "type": "frost_weevil",
      "where": "cave",
      "weight": 3,
      "group": [
-      1,
-      2
+      2,
+      4
      ]
     }
    ]
@@ -1028,7 +1046,7 @@
    },
    "life": [
     {
-     "type": "magma_slime",
+     "type": "magma_hopper",
      "where": "surface",
      "weight": 4,
      "group": [
@@ -1037,7 +1055,7 @@
      ]
     },
     {
-     "type": "cinder_wisp",
+     "type": "ember_wisp",
      "where": "cave",
      "weight": 3,
      "group": [
@@ -1046,17 +1064,26 @@
      ]
     },
     {
-     "type": "ember_fuseling",
+     "type": "ash_hound",
      "where": "surface",
-     "weight": 2,
+     "weight": 3,
      "group": [
-      1,
-      1
+      2,
+      3
      ],
      "night": true
     },
     {
-     "type": "cinder_golem",
+     "type": "ember_thistle",
+     "where": "surface",
+     "weight": 2,
+     "group": [
+      1,
+      3
+     ]
+    },
+    {
+     "type": "cinder_colossus",
      "where": "cave",
      "weight": 1,
      "group": [
@@ -1284,40 +1311,41 @@
    },
    "life": [
     {
-     "type": "slime",
+     "type": "puffball_grazer",
      "where": "surface",
      "weight": 4,
      "group": [
-      1,
-      3
-     ]
+      2,
+      4
+     ],
+     "day": true
     },
     {
-     "type": "spider",
+     "type": "stalk_cat",
      "where": "surface",
-     "weight": 3,
+     "weight": 2,
      "group": [
       1,
-      2
+      1
      ],
      "night": true
     },
     {
-     "type": "cave_spider",
-     "where": "cave",
-     "weight": 4,
+     "type": "burst_bulb",
+     "where": "surface",
+     "weight": 3,
      "group": [
       1,
       3
      ]
     },
     {
-     "type": "moss_golem",
-     "where": "surface",
-     "weight": 1,
+     "type": "shard_crawler",
+     "where": "cave",
+     "weight": 3,
      "group": [
       1,
-      1
+      2
      ]
     }
    ]
@@ -1505,32 +1533,41 @@
    },
    "life": [
     {
-     "type": "cow",
+     "type": "glade_grazer",
      "where": "surface",
-     "weight": 3,
+     "weight": 5,
      "group": [
-      2,
-      4
+      3,
+      6
      ],
      "day": true
     },
     {
-     "type": "sheep",
-     "where": "surface",
+     "type": "prism_moth",
+     "where": "air",
      "weight": 3,
      "group": [
       2,
       4
-     ],
-     "day": true
+     ]
     },
     {
-     "type": "spider",
+     "type": "stalk_cat",
      "where": "surface",
      "weight": 2,
      "group": [
       1,
-      2
+      1
+     ],
+     "night": true
+    },
+    {
+     "type": "glow_hound",
+     "where": "surface",
+     "weight": 1,
+     "group": [
+      2,
+      3
      ],
      "night": true
     }

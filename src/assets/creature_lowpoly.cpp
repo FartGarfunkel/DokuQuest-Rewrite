@@ -4,6 +4,7 @@
 // (assets/shaders/voxel.glsl, creature.glsl: face 6, sampled texel-exact); sculpted pieces are planes in one colour
 // (face 7). Both are lit as flat facets.
 #include "assets/creature_lowpoly_build.h"
+#include "assets/creature_lowpoly_small.h"   // (lpc::sm::shapeTrappings: a kit creature's own parts)
 #include <cmath>
 #include <algorithm>
 
@@ -496,6 +497,7 @@ bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pi
   if (!sp) return false;
   lpc::Build B(M, pics, hidden, out);
   sp->shape(B);
+  if (!M.lowPolyAs.empty()) lpc::sm::shapeTrappings(B);   // (a kit creature: the parts the kit put on it that its plan's shaper doesn't know)
   finishParts(B, out);
   if (sp->babyHead > 0 && sp->babyLegs > 0) lpc::babyTransforms(M, sp->babyHead, sp->babyLegs, out.baby);
   else if (sp->baby) sp->baby(M, out.baby);   // (a rig of its own kind: the species' own proportions)

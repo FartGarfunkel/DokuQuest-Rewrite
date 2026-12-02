@@ -366,9 +366,9 @@ def sp(key, plan, role, pal, seed, size, label, tier, **more):
 SPECIES = [
     # the Moon (airless; the first danger tier): its mites, a wisp of its own, the observatory's warden
     sp('regolith_mite', 'mite', 'blob', ('airless', 0), 101, 1.15, 'a regolith mite', 1, reskin=True, parts={'back': 'plates'}, eyes=4, glowEyes=True),
-    sp('moon_wisp', 'wisp', 'blob', ('airless', 0), 102, 1.0, 'a moon wisp', 1, ways='crystal_wisp', mobFrom='crystal_wisp', parts={'glow': True},
+    sp('moon_wisp', 'floater', 'blob', ('airless', 0), 102, 1.0, 'a moon wisp', 1, ways='crystal_wisp', mobFrom='crystal_wisp', parts={'glow': True, 'back': 'crystals'}, crystal='rime_shard',
        drops=[['rime_shard', 0, 2, 0.6], ['glow_organ', 0, 1, 0.4]]),
-    sp('lunar_warden', 'brute', 'neutral', ('airless', 1), 103, 1.2, 'the Lunar Warden', 1, reskin=True, parts={'back': 'crystals', 'crest': 'horns', 'shoulders': 'crystals'},
+    sp('lunar_warden', 'brute', 'neutral', ('airless', 1), 103, 1.2, 'the Lunar Warden', 1, reskin=True, parts={'back': 'crystals', 'crest': 'horns', 'shoulders': 'crystals', 'core': 'crystals'},
        glowEyes=True, eyes=1, crystal='rime_shard', surface='scale'),
     # Rust (dust; the second): hoppers, crawlers and devils of its own, waders on the salt, a lurker in the dust, a snapjaw
     sp('salt_hopper', 'curler', 'curler', ('dust', 1), 201, 1.2, 'a salt hopper', 2, reskin=True, parts={'back': 'plates'}, pattern='mottle'),
@@ -380,21 +380,21 @@ SPECIES = [
        mob={'onHit': None, 'speed': 2.2}),
     sp('snapjaw', 'rooted', 'rooted', ('dust', 1), 206, 1.0, 'a snapjaw', 2, mob={'plantKind': 'snap', 'hp': 20}, drops=[['reed_fibre', 1, 2, 0.8]], eyes=0),
     # Thane (a giant; the third): its sparks and skippers
-    sp('spark_wisp', 'wisp', 'blob', ('gas', 0), 301, 1.0, 'a spark wisp', 3, reskin=True, parts={'glow': True}),
+    sp('spark_wisp', 'floater', 'blob', ('gas', 0), 301, 0.9, 'a spark wisp', 3, reskin=True, ways='crystal_wisp', parts={'glow': True, 'crest': 'feelers'}),
     sp('cloud_skipper', 'moth', 'drifter', ('gas', 1), 302, 1.7, 'a cloud skipper', 3, drops=[['cloud_down', 1, 2, 0.8]], mob={'fly': 5}),
-    # Brimstone (volcanic; the third): blobs, a wisp and hounds of its own, its thistles, the colossus in its caves
-    sp('magma_blob', 'blob', 'blob', ('volcanic', 0), 401, 1.0, 'a magma blob', 3, ways='magma_slime', mobFrom='magma_slime', parts={'back': 'crystals'}, crystal='fire_opal',
+    # Brimstone (volcanic; the third): hoppers, a wisp and hounds of its own, its thistles, the colossus in its caves
+    sp('magma_hopper', 'hopper', 'blob', ('volcanic', 0), 401, 1.6, 'a magma hopper', 3, ways='magma_slime', mobFrom='magma_slime', parts={'back': 'crystals'}, crystal='fire_opal', glowEyes=True,
        drops=[['magma_cream', 0, 1, 0.5], ['ember_oil', 0, 1, 0.3]]),
-    sp('sulphur_blob', 'blob', 'blob', ('volcanic', 1), 402, 1.0, 'a sulphur blob', 3, ways='sulfur_slime', mobFrom='sulfur_slime', parts={'back': 'crystals'}, crystal='sulphur',
+    sp('sulphur_hopper', 'hopper', 'blob', ('volcanic', 1), 402, 1.4, 'a sulphur hopper', 3, ways='sulfur_slime', mobFrom='sulfur_slime', parts={'back': 'spines'}, pattern='spots',
        drops=[['slime_ball', 0, 1, 1], ['sulphur', 0, 2, 0.6]]),
-    sp('ember_wisp', 'wisp', 'blob', ('volcanic', 0), 403, 1.0, 'an ember wisp', 3, ways='cinder_wisp', mobFrom='cinder_wisp', parts={'glow': True},
+    sp('ember_wisp', 'floater', 'blob', ('volcanic', 0), 403, 1.0, 'an ember wisp', 3, ways='cinder_wisp', mobFrom='cinder_wisp', parts={'glow': True, 'back': 'crystals'}, crystal='fire_opal',
        drops=[['cinder_rod', 0, 1, 0.5], ['ember_spores', 0, 2, 0.5]]),
     sp('ash_hound', 'hunter', 'hunter', ('volcanic', 0), 404, 1.15, 'an ash hound', 3, parts={'crest': 'frill', 'tail': 'club'}, pattern='stripes', glowEyes=True,
        mob={'fireImmune': True, 'onHit': {'fire': 2}}),
     sp('ember_thistle', 'rooted', 'rooted', ('volcanic', 1), 405, 0.85, 'an ember thistle', 3, mob={'plantKind': 'thistle', 'hp': 14, 'fireImmune': True},
        drops=[['ember_spores', 1, 2, 0.8]], eyes=0),
     sp('cinder_colossus', 'brute', 'neutral', ('volcanic', 1), 406, 1.4, 'the Cinder Colossus', 3, mobFrom='cinder_golem',
-       parts={'back': 'crystals', 'crest': 'horns', 'shoulders': 'crystals'}, crystal='fire_opal', glowEyes=True, eyes=1,
+       parts={'back': 'crystals', 'crest': 'horns', 'shoulders': 'crystals', 'core': 'crystals'}, crystal='fire_opal', glowEyes=True, eyes=1,
        drops=[['cinder_core', 1, 1, 1], ['ferrospar_ingot', 2, 4, 1], ['fire_opal', 1, 2, 0.7], ['cinderite_shard', 1, 2, 0.5]]),
     # the far stars' kinds of world (their life lists: data/space/archetypes.json)
     sp('glade_grazer', 'strider', 'grazer', ('living', 0), 501, 1.25, 'a glade grazer', 5, parts={'crest': 'horns'}, pattern='spots'),
@@ -419,10 +419,14 @@ CREATURE_RECIPES = [
     ('arrow', 4, (['Q', 'S', 'F'], {'Q': 'alien_quill', 'S': 'stick', 'F': 'feather'}), {}),
     ('glowstone', 1, ['glow_organ', 'glow_organ'], {}),
     ('bone_meal', 3, ['alien_horn'], {}),
+    # (the plants' produce that isn't food: fungal mould feeds the soil, frost petals a pale dye, glow roots a glowing dust)
+    ('bone_meal', 2, ['fungal_mould'], {}),
+    ('light_blue_dye', 2, ['frost_petal'], {'group': 'dye'}),
+    ('glowstone_dust', 1, ['glow_root', 'glow_root'], {}),
 ]
 # where the new ones live: each world's life list (data/space/bodies.json "life"), the home creatures the worlds borrowed
 # swapped for their own; the far kinds' (data/space/archetypes.json) likewise
-SWAP = {'crystal_wisp': 'moon_wisp', 'magma_slime': 'magma_blob', 'sulfur_slime': 'sulphur_blob', 'cinder_wisp': 'ember_wisp', 'cinder_golem': 'cinder_colossus'}
+SWAP = {'crystal_wisp': 'moon_wisp', 'magma_slime': 'magma_hopper', 'sulfur_slime': 'sulphur_hopper', 'cinder_wisp': 'ember_wisp', 'cinder_golem': 'cinder_colossus'}
 WORLD_LIFE = {
     'rust': [{"type": "brine_wader", "where": "surface", "weight": 4, "group": [3, 5], "day": True}, {"type": "sand_lurker", "where": "surface", "weight": 2, "group": [1, 1]},
              {"type": "snapjaw", "where": "surface", "weight": 2, "group": [1, 2]}],
@@ -439,7 +443,7 @@ ARCHETYPE_LIFE = {
              {"type": "snapjaw", "where": "surface", "weight": 2, "group": [1, 2]}],
     'frost': [{"type": "shell_grazer", "where": "surface", "weight": 4, "group": [2, 4], "day": True}, {"type": "frost_weevil", "where": "surface", "weight": 4, "group": [3, 5], "night": True},
               {"type": "frost_weevil", "where": "cave", "weight": 3, "group": [2, 4]}],
-    'ember': [{"type": "magma_blob", "where": "surface", "weight": 4, "group": [1, 2]}, {"type": "ember_wisp", "where": "cave", "weight": 3, "group": [1, 2]},
+    'ember': [{"type": "magma_hopper", "where": "surface", "weight": 4, "group": [1, 2]}, {"type": "ember_wisp", "where": "cave", "weight": 3, "group": [1, 2]},
               {"type": "ash_hound", "where": "surface", "weight": 3, "group": [2, 3], "night": True}, {"type": "ember_thistle", "where": "surface", "weight": 2, "group": [1, 3]},
               {"type": "cinder_colossus", "where": "cave", "weight": 1, "group": [1, 1]}],
     'spore': [{"type": "puffball_grazer", "where": "surface", "weight": 4, "group": [2, 4], "day": True}, {"type": "stalk_cat", "where": "surface", "weight": 2, "group": [1, 1], "night": True},
@@ -473,7 +477,11 @@ def creatures(d, P, mobs, models, items, rj):
         model = LK.build_model(models, g['key'], plan, g, pics, part_pics)
         if g.get('reskin'):   # its ways and drops kept; its body the kit's, its colour wash gone
             m = mobs[g['key']]; m['model'] = g['key']; m.pop('tint', None); m['planetLife'] = True
-            m['kit'] = {'plan': g['plan'], 'seed': g['seed']}
+            m.pop('variantDefs', None); m.pop('variants', None)   # (the looks it had were the home kind's)
+            m['lifeKit'] = {'plan': g['plan'], 'seed': g['seed']}
+            if g.get('ways'): m['ways'] = g['ways']   # (its ways: a kind's brain it had lost when it was made from that kind)
+            body = mobs.get(plan['base'], {})   # (its hit box the new body's)
+            if 'h' in body: m['h'] = round(body['h'] * g['size'], 3); m['w'] = round(body.get('w', m.get('w', 0.5)) * g['size'], 3)
         else:
             planv = dict(plan)
             if g.get('mobFrom'): planv['mob'] = g['mobFrom']
@@ -487,6 +495,10 @@ def creatures(d, P, mobs, models, items, rj):
                 m['hp'] = max(m['hp'], src.get('hp', m['hp']))
         kit_doc['species'].append({k: v for k, v in g.items() if k not in ('label',)})
     items_patch(items, CREATURE_ITEMS)
+    # their pictures: each from the pack item of its kind, turned
+    for k, src, col in (('alien_hide', 'rabbit_hide', (150, 120, 100)), ('alien_horn', 'goat_horn', (220, 206, 176)), ('alien_quill', 'feather', (200, 160, 110)),
+                        ('glow_organ', 'glow_ink_sac', (170, 250, 210))):
+        made['item/' + k] = recolour(P.pic('item/' + src), col)
     rs = rj['recipes']
     rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('planetLife') == 'creatures')]
     idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
@@ -520,7 +532,7 @@ def life_patch(d):
     for b in j.get('bounty', []):
         if b.get('type') in SWAP:
             b['type'] = SWAP[b['type']]
-            b['name'] = {'moon_wisp': 'moon wisps', 'magma_blob': 'magma blobs', 'sulphur_blob': 'sulphur blobs', 'ember_wisp': 'ember wisps', 'cinder_colossus': 'the cinder colossus'}[b['type']]
+            b['name'] = {'moon_wisp': 'moon wisps', 'magma_hopper': 'magma hoppers', 'sulphur_hopper': 'sulphur hoppers', 'ember_wisp': 'ember wisps', 'cinder_colossus': 'the cinder colossus'}[b['type']]
     p.write_text(json.dumps(j, indent=1, ensure_ascii=False) + '\n')
 
 def main(d):

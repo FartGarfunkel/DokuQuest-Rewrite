@@ -155,7 +155,7 @@ int main(int argc, char** argv) {
     applyResourcePack(ts, "");
     std::string bad; int n = 0;
     for (auto& [k, m] : R.mobs.items()) {
-      if (!m.is_object() || !m.contains("kit")) continue;
+      if (!m.is_object() || !m.contains("lifeKit")) continue;
       n++;
       const RigModel* M = rigModel(m.value("model", std::string()));
       if (!M || M->key != k) { bad += " " + k + "(not its own model)"; continue; }
@@ -173,7 +173,7 @@ int main(int argc, char** argv) {
     auto own = [&](const std::string& t) {
       if (!R.mobs.contains(t)) return false;
       const json& m = R.mobs[t];
-      return !m.contains("tint") && (m.contains("kit") || m.value("startingSystem", false)) && m.value("model", std::string()) == t;
+      return !m.contains("tint") && (m.contains("lifeKit") || m.value("startingSystem", false)) && m.value("model", std::string()) == t;
     };
     bad.clear();
     for (const BodyCard& c : bodyCards()) for (const json& l : c.life) if (!own(l.value("type", std::string()))) bad += " " + c.key + ":" + l.value("type", std::string());
