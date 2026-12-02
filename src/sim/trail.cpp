@@ -139,9 +139,10 @@ void trailGuardianFell(Level& lv, int k, int realm, vec3 at) {
   if (k == TRAIL_CENTRE)
     tellAll(lv, "The Rift-Crowned reels. The tenth fragment falls from his crown and he tears his way back into his realm. Set it, and follow.", "epic");
   // an echo in the record of everyone who stood in the arena
-  for (auto& e : lv.entities()) {
-    if (!e || e->removed || !e->isPlayer() || e->realm != realm || glm::distance(e->pos, at) > 64) continue;
-    Player& p = *static_cast<Player*>(e.get());
+  std::vector<Player*> near;   // (gathered first: what follows may add to the entities)
+  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == realm && glm::distance(e->pos, at) <= 64) near.push_back(static_cast<Player*>(e.get()));
+  for (Player* pp : near) {
+    Player& p = *pp;
     json& tr = p.stats["trail"]; if (!tr.is_object()) tr = json::object();
     json& ec = tr["echo"]; if (!ec.is_object()) ec = json::object();
     if (!ec.contains(ks)) ec[ks] = lv.info.day;
@@ -591,12 +592,13 @@ void registerTrail() {
     if (op == "collect") {   // what lies near you picked up (the fragment into your hand)
       if (!p) return "";
       int n = 0;
-      for (auto& e : lv.entities()) {
-        if (!e || e->removed || e->type != "item" || e->realm != p->realm || glm::distance(e->pos, p->pos) > 48 || !e->data.contains("stack")) continue;
+      std::vector<Entity*> lying;   // (gathered first: a full pack drops what won't fit, adding to the entities)
+      for (auto& e : lv.entities()) if (e && !e->removed && e->type == "item" && e->realm == p->realm && glm::distance(e->pos, p->pos) <= 48 && e->data.contains("stack")) lying.push_back(e.get());
+      for (Entity* e : lying) {
         const ItemStack st = ItemStack::fromJson(e->data["stack"]);
+        e->removed = true; n++;
         if (st.id == "realm_fragment" && p->held().empty()) p->held() = st;
         else giveOrDrop(lv, *p, st);
-        e->removed = true; n++;
       }
       return "Picked up " + std::to_string(n);
     }
@@ -625,19 +627,17 @@ void registerTrail() {
     }
     if (op == "slay") {   // the awake guardian dealt its last blow by you, where it stands (its death as a fight's: drops, the fall)
       if (!p) return "";
-      for (auto& e : lv.entities()) if (e && !e->removed && e->data.is_object() && e->data.contains("trailStep") && e->realm == p->realm) {
-        const int s = e->data.value("trailStep", 0);
-        for (const char* k : {"gIntro", "gPhaseT", "gExposed"}) e->data[k] = 0.f;   // (out of its coming, its roar, the ground)
-        e->data.erase("gMove"); e->data["inBlock"] = false;
-        e->data["gPhase"] = 3;
-        if (auto* c = dynamic_cast<Creature*>(e.get())) {
-          if (const float fl = e->data.value("gFloor", e->pos.y); e->pos.y < fl) { e->pos.y = fl + 0.05f; e->prevPos = e->pos; }
-          c->hp = 1;
-          DamageSrc ds; ds.knock = 0; damageEntity(lv, *c, 50.f, p, "mob", ds);
-        }
-        return trailGuardianName(s) + (e->hp <= 0 || !static_cast<Creature*>(e.get())->alive() ? " is beaten" : " still stands");
-      }
-      return "No guardian awake here";
+      Creature* c = nullptr;   // (found first: its death spawns its drops, and the entity list may grow under a loop over it)
+      for (auto& e : lv.entities()) if (e && !e->removed && e->data.is_object() && e->data.contains("trailStep") && e->realm == p->realm) { c = dynamic_cast<Creature*>(e.get()); if (c) break; }
+      if (!c) return "No guardian awake here";
+      const int s = c->data.value("trailStep", 0);
+      for (const char* k : {"gIntro", "gPhaseT", "gExposed"}) c->data[k] = 0.f;   // (out of its coming, its roar, the ground)
+      c->data.erase("gMove"); c->data["inBlock"] = false;
+      c->data["gPhase"] = 3;
+      if (const float fl = c->data.value("gFloor", c->pos.y); c->pos.y < fl) { c->pos.y = fl + 0.05f; c->prevPos = c->pos; }
+      c->hp = 1;
+      DamageSrc ds; ds.knock = 0; damageEntity(lv, *c, 50.f, p, "mob", ds);
+      return trailGuardianName(s) + (trailFallen(lv, s) ? " is beaten" : " still stands");
     }
     if (op == "give") {
       if (!p) return "";
