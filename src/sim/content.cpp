@@ -9,6 +9,7 @@
 #include "sim/station_sync.h"
 #include "sim/firepit.h"
 #include "sim/content.h"
+#include "sim/fabricator.h"
 #include "sim/suit.h"
 #include "sim/air_lines.h"
 #include "sim/station.h"
@@ -164,6 +165,14 @@ public:
       if (!p) return true;
       const json& args = a[2];
       if (args.is_object() && args.value("k", "") == "stable") stableAction(lv, *p, args);
+      // a guest's print at a fabricator, or the part taken off its bed (sim/fabricator.h: checked there, near it)
+      if (args.is_object() && args.value("k", "") == "fab" && args.contains("x") && args["x"].is_number_integer() && args.contains("y") && args.contains("z")) {
+        const ivec3 at(args["x"].get<int>(), args.value("y", 0), args.value("z", 0));
+        if (glm::distance(vec3(at) + vec3(0.5f), p->pos) < 6.f) {
+          if (args.value("op", std::string()) == "start" && args.contains("r") && args["r"].is_number_integer()) fabStart(lv, *p, at, args["r"].get<int>());
+          else if (args.value("op", std::string()) == "take") fabTake(lv, *p, at);
+        }
+      }
       // a guest's deal or job at the waystation (sim/station.h): only aboard it, and checked
       if (args.is_object() && args.value("k", "") == "stationDeal" && isStationRealm(p->realm) && args.contains("stall") && args["stall"].is_string() && args.contains("item") && args["item"].is_string()) {
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));
