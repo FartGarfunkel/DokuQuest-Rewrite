@@ -468,6 +468,7 @@ private:
   }
 };
 std::unique_ptr<Screen> makeOptionsScreen() { return std::make_unique<OptionsScreen>(); }
+std::unique_ptr<Screen> makeOptionsScreenAt(int page) { return std::make_unique<OptionsScreen>(std::clamp(page, 0, (int)P_SEARCH)); }
 // the keys are on the Controls page; the old Controls screen opens it there
 std::unique_ptr<Screen> makeControlsScreen() { return std::make_unique<OptionsScreen>(P_CONTROLS); }
 

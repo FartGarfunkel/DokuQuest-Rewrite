@@ -1668,7 +1668,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
     if (tablet) {
       const vec3 out = glm::normalize(fwd + left * 0.3f);                 // (off the thigh's front, turned a little outward)
       vec3 side = glm::normalize(glm::cross(up, out)); if (glm::dot(side, left) < 0) side = -side;
-      const vec3 loop = hip + left * 0.15f + fwd * 0.135f - up * 0.04f;  // (the belt loop the carabiner is clipped on: the trousers' waistband, under the shirt's hem)
+      const vec3 loop = hip + left * 0.15f + fwd * 0.15f + up * 0.22f;   // (the carabiner clipped on the belt itself, at the belt line, just proud of the shirt)
       // how far the left thigh has swung forward / out, toward where the tablet hangs (0 hanging straight down)
       const vec3 thTop = vec3(R.part[CP_LEGL_U][3]), knee = vec3(R.part[CP_LEGL_U] * vec4(0, -6, 0, 1));
       const vec3 thDir = glm::length(knee - thTop) > 1e-5f ? glm::normalize(knee - thTop) : -up;
@@ -1679,7 +1679,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
       if (o.bookKey && o.time > 0) hipSwingStep(sw, o.time, o.camPos + glm::dvec3(loop), side, out, up, ps.walk * 2, ps.walkAmt, thigh);
       else { rest.ph = HIP_THIGH_ANGLE + std::max(0.f, thigh); }
       vec3 down, nrm; hipSwingFrame(sw, side, out, up, down, nrm);
-      constexpr float CLIP = 0.09f, SIZE = 0.28f;
+      constexpr float CLIP = 0.075f, SIZE = 0.28f;
       // the carabiner hangs from the loop, tipped halfway toward the way the tablet hangs
       const vec3 cy = glm::normalize(up - down), cz0 = nrm - cy * glm::dot(nrm, cy);
       const vec3 cz = glm::length(cz0) > 1e-4f ? glm::normalize(cz0) : out, cx = glm::cross(cy, cz);
@@ -1689,7 +1689,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
         if (cm.ready()) VR.draw(cm.gl, C * cm.matrix(), light, tint);
       }
       const vec3 pivot = loop - cy * (CLIP * 0.86f);                      // (the inside of the carabiner's bottom)
-      const float strap = 0.04f + sw.bob, halfL = TABLET_CASE_W * 0.5f * SIZE, halfW = TABLET_CASE_H * 0.5f * SIZE;
+      const float strap = 0.025f + sw.bob, halfL = TABLET_CASE_W * 0.5f * SIZE, halfW = TABLET_CASE_H * 0.5f * SIZE;
       const vec3 across = glm::normalize(glm::cross(nrm, down));
       const vec3 top = pivot + down * strap;                               // (the middle of its top edge)
       hang = mat4(1); hang[0] = vec4(down * SIZE, 0); hang[1] = vec4(across * SIZE, 0); hang[2] = vec4(nrm * SIZE, 0);
