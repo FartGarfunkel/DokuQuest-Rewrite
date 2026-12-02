@@ -100,6 +100,9 @@ void plateFace(Builder& b, vec3 fc, vec3 N, vec3 V, float w, float h, const std:
   const vec3 o = fc - U * (w * 0.5f) - V * (h * 0.5f);
   const float bev = std::min(0.04f, std::min(w, h) * 0.2f);
   cell /= partScale;   // (a part built to be scaled up: its cells still about a block once it is)
+  // (its back on the face it stands on, facing in: unseen, but the plate a closed shell, so it covers what's under it even
+  // where it hangs over the roof facing down, a flared wall's plate)
+  b.quad(o, o + U * w, o + U * w + V * h, o + V * h, M_DARK, -N);
   if (w < 0.55f * cell || h < 0.55f * cell || mats.empty()) { b.plate1(o, U, V, N, w, h, smallFill, proud, bev); return; }
   const int cols = std::max(1, (int)std::lround(w / cell)), rows = std::max(1, (int)std::lround(h / cell));
   b.plate(o, U, V, N, w, h, cols, rows, mats.data(), (int)mats.size(), proud, bev);
