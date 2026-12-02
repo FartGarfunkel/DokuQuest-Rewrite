@@ -80,7 +80,7 @@ const std::map<std::string, Builder>& builders() {
       {"cable_coil", {prop::cableCoilP, 600}},
       {"burnt_panel", {prop::burntPanelP, 1000, vec3(-0.5f), vec3(0.5f, 0.5f, 0.9f)}},   // (its hatch swung out into the room)
       // the stations' fittings (assets/prop_station.cpp)
-      {"railing", {prop::railingP, 300, vec3(-0.5f), vec3(0.5f, 0.62f, 0.5f)}},
+      {"railing", {prop::railingP, 400, vec3(-0.5f), vec3(0.5f, 0.62f, 0.5f)}},
       {"shop_counter", {prop::shopCounterP, 600}},
       {"kiosk_terminal", {prop::kioskTerminalP, 900, vec3(-0.5f), vec3(0.5f, 0.66f, 0.5f)}},
       {"job_board", {prop::jobBoardP, 600, vec3(-0.5f), vec3(0.5f), true}},

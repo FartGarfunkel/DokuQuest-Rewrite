@@ -50,30 +50,39 @@ void shopCounterP(Kit& K) {
   K.box(vec3(0, 0.05f, 0.34f), X, Y, Z, vec3(0.42f, 0.015f, 0.01f), 0.004f, M.light);            // a trim line across the front
 }
 
+// a flat mark on a face (a screen's line of text, a key): c its middle, r and u its half sides, facing n
+void mark(Kit& K, vec3 c, vec3 r, vec3 u, vec3 n, int paint) { K.quad(c - r - u, c + r - u, c + r + u, c - r + u, paint, n); }
+
 void kioskTerminalP(Kit& K) {
   const Mat M(K); const Glow G = glows(K);
   upright(K, vec3(0, -0.47f, 0), vec3(0.3f, 0.03f, 0.26f), 0.012f, M.dark);                     // the foot
   K.box(vec3(0, -0.12f, -0.04f), X, Y, Z, vec3(0.13f, 0.33f, 0.1f), 0.03f, M.light, M.dark);     // the column
   raked(K, vec3(0, 0.14f, 0.12f), 0.5f, vec3(0.25f, 0.02f, 0.11f), 0.008f, M.dark);              // the keypad shelf
-  for (int i = 0; i < 6; i++) { const float x = -0.15f + 0.06f * i; raked(K, vec3(x, 0.165f, 0.13f), 0.5f, vec3(0.022f, 0.008f, 0.02f), 0.003f, i % 3 ? M.light : G.amber); }
+  const float ca = std::cos(0.5f), sa = std::sin(0.5f);
+  const vec3 kn(0, ca, sa), ku(0, -sa, ca);   // (the shelf's face and its up, raked back)
+  for (int i = 0; i < 6; i++) mark(K, vec3(-0.15f + 0.06f * i, 0.162f, 0.12f) + kn * 0.002f, X * 0.022f, ku * 0.02f, kn, i % 3 ? M.light : G.amber);
   raked(K, vec3(0, 0.42f, -0.02f), 0.35f, vec3(0.3f, 0.2f, 0.05f), 0.015f, M.dark);              // the screen head
-  raked(K, vec3(0, 0.425f, 0.03f), 0.35f, vec3(0.25f, 0.16f, 0.006f), 0.002f, M.screen);        // its screen
-  raked(K, vec3(0, 0.50f, 0.04f), 0.35f, vec3(0.2f, 0.012f, 0.004f), 0.001f, G.green);           // text on it
-  raked(K, vec3(0, 0.45f, 0.04f), 0.35f, vec3(0.16f, 0.012f, 0.004f), 0.001f, G.green);
-  raked(K, vec3(0, 0.40f, 0.04f), 0.35f, vec3(0.2f, 0.012f, 0.004f), 0.001f, G.amber);
+  const float cb = std::cos(0.35f), sb = std::sin(0.35f);
+  const vec3 sn(0, sb, cb), su(0, cb, -sb);   // (the screen's face, raked back)
+  const vec3 sc = vec3(0, 0.42f, -0.02f) + sn * 0.052f;
+  mark(K, sc, X * 0.25f, su * 0.16f, sn, M.screen);                                              // its screen
+  mark(K, sc + su * 0.08f + sn * 0.002f, X * 0.2f, su * 0.012f, sn, G.green);                    // text on it
+  mark(K, sc + su * 0.03f + sn * 0.002f, X * 0.16f, su * 0.012f, sn, G.green);
+  mark(K, sc - su * 0.02f + sn * 0.002f, X * 0.2f, su * 0.012f, sn, G.amber);
   for (float x : {-0.31f, 0.31f}) raked(K, vec3(x, 0.42f, 0.0f), 0.35f, vec3(0.008f, 0.19f, 0.03f), 0.002f, G.azure);   // lit edges
 }
 
 void jobBoardP(Kit& K) {
   const Mat M(K); const Glow G = glows(K);
   upright(K, vec3(0, 0.05f, -0.45f), vec3(0.48f, 0.42f, 0.05f), 0.02f, M.dark);                  // the frame on the wall
-  upright(K, vec3(0, 0.02f, -0.395f), vec3(0.42f, 0.34f, 0.006f), 0.002f, M.screen);              // the screen
-  upright(K, vec3(0, 0.33f, -0.39f), vec3(0.42f, 0.035f, 0.006f), 0.002f, G.amber);              // its header bar
+  const vec3 f(0, 0, -0.395f);
+  mark(K, f + vec3(0, 0.02f, 0), X * 0.42f, Y * 0.34f, Z, M.screen);                              // the screen
+  mark(K, f + vec3(0, 0.33f, 0.002f), X * 0.42f, Y * 0.035f, Z, G.amber);                         // its header bar
   for (int r = 0; r < 4; r++) {   // the postings
     const float y = 0.2f - r * 0.13f;
-    upright(K, vec3(-0.3f, y, -0.388f), vec3(0.04f, 0.035f, 0.004f), 0.001f, r == 0 ? G.green : G.azure);
-    upright(K, vec3(0.05f, y + 0.015f, -0.388f), vec3(0.27f, 0.01f, 0.004f), 0.001f, G.white);
-    upright(K, vec3(-0.02f, y - 0.02f, -0.388f), vec3(0.2f, 0.008f, 0.004f), 0.001f, G.azure);
+    mark(K, f + vec3(-0.3f, y, 0.003f), X * 0.04f, Y * 0.035f, Z, r == 0 ? G.green : G.azure);
+    mark(K, f + vec3(0.05f, y + 0.015f, 0.003f), X * 0.27f, Y * 0.01f, Z, G.white);
+    mark(K, f + vec3(-0.02f, y - 0.02f, 0.003f), X * 0.2f, Y * 0.008f, Z, G.azure);
   }
   upright(K, vec3(0, -0.4f, -0.43f), vec3(0.3f, 0.03f, 0.07f), 0.01f, M.light);                  // a ledge under it
 }
@@ -144,7 +153,7 @@ void padPostP(Kit& K) {
 
 void plantPotP(Kit& K) {
   const Mat M(K);
-  const int leaf = tilePaint(K, "oak_leaves", FULL, voxRGBA(72, 120, 58)), soil = tilePaint(K, "dirt", FULL, voxRGBA(96, 70, 48));
+  const int leaf = tilePaint(K, "moss_block", FULL, voxRGBA(72, 120, 58)), soil = tilePaint(K, "dirt", FULL, voxRGBA(96, 70, 48));   // (leaves in the moss's solid green: no holes in a leaf)
   K.shaft(vec3(0, -0.5f, 0), vec3(0, -0.05f, 0), 0.2f, 0.26f, M.light, 8, true, false);           // the pot
   K.shaft(vec3(0, -0.07f, 0), vec3(0, -0.06f, 0), 0.24f, 0.24f, soil, 8);
   for (int i = 0; i < 7; i++) {   // leaves fanning out of it
@@ -173,7 +182,7 @@ void stairStepP(Kit& K) {
   K.box(vec3(0, -0.035f, 0.47f), X, Y, Z, vec3(0.44f, 0.02f, 0.03f), 0.005f, hazard);    // the nosing
   K.box(vec3(0, 0.465f, -0.03f), X, Y, Z, vec3(0.44f, 0.02f, 0.03f), 0.005f, hazard);
   for (float x : {-0.48f, 0.48f}) {   // the stringers, sloping up the flight
-    K.quad(vec3(x, -0.5f, 0.5f), vec3(x, -0.5f, -0.5f), vec3(x, 0.55f, -0.5f), vec3(x, 0.05f, 0.5f), M.light, vec3(x, 0, 0));
+    K.quad(vec3(x, -0.5f, 0.5f), vec3(x, -0.5f, -0.5f), vec3(x, 0.5f, -0.5f), vec3(x, 0.02f, 0.5f), M.light, vec3(x, 0, 0));
   }
 }
 
