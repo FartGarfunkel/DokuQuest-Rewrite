@@ -7,6 +7,7 @@
 #include "sim/flight_model.h"
 #include "sim/jetpack.h"
 #include "world/dims.h"
+#include "sim/air_lines.h"
 #include "sim/crafting.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
@@ -473,10 +474,14 @@ void PlayerController::breathe(float dt) {
     if (c.eyeWater && rnd() < dt * (p.air <= 0 ? 6 : 1.2)) { vec3 L = lookVector(p.yaw, p.pitch); lv.fx->particles("bubbles", p.pos + vec3(L.x * 0.3f, p.eye - 0.1f, L.z * 0.3f), 1); }
     if (p.air <= 0) {
       p.air = 0;
+      if (!c.eyeWater) {   // choking: the others are told (sim/air_lines.h); the gasp quickens as you weaken
+        p.airFlags |= AIR_CHOKE;
+        if ((p.chokeT -= dt) <= 0) { p.chokeT = 0.5f + 0.5f * std::clamp(p.hp / std::max(1.f, (float)p.maxHp), 0.f, 1.f); sfxUi(lv, p, "choke"); }
+      }
       if ((p.drownT += dt) >= 1) {
         p.drownT = 0; DamageSource s; s.bypassArmor = true;
         if (c.eyeWater) { s.type = "drown"; hurt(2, s); }
-        else { s.type = "vacuum"; hurt(std::max(1.f, p.maxHp * 0.1f), s); sfxUi(lv, p, "choke"); }   // (no air at all: a tenth of your health a second)
+        else { s.type = "vacuum"; hurt(std::max(1.f, p.maxHp * 0.1f), s); }   // (no air at all: a tenth of your health a second, armour or not)
       }
     }
   } else { p.air = std::min(AIR_MAX, p.air + dt * 6); p.drownT = 0; }

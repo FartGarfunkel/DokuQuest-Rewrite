@@ -2,7 +2,9 @@
 // found and made over time like the ship's parts (tools/port/tech_chips.py: "tech_*" items, made at the ship's
 // fabricator, sold at the waystation). Three slots, each with its own button:
 //   head  utility   the Scanner: a pulse that names the richest ore round you and counts the creatures near
-//                   — its own button (Act::TechHead: the pad's d-pad right, Y on the keyboard)
+//                   — its own button (Act::TechHead: the pad's d-pad right, Y on the keyboard); or for the helmet's
+//                   air (tools/port/oxygen_tethers.py): the Rebreather (the tank drawn 30% slower) or Emergency Air (a
+//                   45 s reserve that opens by itself when the tank runs dry, or on the button: sim/suit.h)
 //   body  movement  the Dash (a burst along the way you're moving, on the ground or in the air), the Tumble (the roll
 //                   made better: cheaper, longer untouchable, a longer reach) or the Jet Boost (a jetpack worn: a hard
 //                   burst up and ahead from its fuel) — on the dodge button; with no body tech the dodge button rolls

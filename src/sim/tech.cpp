@@ -1,6 +1,7 @@
 // sim/tech.cpp — see tech.h
 #include "sim/tech.h"
 #include "sim/jetpack.h"
+#include "sim/suit.h"
 #include "sim/player.h"
 #include "sim/level.h"
 #include "sim/content.h"
@@ -19,6 +20,9 @@ const std::vector<TechDef>& techDefs() {
     {"jet_boost", "tech_jet_boost", "Jet Boost", TECH_BODY, 20, 1.5f, "With a jetpack on: a hard burst up and ahead from its fuel"},
     {"double_jump", "tech_double_jump", "Double Jump", TECH_LEGS, 12, 0.f, "One more jump in the air"},
     {"leap_jets", "tech_leap_jets", "Leap Jets", TECH_LEGS, 0, 0.f, "With a jetpack on: jump twice quickly and it throws you into a long low leap ahead"},
+    // the air off the home world (sim/suit.h, sim/air_lines.h): the helmet's tank goes further
+    {"rebreather", "tech_rebreather", "Rebreather", TECH_HEAD, 0, 0.f, "Your helmet's tank lasts longer: 30% less air used"},
+    {"emergency_air", "tech_emergency_air", "Emergency Air", TECH_HEAD, 0, 2.f, "A 45-second reserve of air: it opens by itself when your tank runs dry, or on this button"},
   };
   return D;
 }
@@ -112,6 +116,12 @@ void techHeadPress(Level& lv, Player& p) {
     say(lv, p, "Scanner: " + std::to_string(near) + (near == 1 ? " creature" : " creatures") + " within " + std::to_string(tech::SCAN_CREATURES) + " blocks", "");
     if (lv.fx) lv.fx->particles("end_mote", p.pos + vec3(0, 1.6f, 0), 16);
   }
+  if (std::string(t->key) == "emergency_air") {   // its reserve into the tank now (sim/suit.h)
+    if (p.techCd[TECH_HEAD] > 0) return;
+    p.techCd[TECH_HEAD] = t->cooldown;
+    if (!suitOpenReserve(lv, p)) say(lv, p, p.suitReserve > 0.5f ? "Your tank is full: the reserve waits" : "The reserve is empty: good air or the air line fills it");
+  }
+  if (std::string(t->key) == "rebreather" && p.techCd[TECH_HEAD] <= 0) { say(lv, p, "The Rebreather works by itself: your tank lasts longer"); p.techCd[TECH_HEAD] = 2; }
 }
 
 } // namespace dq

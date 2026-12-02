@@ -4,6 +4,7 @@
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
 #include "sim/suit.h"
 #include "sim/jetpack.h"
+#include "sim/air_lines.h"
 #include "core/tool_parts.h"
 #include <map>
 #include "sim/inventory.h"
@@ -622,12 +623,17 @@ public:
       const float tank = p.suitTank < 0 ? S.airMax : p.suitTank, f = clampv(tank / S.airMax, 0.f, 1.f);
       const float bw = rowW * 0.5f, bh = sp * 0.55f;
       const ImVec2 a0(x0 + rowW - bw, y - bh), a1(x0 + rowW, y);
-      const bool low = f < 0.25f;
+      // on the air line (sim/air_lines.h) it's filling, never low: the bar steady, a sweep running along it, LINE beside it
+      const bool line = p.airFlags & AIR_LINE;
+      const bool low = f < 0.25f && !line;
       const float beat = low ? 0.5f + 0.5f * std::sin((float)now() * 8.f) : 1.f;
       dl->AddRectFilled(a0 - ImVec2(1, 1) * z, a1 + ImVec2(1, 1) * z, IM_COL32(0, 0, 0, 150), 2 * z);
       const ImU32 fill = low ? IM_COL32(230, 90, 60, (int)(160 + 95 * beat)) : IM_COL32(110, 210, 235, 230);
       if (f > 0) dl->AddRectFilled(a0, ImVec2(a0.x + bw * f, a1.y), fill, 2 * z);
-      const std::string t = "AIR " + std::to_string((int)std::ceil(tank)) + "s";
+      if (line && f < 0.999f) { const float sx = a0.x + bw * f * (float)std::fmod(now() * 0.8, 1.0); dl->AddRectFilled(ImVec2(sx, a0.y), ImVec2(std::min(sx + 3 * z, a0.x + bw * f), a1.y), IM_COL32(235, 250, 255, 220)); }
+      // the Emergency Air tech's reserve: its seconds after the tank's
+      const std::string res = S.reserveMax > 0 ? " +" + std::to_string((int)std::ceil(p.suitReserve < 0 ? S.reserveMax : p.suitReserve)) : "";
+      const std::string t = (line ? "LINE \xC2\xB7 AIR " : "AIR ") + std::to_string((int)std::ceil(tank)) + "s" + res;
       const ImVec2 ts = textSize(F_SMALL, t.c_str());
       textOutline(dl, F_SMALL, ImVec2(a0.x - ts.x - 4 * z, a0.y + (bh - ts.y) * 0.5f), low ? IM_COL32(255, 150, 120, 255) : IM_COL32(200, 240, 255, 255), t.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
       y -= bh + 5 * z;

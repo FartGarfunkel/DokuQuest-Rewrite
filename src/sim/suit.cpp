@@ -1,6 +1,8 @@
 // sim/suit.cpp — see suit.h
 #include "sim/suit.h"
+#include "sim/air_lines.h"
 #include "sim/gear_stats.h"
+#include "sim/tech.h"
 #include "sim/rooms.h"
 #include "gen/space_bodies.h"
 #include "sim/level.h"
@@ -22,7 +24,7 @@ SuitStats suitOf(const Player& p) {
     if (!d || !d->props.contains("suit") || !d->props["suit"].is_object()) continue;
     const json& s = d->props["suit"];
     S.def += s.value("def", 0.f);
-    if (i == 0) S.airMax = s.value("air", 0.f);
+    if (i == 0) S.airMax = S.airHelmet = s.value("air", 0.f);
     if (i == 1) {
       S.seal = s.value("seal", false); S.warmLo = s.value("warmLo", -1e9f); S.warmHi = s.value("warmHi", 1e9f);
       S.rad = s.value("rad", 0); S.pressure = s.value("pressure", 0); S.energy = s.value("energy", 0.f); S.sockets = s.value("sockets", 0);
@@ -39,12 +41,21 @@ SuitStats suitOf(const Player& p) {
       const json& e = m->props["suitModule"];
       S.mods.push_back(k);
       airMul += e.value("air", 0.f);
+      S.airTanks += e.value("tank", 0.f);   // (an oxygen tank: seconds more in the helmet's)
       if (S.warmLo > -1e8f) S.warmLo -= e.value("cold", 0.f);
       if (S.warmHi < 1e8f) S.warmHi += e.value("heat", 0.f);
       S.rad += e.value("rad", 0); S.fall = std::min(0.9f, S.fall + e.value("fall", 0.f));
       S.signal |= e.value("signal", false); S.gel |= e.value("gel", false); S.spores |= e.value("spores", false);
     }
-    S.airMax *= airMul;
+    S.airMul = airMul;
+  }
+  // the helmet's tank: its own and the oxygen tanks', the reserve module's share on top (tanks without a helmet hold nothing)
+  if (S.airHelmet <= 0) S.airTanks = 0;
+  S.airMax = (S.airHelmet + S.airTanks) * S.airMul;
+  // the head tech (sim/tech.h): the Rebreather draws the tank 30% slower; Emergency Air keeps a reserve
+  if (S.airHelmet > 0) {
+    if (techHas(p, "rebreather")) S.airUse = 0.7f;
+    if (techHas(p, "emergency_air")) S.reserveMax = 45;
   }
   return S;
 }
@@ -61,12 +72,20 @@ const char* placeAirName(PlaceAir a) {
   return "?";
 }
 
-PlaceAir placeAir(Level& lv, const Player& p) {
-  if (const BodyCard* body = bodyOfRealm(p.realm)) {   // another world: its own air, unless a sealed room's life support unit keeps it in
-    if (body->air != "breathable" && inLifeSupportedRoom(lv.world(p.realm), ivec3(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z)))) return PlaceAir::Breathable;
+PlaceAir realmAir(int realm) {
+  if (const BodyCard* body = bodyOfRealm(realm))
     return body->air == "thin" ? PlaceAir::Thin : body->air == "none" ? PlaceAir::None : body->air == "poison" ? PlaceAir::Poison : PlaceAir::Breathable;
+  if (realm == REALM_SHIP || isStationRealm(realm)) return PlaceAir::None;   // (open space, outside their sealed rooms)
+  return PlaceAir::Breathable;   // (the home world and its side realms)
+}
+
+PlaceAir placeAir(Level& lv, const Player& p) {
+  if (bodyOfRealm(p.realm)) {   // another world: its own air, unless a sealed room's life support (an oxygenator, breathleaf) keeps it in
+    const PlaceAir out = realmAir(p.realm);
+    if (out != PlaceAir::Breathable && inLifeSupportedRoom(lv.world(p.realm), ivec3(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z)))) return PlaceAir::Breathable;
+    return out;
   }
-  if (p.realm != REALM_SHIP && !isStationRealm(p.realm)) return PlaceAir::Breathable;   // (the home world and its side realms breathe; other worlds will say)
+  if (realmAir(p.realm) == PlaceAir::Breathable) return PlaceAir::Breathable;
   // aboard the ship: its life support keeps the air in its sealed hull; out past it, open space
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
@@ -145,34 +164,92 @@ float suitHazards(Level& lv, Player& p, float dt) {
   return harm;
 }
 
+// what each player's air line was at their last breath: on it or not, and where it came from (cut, or walked away from)
+struct LineMemo { bool on = false, bad = false; vec3 at{0}; AirKind kind = AirKind::Post; };
+static std::unordered_map<u32, LineMemo> lineMemo;
+
+bool suitOpenReserve(Level& lv, Player& p) {
+  const SuitStats S = suitOf(p);
+  if (S.reserveMax <= 0 || S.airMax <= 0) return false;
+  if (p.suitReserve < 0) p.suitReserve = S.reserveMax;
+  const float tank = p.suitTank < 0 ? S.airMax : p.suitTank;
+  const float give = std::min(p.suitReserve, S.airMax - tank);
+  if (give < 0.5f) return false;
+  p.suitTank = tank + give; p.suitReserve -= give;
+  sfxUi(lv, p, "tether_clip");
+  if (lv.fx) lv.fx->message(p.id, "Emergency air: " + std::to_string((int)std::lround(give)) + " seconds into your tank", "warn");
+  return true;
+}
+
 bool suitBreathe(Level& lv, Player& p, float dt, bool eyesUnderWater) {
   const SuitStats S = suitOf(p);
-  PlaceAir here = p.creative() || p.dead ? PlaceAir::Breathable : placeAir(lv, p);
-  if (here == PlaceAir::Poison && suitOf(p).spores) here = PlaceAir::Thin;   // (the spore filter)
+  const bool safe = p.creative() || p.dead;
+  PlaceAir here = safe ? PlaceAir::Breathable : placeAir(lv, p);
+  if (here == PlaceAir::Poison && S.spores) here = PlaceAir::Thin;   // (the spore filter)
   const bool noAir = eyesUnderWater || here != PlaceAir::Breathable;
-  if (S.airMax <= 0) { p.visorDown = false; p.visorT = 0; return noAir && !p.creative() && !p.dead; }   // (no helmet: the tank keeps what it had)
+  // the air line (sim/air_lines.h): another world's bad air, within reach of your ship or a linked post, a helmet on
+  const bool bad = noAir && !eyesUnderWater && !safe && S.airMax > 0;
+  const Tether T = bad ? tetherOf(lv, p) : Tether();
+  {
+    LineMemo& m = lineMemo[p.id];
+    if (bad && m.bad && T.on() != m.on) {
+      if (T.on()) {
+        sfxUi(lv, p, "tether_clip");
+        if (lv.fx) lv.fx->message(p.id, T.kind == AirKind::Ship ? "On your ship's air line" : T.kind == AirKind::Oxygenator ? "On the oxygenator's air line" : "On the air line", "good");
+      } else {
+        // the node you were on gone or dead (a post broken up the line): cut; else you walked out of its reach
+        bool cut = true;
+        const AirNet& N = airNet(lv, p.realm);
+        for (const AirNode& n : N.nodes) if (n.live && glm::distance(n.at, m.at) < 0.3f) cut = false;
+        sfxUi(lv, p, cut ? "tether_snap" : "tether_unclip");
+        if (lv.fx) lv.fx->message(p.id, cut ? "Your air line is cut: your tank's air now" : "Off the air line: your tank's air now", "warn");
+      }
+    }
+    m.bad = bad; m.on = T.on(); if (T.on()) { m.at = T.at; m.kind = T.kind; }
+  }
+  u8 flags = 0;
+  auto done = [&](bool own) {
+    p.airPct = S.airMax > 0 ? (u8)std::clamp((int)std::lround((p.suitTank < 0 ? S.airMax : p.suitTank) / S.airMax * 100), 0, 100) : 100;
+    if (p.visorDown) flags |= AIR_VISOR;
+    if (T.on()) flags |= AIR_LINE;
+    if (own) flags |= AIR_HELD;
+    p.airFlags = flags;
+    return own;
+  };
+  if (S.airMax <= 0) { p.visorDown = false; p.visorT = 0; return done(noAir && !safe); }   // (no helmet: the tank keeps what it had)
   if (p.suitTank < 0) p.suitTank = S.airMax;   // (a helmet just put on: full)
   p.suitTank = std::min(p.suitTank, S.airMax);
+  if (S.reserveMax > 0) { if (p.suitReserve < 0) p.suitReserve = S.reserveMax; p.suitReserve = std::min(p.suitReserve, S.reserveMax); }
   // the visor: down at once when the air goes bad, up once there's been good air for half a second (no flicker in a doorway)
   if (noAir) {
     p.visorT = 0;
     if (!p.visorDown) { p.visorDown = true; sfxUi(lv, p, "visor_close"); }
   } else if (p.visorDown && (p.visorT += dt) >= 0.5f) { p.visorDown = false; sfxUi(lv, p, "visor_open"); }
-  if (!noAir || p.creative() || p.dead) {   // good air: the tank fills, a quarter of it a second
+  if (!noAir || safe) {   // good air: the tank fills, a quarter of it a second (the reserve as fast)
     p.suitTank = std::min(S.airMax, p.suitTank + S.airMax * 0.25f * dt);
+    if (S.reserveMax > 0) p.suitReserve = std::min(S.reserveMax, p.suitReserve + S.reserveMax * 0.25f * dt);
     p.suitWarn = 0;
-    return false;
+    return done(false);
   }
-  if (p.suitTank <= 0) return true;   // nothing in the tank: your own breath
-  const float use = (here == PlaceAir::Thin ? 0.25f : 1.f) * (S.seal || eyesUnderWater ? 1.f : 2.f);
+  if (T.on()) {   // on the air line: the tank holds and fills, ten seconds of air a second (the reserve once it's full)
+    p.suitTank = std::min(S.airMax, p.suitTank + airline::FILL * dt);
+    if (S.reserveMax > 0 && p.suitTank >= S.airMax) p.suitReserve = std::min(S.reserveMax, p.suitReserve + airline::FILL * dt);
+    p.suitWarn = 0;
+    return done(false);
+  }
+  if (p.suitTank <= 0 && !suitOpenReserve(lv, p)) return done(true);   // nothing in the tank (nor the reserve): your own breath
+  const float use = (here == PlaceAir::Thin ? 0.25f : 1.f) * (S.seal || eyesUnderWater ? 1.f : 2.f) * S.airUse;
   const float before = p.suitTank;
   p.suitTank = std::max(0.f, p.suitTank - dt * use);
-  // the warnings: a soft chime at half; at a quarter one every four seconds; empty, a last one
+  // the warnings: a soft chime and a word at half; at a quarter a word, then a chime every four seconds; empty, a last one
   const float half = S.airMax * 0.5f, quarter = S.airMax * 0.25f;
-  if (before > half && p.suitTank <= half) sfxUi(lv, p, "suit_chime");
+  if (before > half && p.suitTank <= half) { sfxUi(lv, p, "suit_chime"); if (lv.fx) lv.fx->message(p.id, "Air at half: " + std::to_string((int)std::ceil(p.suitTank / use)) + " seconds left", "warn"); }
+  if (before > quarter && p.suitTank <= quarter && lv.fx) lv.fx->message(p.id, "Air low: " + std::to_string((int)std::ceil(p.suitTank / use)) + " seconds left", "bad");
   if (p.suitTank <= quarter && p.suitTank > 0) { if ((p.suitWarn -= dt) <= 0) { p.suitWarn = 4; sfxUi(lv, p, "suit_chime"); } }
-  if (before > 0 && p.suitTank <= 0) sfxUi(lv, p, "suit_empty");
-  return false;
+  if (before > 0 && p.suitTank <= 0 && !suitOpenReserve(lv, p)) sfxUi(lv, p, "suit_empty");
+  if (p.suitTank < half) flags |= AIR_HALF;
+  if (p.suitTank < quarter) flags |= AIR_LOW;
+  return done(false);
 }
 
 } // namespace dq

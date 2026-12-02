@@ -219,8 +219,21 @@ StatLine statAir(const Player& p) {
   L.src.push_back({"Your breath", AIR_MAX, 'b', "s"});
   if (const float c = charmBonus(p, "breath"); c > 0) L.src.push_back({nameOf(p.charm.empty() ? ItemStack() : p.charm[0]), AIR_MAX * c, 'c', "s"});
   const SuitStats S = suitOf(p);
-  if (S.airMax > 0) L.src.push_back({"Helmet's tank" + std::string(S.seal ? "" : " (leaks: no sealed suit)"), S.airMax, 's', "s"});
-  L.total = breath + S.airMax;
+  L.total = breath;
+  if (S.airMax <= 0) return L;
+  // the helmet's tank and what's fitted to it: the oxygen tanks in the suit's sockets, the Air Reserve Module's share; the
+  // head tech: Emergency Air's reserve, the Rebreather's longer breath (counted as the seconds more the tank lasts)
+  L.src.push_back({"Helmet's tank" + std::string(S.seal ? "" : " (leaks: no sealed suit)"), S.airHelmet, 's', "s"});
+  for (const std::string& m : S.mods) {
+    const ItemDef* d = reg().item(m);
+    if (!d || !d->props.contains("suitModule") || !d->props["suitModule"].is_object()) continue;
+    const json& e = d->props["suitModule"];
+    if (const float t = e.value("tank", 0.f); t > 0) L.src.push_back({d->name, t, 's', "s"});
+    if (const float a = e.value("air", 0.f); a > 0) L.src.push_back({d->name, (S.airHelmet + S.airTanks) * a, 's', "s"});
+  }
+  L.total += S.airMax;
+  if (S.reserveMax > 0) { L.src.push_back({"Emergency Air Tech (a reserve)", S.reserveMax, 't', "s"}); L.total += S.reserveMax; }
+  if (S.airUse < 1) { const float more = S.airMax / S.airUse - S.airMax; L.src.push_back({"Rebreather Tech (" + std::to_string((int)std::lround((1 - S.airUse) * 100)) + "% less used)", more, 't', "s"}); L.total += more; }
   return L;
 }
 
@@ -245,8 +258,15 @@ StatLine statWarmth(const Player& p) {
   const SuitStats S = suitOf(p);
   float lo, hi; warmthRange(p, lo, hi);
   if (S.mk > 0) {
-    L.src.push_back({"Space suit Mk " + std::to_string(S.mk), S.warmLo, 's', "C"});
-    for (auto& m : S.mods) L.src.push_back({m, 0, 's', ""});
+    // the suit's own, then the modules that keep out cold, by name (an oxygen tank has no part in it)
+    std::vector<StatSource> mods; float colds = 0;
+    for (auto& m : S.mods) {
+      const ItemDef* d = reg().item(m);
+      const float cold = d && d->props.contains("suitModule") && d->props["suitModule"].is_object() ? d->props["suitModule"].value("cold", 0.f) : 0.f;
+      if (cold > 0) { mods.push_back({d->name, -cold, 's', "C"}); colds += cold; }
+    }
+    L.src.push_back({"Space suit Mk " + std::to_string(S.mk), S.warmLo + colds, 's', "C"});
+    L.src.insert(L.src.end(), mods.begin(), mods.end());
   } else {
     L.src.push_back({"Your own", BASE_WARM_LO, 'b', "C"});
     const auto g = garmentsOf(p.clothes);
