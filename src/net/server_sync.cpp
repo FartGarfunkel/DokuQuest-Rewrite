@@ -124,6 +124,7 @@ json entitySnapshot(const Entity& e) {
     // the pack on their back (the cape slot's jetpack or thruster pack) and, while it burns, its flame (render/pack_flames.h)
     if (!p->cape.empty() && !p->cape[0].empty()) if (const ItemDef* d = reg().item(p->cape[0].id); d && d->props.contains("pack")) s["pk"] = d->key;
     if (p->packFiring) s["pl"] = r3(p->packFlame);
+    if (p->mtBeam || p->mtFlash > 0) { s["mb"] = json::array({r3(p->mtEnd.x), r3(p->mtEnd.y), r3(p->mtEnd.z)}); s["mbf"] = p->mtBeam ? 1 : 2; }   // (a multitool's beam or bolt)
     if (p->airFlags || p->airPct < 100) s["ox"] = json::array({p->airPct, p->airFlags});   // their air (sim/air_lines.h)
     // when this place was true (our clock): a guest's body is where their game said, when it said (their ME's time put on
     // our clock), not when we pass it on — so their friends see the steps evenly
