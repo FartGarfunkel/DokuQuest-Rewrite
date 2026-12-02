@@ -14,6 +14,8 @@
 #include <algorithm>
 #include <map>
 
+#include "core/tech_modules.h"
+
 namespace dq {
 
 namespace {
@@ -51,6 +53,15 @@ void give(const json& L, u64 s, bool cockpits, SalvageLoot& out) {
     if (!G.empty()) out.items.push_back(ItemStack(G[(size_t)(unitOf(s, 2) * G.size()) % G.size()], n));
   } else if (what == "holdSlot") {
     out.holdSlots += n;
+  } else if (what == "tech") {   // a rolled tech module (core/tech_modules.h) for a target, of a class (the found ship's, or the line's)
+    const int cls = techClassOf(L.value("class", std::string(1, out.cls ? out.cls : 'C'))[0]);
+    std::vector<const TechTemplate*> T;
+    for (const TechTemplate* t : techTemplates(L.value("target", std::string("ship")))) if (t->cls == cls) T.push_back(t);
+    for (int i = 0; i < n && !T.empty(); i++) {
+      const u64 ts = seeds::child(s, 200 + (u64)i, Purpose::Upgrade);
+      const ItemStack m = techModuleStack(techModuleId(T[(size_t)(unitOf(ts, 0) * T.size()) % T.size()]->key, (u32)(ts >> 16)));
+      if (!m.empty()) out.items.push_back(m);
+    }
   } else if (what == "parts") {
     std::vector<std::pair<std::string, double>> kinds;   // (the kinds with modules of ours, by the reference's counts)
     double sum = 0;

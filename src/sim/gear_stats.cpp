@@ -1,6 +1,7 @@
 // sim/gear_stats.cpp — see gear_stats.h
 #include "sim/gear_stats.h"
 #include "sim/jetpack.h"
+#include "sim/multitool.h"
 #include "sim/gear_level.h"
 #include "sim/gear_model.h"
 #include "sim/balance.h"
@@ -285,6 +286,7 @@ std::vector<StatLine> gearStats(const Player& p) {
   for (auto& r : statResists(p)) v.push_back(std::move(r));
   v.push_back(statSpeed(p)); v.push_back(statAir(p)); v.push_back(statWarmth(p));
   for (auto& l : statPack(p)) v.push_back(std::move(l));   // (the jetpack and its pack tech: sim/jetpack.h)
+  for (auto& l : statMultitool(p)) v.push_back(std::move(l));   // (the multitool in hand and its upgrades: sim/multitool.h)
   return v;
 }
 

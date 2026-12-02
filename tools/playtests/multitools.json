@@ -1,0 +1,319 @@
+{
+ "_doc": "The multitool (sim/multitool.h, core/tech_modules.h): an A-class Mk3 held in first person cuts a wall of stone with its beam (charge used, heat rising), the mode button steps to the bolt caster, then it's laid on an upgrade bench, a beam upgrade fitted to it by hand and taken up again; then a sheet of twelve rolled multitools across the classes, the upgrade modules and the battery (render/item_sheet.h). Shots to build/tmp/mt/ under where the game is started.",
+ "steps": [
+  {
+   "wait": 200,
+   "do": "cmd",
+   "text": "/gamemode survival"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "ground",
+   "dy": 0.1
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "do": "give",
+   "item": "multitool",
+   "hand": true,
+   "clear": true,
+   "tag": {
+    "mt": {
+     "s": 8086,
+     "c": "A",
+     "mk": 3,
+     "mods": []
+    }
+   }
+  },
+  {
+   "do": "give",
+   "item": "multitool_battery",
+   "n": 3
+  },
+  {
+   "wait": 5,
+   "do": "expect",
+   "held": "multitool"
+  },
+  {
+   "do": "fill",
+   "rel": true,
+   "from": [
+    -1,
+    0,
+    -3
+   ],
+   "to": [
+    1,
+    2,
+    -3
+   ],
+   "key": "stone"
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": 0,
+   "y": 1,
+   "z": -3,
+   "fy": 0.5
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "left",
+   "hold": 150
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/mt/fp_beam.png"
+  },
+  {
+   "wait": 130,
+   "do": "expect",
+   "count": "cobblestone",
+   "n": 1,
+   "atLeast": true
+  },
+  {
+   "wait": 5,
+   "do": "shot",
+   "path": "build/tmp/mt/fp_after_beam.png"
+  },
+  {
+   "do": "key",
+   "key": "R"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "build/tmp/mt/fp_bolt_mode.png"
+  },
+  {
+   "do": "key",
+   "key": "R"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "R"
+  },
+  {
+   "wait": 5,
+   "do": "setBlock",
+   "rel": true,
+   "x": 2,
+   "y": 0,
+   "z": -1,
+   "key": "tool_bench"
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": 2,
+   "y": 0,
+   "z": -1,
+   "fy": 0.9
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "expect",
+   "blockEntity": [
+    2,
+    0,
+    -1
+   ],
+   "rel": true,
+   "has": "8086"
+  },
+  {
+   "do": "give",
+   "item": "tool_upgrade",
+   "hand": true,
+   "tag": {
+    "tm": "beam_b#00012"
+   }
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "expect",
+   "blockEntity": [
+    2,
+    0,
+    -1
+   ],
+   "rel": true,
+   "has": "beam_b#00012"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "build/tmp/mt/bench_fitted.png"
+  },
+  {
+   "do": "give",
+   "item": "stone",
+   "hand": true,
+   "n": 0
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 20,
+   "do": "expect",
+   "count": "multitool",
+   "n": 1
+  },
+  {
+   "wait": 10,
+   "do": "itemSheet",
+   "path": "build/tmp/mt/sheet_multitools.png",
+   "cell": [
+    220,
+    220
+   ],
+   "rows": [
+    [
+     {
+      "key": "mt:31337:C:1",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:4242:C:2",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:777:C:1",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:90210:B:2",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     }
+    ],
+    [
+     {
+      "key": "mt:1234:B:3",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:55555:B:2",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:8086:A:3",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:65535:A:4",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     }
+    ],
+    [
+     {
+      "key": "mt:2718:A:3",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:31415:S:4",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:16180:S:5",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "mt:99991:S:5",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     }
+    ],
+    [
+     {
+      "key": "tm:tool:C",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "tm:suit:B",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "tm:ship:A",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     },
+     {
+      "key": "multitool_battery",
+      "look": 1,
+      "yaw": -20,
+      "pitch": 12
+     }
+    ]
+   ]
+  },
+  {
+   "wait": 5,
+   "do": "quit"
+  }
+ ]
+}

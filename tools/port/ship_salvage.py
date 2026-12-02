@@ -4,7 +4,7 @@
 The numbers are the open-space reference's own (its reward tables, its inventory table): each table's chances, how many,
 and whether one pick is made from it ("one": weighted by the chances) or every line is rolled on its own ("all"). What each
 line gives is mapped onto our things: ship parts by module kind (weighted by how many of the reference's parts of that kind
-the list holds), our goods, our gold coins, and the hold's slots (an inventory slot token gives the ship's hold one more
+the list holds), our goods, our gold coins, rolled tech modules, and the hold's slots (an inventory slot token gives the ship's hold one more
 slot). Lines with nothing of ours to give yet keep their weight and give nothing ("none"), so the odds stay the reference's.
 
 Wrecks: a lander's or a probe's wreckage is a little wreck; a crashed hull is a ship's wreck (the corvette wreck's table,
@@ -32,6 +32,10 @@ def slot(lo=1, hi=None): return {'give': 'holdSlot', 'min': lo, 'max': hi or lo}
 NONE = {'give': 'none'}
 
 def line(chance, what, ref): d = dict(what); d['chance'] = chance; d['ref'] = ref; return d
+def tech(cls): return {'give': 'tech', 'target': 'ship', 'class': cls, 'min': 1, 'max': 1}
+def techs(cls, mid):   # the class table's six tech lines: the main gun 80, four other weapons `mid` each, the shield 80
+    return [line(80, tech(cls), 'a tech module (its main gun\'s)')] + [line(mid, tech(cls), 'a tech module (a weapon\'s)') for _ in range(4)] + \
+           [line(80, tech(cls), 'a tech module (its shield\'s)')]
 
 TABLES = {
     # a corvette's wreck (every line rolled on its own): a salvage product 10%, one or two working parts 40%, one or two
@@ -73,12 +77,13 @@ TABLES = {
         line(1, goods('exotics', 1), 'a compound'), line(3, goods('alloys', 1), 'a compound'),
         line(7, parts(FUNCTIONAL, 1, 1), 'a corvette part'),
         line(15, parts(COSMETIC, 1, 1), 'a corvette part, cosmetic')]},
-    # a crashed ship scrapped, by its class (every line on its own): its storage slot token (the rolled tech modules it
-    # also holds wait for the rolled modules of our own)
-    'ship_class_c': {'mode': 'all', 'lines': [line(20, slot(1, 1), 'a storage slot token')]},
-    'ship_class_b': {'mode': 'all', 'lines': [line(35, slot(1, 1), 'a storage slot token')]},
-    'ship_class_a': {'mode': 'all', 'lines': [line(65, slot(1, 2), 'one or two storage slot tokens')]},
-    'ship_class_s': {'mode': 'all', 'lines': [line(100, slot(1, 3), 'one to three storage slot tokens')]},
+    # a crashed ship scrapped, by its class (every line on its own): its storage slot token, and the six tech modules it
+    # may carry (the reference's five weapons and its shield, 80 / 30-50 x4 / 80) as rolled ship tech modules of our own
+    # (core/tech_modules.h), each of the ship's class
+    'ship_class_c': {'mode': 'all', 'lines': [line(20, slot(1, 1), 'a storage slot token')] + techs('C', 30)},
+    'ship_class_b': {'mode': 'all', 'lines': [line(35, slot(1, 1), 'a storage slot token')] + techs('B', 40)},
+    'ship_class_a': {'mode': 'all', 'lines': [line(65, slot(1, 2), 'one or two storage slot tokens')] + techs('A', 45)},
+    'ship_class_s': {'mode': 'all', 'lines': [line(100, slot(1, 3), 'one to three storage slot tokens')] + techs('S', 50)},
 }
 
 # the class a found ship rolls, by its system's wealth (the reference's C/B/A/S per hundred); ours: the home system is

@@ -555,7 +555,7 @@ void appTrade(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   for (int i = r.first; i < n && i < r.first + r.shown; i++) {
     const TradeLine& t = T[(size_t)i];
     const float yy = y + (i - r.first) * rh;
-    const std::string label = std::string(t.stationSells ? "BUY " : "SELL ") + std::to_string(t.n) + " " + upper(itemName(t.item));
+    const std::string label = std::string(t.stationSells ? "BUY " : "SELL ") + std::to_string(t.n) + " " + upper(t.shown.empty() ? itemName(t.item) : t.shown);
     if (ui.button(TAB_ID + 50 + i, vec2(M, yy), vec2(colW - 5, yy + rh - 2), fit(ui, label, colW - M - 12).c_str(), true, i == st.sel)) st.sel = i;
   }
   if (!n) return;
@@ -563,7 +563,7 @@ void appTrade(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   const float cx = colW + 4, cw = ui.size.x - cx - M;
   float yy = y;
   const int price = stationPrice(*p, t);
-  for (const std::string& s : {upper(itemName(t.item)), std::string("X") + std::to_string(t.n), std::to_string(price) + " COIN" + (price == 1 ? "" : "S"),
+  for (const std::string& s : {upper(t.shown.empty() ? itemName(t.item) : t.shown), std::string("X") + std::to_string(t.n), std::to_string(price) + " COIN" + (price == 1 ? "" : "S"),
                                t.stationSells ? std::string("FOR SALE") : "YOU HAVE " + std::to_string(bags.count(t.item))}) {
     ui.text(vec2(cx, yy), fit(ui, s, cw), yy == y ? ui.th.hot : ui.th.ink); yy += 14;
   }

@@ -24,6 +24,8 @@
 #include "sim/ship_workshop.h"
 #include "sim/market.h"
 #include "sim/station_kind.h"
+#include "sim/multitool.h"
+#include "sim/tool_bench.h"
 #include <random>
 
 namespace dq {
@@ -142,7 +144,7 @@ public:
       Player* p = findPlayer(lv, a[0].is_string() ? a[0].get<std::string>() : "");
       if (!p || p->dead) return true;
       UseCtx u{lv, *p, a[1].is_string() ? a[1].get<std::string>() : "", ivec3(a[2].get<int>(), a[3].get<int>(), a[4].get<int>()), a[5].get<int>()};
-      bool used = shipUse(u) || airLineUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
+      bool used = toolBenchUse(u) || multitoolUse(u) || shipUse(u) || airLineUse(u) || suitModuleUse(u) || spaceToolUse(u) || planetToolUse(u) || stableUse(u) || fishingUse(u) || elytraUse(u) || farmingUse(u) || campingUse(u) || travelUse(u) || mapsUse(u);
       return !used;
     });
     // blockBreak [player, x, y, z, key] — before the block goes
@@ -152,6 +154,7 @@ public:
       if (!p) return true;
       World& w = lv.world(p->realm);
       int x = a[1], y = a[2], z = a[3];
+      if (reg().block(w.getBlock(x, y, z)).has("toolBench")) toolBenchBreak(lv, w, x, y, z, p->realm);   // (what lay on it drops)
       return campingBreak(lv, *p, x, y, z, w.getBlock(x, y, z), w.getMeta(x, y, z));
     });
     // blockPlace [player, x, y, z, key]: a block put down by hand levels no tool when broken again (sim/gear_level.h)
@@ -180,6 +183,8 @@ public:
           else if (args.value("op", std::string()) == "take") fabTake(lv, *p, at);
         }
       }
+      // a guest's multitool bolt or beam on a creature (sim/multitool.h: checked there, in its reach)
+      if (args.is_object() && args.value("k", "") == "mtHit" && args.contains("e") && args["e"].is_number_integer()) multitoolHostHit(lv, *p, (u32)args["e"].get<i64>(), args.value("burn", false));
       // a guest's deal or job at the waystation (sim/station.h): only aboard it, and checked
       if (args.is_object() && args.value("k", "") == "stationDeal" && isStationRealm(p->realm) && args.contains("stall") && args["stall"].is_string() && args.contains("item") && args["item"].is_string()) {
         const int i = stationLineIndex(lv, args["stall"].get<std::string>(), args["item"].get<std::string>(), args.value("sells", true));

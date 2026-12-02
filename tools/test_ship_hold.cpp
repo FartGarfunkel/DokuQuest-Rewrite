@@ -16,6 +16,7 @@
 #include "sim/ship_modules.h"
 #include "sim/ship_salvage.h"
 #include "common/seeds.h"
+#include "core/tech_modules.h"
 #include "world/dims.h"
 #include "world/world.h"
 #include <cstdio>
@@ -100,6 +101,23 @@ static void salvageOdds() {
     const std::map<std::string, double> want = {{"c", .20}, {"b", .35}, {"a", .65}, {"s", 1.0}};
     for (auto& [c, w] : want) { auto m = shares("ship_class_" + c); got += " " + c + " " + pct(m["ship_class_" + c + "#0"]); ok &= near2(m["ship_class_" + c + "#0"], w); }
     check(ok, "a scrapped ship's slot token by its class:" + got);
+    // and its six tech modules, rolled of its own class: 80 / 30, 40, 45, 50 four times / 80
+    const std::map<std::string, double> mid = {{"c", .30}, {"b", .40}, {"a", .45}, {"s", .50}};
+    bool techOk = true, clsOk = true; std::string tg;
+    for (auto& [c, w] : mid) {
+      auto m = shares("ship_class_" + c);
+      const std::string t = "ship_class_" + c + "#";
+      techOk &= near2(m[t + "1"], .80) && near2(m[t + "6"], .80);
+      for (int k = 2; k <= 5; k++) techOk &= near2(m[t + std::to_string(k)], w);
+      tg += " " + c + " " + pct(m[t + "1"]) + "/" + pct(m[t + "3"]);
+      for (int i = 0; i < 300; i++)
+        for (const ItemStack& it : salvageRoll("ship_class_" + c, seeds::child(9, (u64)i, Purpose::Loot)).items) {
+          const TechRoll r = rollTechModule(techModuleOf(it));
+          if (!r.ok() || r.target != "ship" || techClassLetter(r.cls) != (char)std::toupper(c[0])) clsOk = false;
+        }
+    }
+    check(techOk, "its tech modules as the reference's lines:" + tg);
+    check(clsOk, "each a rolled ship module of the found ship's own class");
   }
   {   // the wrecks of the worlds: a lander's and a probe's are little wrecks, a crashed hull a ship's wreck with its class
     int little = 0, ship = 0, classed = 0, cockpits = 0;

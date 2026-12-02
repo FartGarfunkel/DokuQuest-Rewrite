@@ -136,7 +136,7 @@ void tradeDraw(App& a, Level& lv, Player& p, StationAppState& st, const StationA
     const bool chosen = st.sel == k;
     if (chosen) ImGui::PushStyleColor(ImGuiCol_Button, ImGui::GetStyleColorVec4(ImGuiCol_ButtonHovered));
     const int price = stationPrice(p, t);
-    const std::string lbl = std::to_string(t.n) + " " + label(t.item) + (t.stationSells ? "  \xE2\x80\x94  " : "  \xE2\x86\x92  ") + coinText(price);
+    const std::string lbl = std::to_string(t.n) + " " + (t.shown.empty() ? label(t.item) : t.shown) + (t.stationSells ? "  \xE2\x80\x94  " : "  \xE2\x86\x92  ") + coinText(price);
     if (ImGui::Button(lbl.c_str(), ImVec2(ImGui::GetContentRegionAvail().x, 28 * z))) { st.sel = k; deal = k; }
     if (ImGui::IsItemFocused()) st.sel = k;   // (the controller's focus is the choice)
     if (chosen) ImGui::PopStyleColor();

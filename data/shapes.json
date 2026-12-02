@@ -21175,6 +21175,20 @@
     "side": "iron_block",
     "end": "iron_block"
    }
+  ],
+  "tool_bench_box": [
+   {
+    "b": [
+     0,
+     0,
+     0,
+     16,
+     14,
+     16
+    ],
+    "side": "iron_block",
+    "end": "iron_block"
+   }
   ]
  }
 }

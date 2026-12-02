@@ -322,6 +322,60 @@
      "max": 1,
      "chance": 20,
      "ref": "a storage slot token"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 80,
+     "ref": "a tech module (its main gun's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 30,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 30,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 30,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 30,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "C",
+     "min": 1,
+     "max": 1,
+     "chance": 80,
+     "ref": "a tech module (its shield's)"
     }
    ]
   },
@@ -334,6 +388,60 @@
      "max": 1,
      "chance": 35,
      "ref": "a storage slot token"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 80,
+     "ref": "a tech module (its main gun's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 40,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 40,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 40,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 40,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "B",
+     "min": 1,
+     "max": 1,
+     "chance": 80,
+     "ref": "a tech module (its shield's)"
     }
    ]
   },
@@ -346,6 +454,60 @@
      "max": 2,
      "chance": 65,
      "ref": "one or two storage slot tokens"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "A",
+     "min": 1,
+     "max": 1,
+     "chance": 80,
+     "ref": "a tech module (its main gun's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "A",
+     "min": 1,
+     "max": 1,
+     "chance": 45,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "A",
+     "min": 1,
+     "max": 1,
+     "chance": 45,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "A",
+     "min": 1,
+     "max": 1,
+     "chance": 45,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "A",
+     "min": 1,
+     "max": 1,
+     "chance": 45,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "A",
+     "min": 1,
+     "max": 1,
+     "chance": 80,
+     "ref": "a tech module (its shield's)"
     }
    ]
   },
@@ -358,6 +520,60 @@
      "max": 3,
      "chance": 100,
      "ref": "one to three storage slot tokens"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "S",
+     "min": 1,
+     "max": 1,
+     "chance": 80,
+     "ref": "a tech module (its main gun's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "S",
+     "min": 1,
+     "max": 1,
+     "chance": 50,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "S",
+     "min": 1,
+     "max": 1,
+     "chance": 50,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "S",
+     "min": 1,
+     "max": 1,
+     "chance": 50,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "S",
+     "min": 1,
+     "max": 1,
+     "chance": 50,
+     "ref": "a tech module (a weapon's)"
+    },
+    {
+     "give": "tech",
+     "target": "ship",
+     "class": "S",
+     "min": 1,
+     "max": 1,
+     "chance": 80,
+     "ref": "a tech module (its shield's)"
     }
    ]
   }
