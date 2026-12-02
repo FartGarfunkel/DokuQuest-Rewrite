@@ -11,7 +11,7 @@
 //   - the owner's landed ship: long and low; the canopy lower and narrower than the body; the stern the tallest, its cowl
 //     overhanging the drums; the doorway's frame nearly the flank's whole height; three drums a side with their plumes;
 //   - painted in the pack's hand to the target's values: every plane but the lights a picture, each a tile; the plates
-//     laid a cell at a time; the plates dark gunmetal, the light squares light, the frames rust-brown.
+//     laid a cell at a time; the plates a warm charcoal, the light squares light, the frames rust-brown.
 // --shots <dir>: black silhouettes on white from the side, the front three-quarter and the top. No GL.
 #include "core/init.h"
 #include "core/registry.h"
@@ -182,7 +182,7 @@ int main(int argc, char** argv) {
   }
   std::string list; for (auto& s : bad) list += " " + s;
   check(faces > 200 && covered == faces, "every outward face of the frame ring is inside the hull: " + std::to_string(covered) + " of " + std::to_string(faces) + list);
-  check(winFaces == 23 && winClear == winFaces, "the glass looks out clear through the hull (the cockpit's side and roof panes, the cabin's strip): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
+  check(winFaces == 72 && winClear == winFaces, "the glass looks out clear through the hull (the cockpit's glass box: 38 side panes, 31 on top; the cabin's strip): " + std::to_string(winClear) + " of " + std::to_string(winFaces));
   std::string dl; for (auto& s : badDoor) dl += " " + s;
   check(doorRays == 90 && doorClear == doorRays, "the doorway looks out clear through its frame: " + std::to_string(doorClear) + " of " + std::to_string(doorRays) + dl);
   {   // and its frame is close: just past the aperture's edges (at its middle height and width) the hull covers the flank
@@ -363,7 +363,7 @@ int main(int argc, char** argv) {
     };
     auto lum = [](vec3 c) { return 0.3f * c.r + 0.59f * c.g + 0.11f * c.b; };
     const vec3 pl = mean("sk_hull_plate"), li = mean("sk_hull_light"), fr = mean("sk_hull_frame"), br = mean("sk_hull_bronze");
-    check(lum(pl) > 0.2f && lum(pl) < 0.36f && pl.b >= pl.r, "the plates dark gunmetal, a cool grey (" + f2(lum(pl)) + ": the target's #34373C-#55595F)");
+    check(lum(pl) > 0.18f && lum(pl) < 0.34f && pl.r >= pl.b, "the plates a warm charcoal (" + f2(lum(pl)) + ": the target's #393435-#47463F)");
     check(lum(li) > 0.4f && lum(li) < 0.62f, "the light squares light (" + f2(lum(li)) + ")");
     check(br.r > br.g && br.g > br.b && fr.r > fr.b, "the frames rust-brown (" + f2(br.r) + " " + f2(br.g) + " " + f2(br.b) + ")");
     int glow = 0; for (const hull::Quad& q : M->quads) glow += hull::matGlows(q.mat) && q.part != hull::P_PLUME;

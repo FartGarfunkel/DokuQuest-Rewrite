@@ -138,14 +138,17 @@ void roofRun(Builder& b, const RoofSpec& r);
 struct BellySpec { float xb = 3.9f, y = -1.35f, x = 4.9f, yFoot = -0.6f, z0 = 0, z1 = 1; };
 void belly(Builder& b, const BellySpec& s);
 
-// The canopy: the glazed cockpit round the bay's glass (gen/canopy_bay.h, its anchor's middle at (0, 0, zBay) in hull
-// space): the chin from the glass's sill down to the keel, the pillars closing the bay's sides against the cockpit's flanks
-// (x = +-xSide from zFront back), the brow over the glass's top, the canopy roof (lower than the body's: its top yRoof),
-// the side panes (glass cells in its flanks) framed in light posts, roof panes in a light frame: one glass cockpit with the bay.
+// The canopy: a glass box running out ahead of the body round the faceted bay (gen/canopy_bay.h, its anchor's middle at
+// (0, 0, zBay) in hull space): a slim underside (the dash panel under the glass's sill, a thin band round the deck, a light
+// strip), slim pillars where the bay meets the box's sides, the brow over the glass's top; the sides glass in thin dark
+// frames (posts on the cells' joints, a sill and a top rail; cells left solid in it closed by a framed panel) from gy0 up to
+// gy1: up through the roof's edge (gy1 at edge: the glass box) or a band under a plated header and shoulder; the roof in
+// glass panes in a dark frame (ribs, spine bars), or plated (rx 0).
 struct CanopySpec { float zBay = -9.5f, zFront = -8.f, z1 = -3.f, xSide = 4.65f, xIn = 4.5f, yRoof = 4.1f, yFoot = -0.6f, yKeel = -1.35f;
-                    std::vector<Hole> panes;                                   // the side panes (glass cells in the flanks), framed in light posts
+                    float gz0 = 0.f, gz1 = 0.f, gy0 = 0.f, gy1 = 3.f, edge = 4.f; // the side glass: rows gz0..gz1, from gy0 up to gy1 (edge: the roof cells' top)
+                    std::vector<vec2> solid;                                  // cells left solid in it: (z, y) of their low corner
                     float rx = 0.f, rz0 = 0.f, rz1 = 0.f, yGlass = 4.f;      // the roof panes, |x| <= rx over rz0..rz1 (rx 0: none), their tops at yGlass
-                    float ribs = 1.f, spines = 1.6f; int chinGlow = M_GLOW_AMBER; };   // the roof frame's rib spacing and spine bars (0: none), the chin's light
+                    float ribs = 1.f, spines = 1.5f; int chinGlow = M_GLOW_AMBER; };   // the roof frame's rib spacing and spine bars (0: none), the chin's light
 void canopy(Builder& b, const CanopySpec& c);
 
 // The doorway: a big octagonal portal on a flank (side, its plane at x), its aperture (z a0..a1, y 0..y1, the top corners
@@ -163,8 +166,9 @@ void ramp(Builder& b, const RampSpec& r);
 
 // The cowl: a raked wedge over a section's stern, full width (|x| <= hw), rising from (z0, yBase..yFront) to its top at
 // (z1, yTop), its back face raked down and forward to (zUnder, yUnder) so it overhangs what's under it; its sides plated
-// with a lighter inset panel, its top in a row of plates, a nav light at each aft tip.
-struct CowlSpec { float hw = 5.0f, z0 = 4.5f, yBase = 4.0f, yFront = 4.8f, z1 = 13.6f, yTop = 6.9f, zUnder = 12.1f, yUnder = 4.0f, xInset = 0.f; };
+// with one big light slab (slab: its material, a fill laid a picture a block), its top in a row of plates, a nav light at
+// each aft tip.
+struct CowlSpec { float hw = 5.0f, z0 = 4.5f, yBase = 4.0f, yFront = 4.8f, z1 = 13.6f, yTop = 6.9f, zUnder = 12.1f, yUnder = 4.0f, xInset = 0.f; int slab = M_LIGHT; };
 void cowl(Builder& b, const CowlSpec& c);
 
 // A thruster stack: n drums stacked up (axis along +z, aft), centred at (x, y0 + i * pitch), from z0 to z1, radius r: a

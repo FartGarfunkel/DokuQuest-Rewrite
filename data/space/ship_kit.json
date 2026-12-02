@@ -257,7 +257,7 @@
   {
    "key": "sk_frame_glass",
    "group": "glass",
-   "glow": true,
+   "glow": false,
    "model": null,
    "container": 0,
    "seat": 0,
