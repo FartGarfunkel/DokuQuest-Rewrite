@@ -73,7 +73,9 @@ int main(int argc, char** argv) {
              far.contains("boss") ? (" boss " + far["boss"].value("key", std::string()) + " (" + far["boss"].value("base", std::string()) + ") at " + std::to_string(far["boss"]["lair"].value("x", 0)) + "," + std::to_string(far["boss"]["lair"].value("z", 0))).c_str() : "");
       for (const json& f : P->land.value("flora", json::array())) printf(" %s(%.1f)", f.value("block", std::string()).c_str(), f.value("per", 0.0));
       printf("\n   life:");
-      for (const json& sp : far.value("species", json::array())) printf(" %s=%s/%s", sp.value("key", std::string()).c_str(), sp.value("base", std::string()).c_str(), sp.value("role", std::string()).c_str());
+      for (const json& sp : far.value("species", json::array())) printf(" %s=%s/%s%s%s%s", sp.value("key", std::string()).c_str(), sp.value("base", std::string()).c_str(), sp.value("role", std::string()).c_str(),
+                                                                         sp.contains("head") ? ("+head:" + sp["head"].get<std::string>()).c_str() : "", sp.contains("tailFrom") ? ("+tail:" + sp["tailFrom"].get<std::string>()).c_str() : "",
+                                                                         sp.contains("sliders") ? ("[" + sp["sliders"].dump() + (sp.value("plan", std::string()) == "stilt" ? " stilt" : "") + "]").c_str() : "");
       printf("\n   hazards:"); for (auto& h : P->hazards) printf(" %s", h.c_str());
       printf(" weather %s storms %s\n", P->weather.c_str(), P->storms.c_str());
     }
@@ -125,12 +127,28 @@ int main(int argc, char** argv) {
     check(r3.toJson().dump() != r1.toJson().dump(), "another world seed: another world");
   }
 
+  // ---- an older save's far worlds set foot on before far life keep their land whole (no seams); fresh ones take it ----
+  {
+    const i32 seed = 9191;
+    setGalaxySeed(seed); setFarLifeSeed(seed);
+    setFarLandVersions(json{{"s1p0", 2}});
+    const BodyCard* kept = bodyCard("s1p0");
+    const BodyCard* fresh = bodyCard("s1p1");
+    const PlanetRecord* kr = planetRecord("s1p0", seed);
+    auto farIn = [](const json& land) { const std::string d = land.dump(); return d.find("\"far_") != std::string::npos || land.contains("flora") || land.contains("lair"); };
+    check(kept && fresh && kr && !farIn(kept->land) && !kr->card.contains("farLife") && farIn(fresh->land),
+          "an older save's far world set foot on before far life keeps its record's land whole; a fresh one takes its own");
+    setFarLandVersions(json::object());
+    const PlanetRecord* nr = planetRecord("s1p0", seed);
+    check(nr && nr->card.contains("farLife"), "the same world in a new save takes its far life");
+  }
+
   // ---- over many worlds: grounds, plants, rosters, bosses ----
   std::vector<i32> seeds; for (int i = 0; i < 14; i++) seeds.push_back(1000 + i * 37);
   const std::vector<World1> W = worldsOf(seeds);
   {
     int nw = 0, withFlora = 0, floraOk = 0, living = 0, rosterOk = 0, bosses = 0, nonBoss = 0;
-    std::string badGround, badFlora, badRoster;
+    std::string badGround, badFlora, badRoster, bareOk;
     std::set<std::string> turfs, plantFams;
     for (const World1& w : W) {
       setGalaxySeed(w.seed);
@@ -148,6 +166,7 @@ int main(int argc, char** argv) {
       const json far = P->card.value("farLife", json::object());
       turfs.insert(far.value("ground", json::object()).value("turf", std::string()));
       plantFams.insert(far.value("plants", std::string()));
+      if (P->land.value("flora", json::array()).empty() && bareOk.size() < 200) bareOk += " " + w.key + "(" + P->biome + ")";
       if (P->floraLevel >= 1) {
         withFlora++;
         std::set<std::string> kinds;
@@ -167,6 +186,7 @@ int main(int argc, char** argv) {
     printf("     %d rolled worlds: %d with plants, %d with life, %d with a boss; %zu swards, %zu plant families\n", nw, withFlora, living, bosses, turfs.size(), plantFams.size());
     check(nw >= 150 && badGround.empty(), "no rolled world (" + std::to_string(nw) + ") has a home Nether or End tile in its ground" + badGround);
     check(turfs.size() >= 16 && plantFams.size() >= 9, "the worlds' grounds and plants come in many colours (" + std::to_string(turfs.size()) + " swards, " + std::to_string(plantFams.size()) + " plant families)");
+    check(bareOk.empty(), "no world bare: the lowest flora level still has its scrub" + bareOk);
     check(withFlora > 0 && floraOk == withFlora, "every world with plants has three kinds at least (" + std::to_string(floraOk) + "/" + std::to_string(withFlora) + ")" + badFlora);
     check(living > 0 && rosterOk == living, "every living world has a roster of three kinds at least, each one made (" + std::to_string(rosterOk) + "/" + std::to_string(living) + ")" + badRoster);
     check(bosses > nw / 8 && nonBoss > nw / 3, "some worlds have a boss and some don't (" + std::to_string(bosses) + " of " + std::to_string(nw) + ")");

@@ -98,7 +98,7 @@ FAM_NAME = {'green': 'Green', 'olive': 'Olive', 'teal': 'Teal', 'blue': 'Blue', 
 def ground_block(key, like, name, tex, **more):
     b = copy.deepcopy(like)
     for k in ('id', 'tint', 'planetLife', OWN, 'aliases'): b.pop(k, None)
-    b.update({'key': key, 'name': name, 'tex': tex, 'natural': True, 'terrain': True, OWN: True, 'farGround': True})
+    b.update({'key': key, 'name': name, 'tex': tex, 'natural': True, 'terrain': True, OWN: True, 'farGround': True, 'landTurn': True})
     b.update(more)
     return b
 
@@ -145,6 +145,16 @@ def grounds(P, R, bk):
             made['block/' + key] = paint(sand, r)
             blocks.append(ground_block(key, bk['sand'], '%s Sand' % s['name'].replace('_', ' ').title().replace('Concrete Powder', 'Dust'), key, drop=key))
             sands.append({'block': key, 'tags': s['tags'], 'from': s['name']})
+    # a volcanic world's flats: the pack's smooth basalt (its fine grain, not the basalt top's big scales); a toxic world's
+    # mire: the pack's mud along the mud ramps
+    made['block/far_basalt'] = P.pic('block/smooth_basalt')
+    blocks.append(ground_block('far_basalt', bk['smooth_basalt'] if 'smooth_basalt' in bk else bk['basalt'], 'Basalt Flats', 'far_basalt', drop='smooth_basalt' if 'smooth_basalt' in bk else 'basalt'))
+    mires = []
+    for i, name in enumerate(('mud', 'packed_mud', 'muddy_mangrove_roots_top')):
+        key = 'far_mire_%d' % i
+        made['block/' + key] = paint(P.pic('block/mud'), R.get('mud', name), lift=0.05)
+        blocks.append(ground_block(key, bk['mud'], 'Mire', key, drop='mud'))
+        mires.append(key)
     # ash: where the home soul soil stood, the pack's coarse dirt in the dark rocks' ramps
     ash = []
     for name in ('basalt_side', 'tuff'):
@@ -152,7 +162,7 @@ def grounds(P, R, bk):
         made['block/' + key] = paint(P.pic('block/coarse_dirt'), R.get('rock_dark', name))
         blocks.append(ground_block(key, bk['coarse_dirt'], 'Ash Soil', key, drop=key))
         ash.append(key)
-    return made, blocks, fam_out, sands, ash
+    return made, blocks, fam_out, sands, ash, mires
 
 # ------------------------------------------------------------------ blocks: plants, trees, crystals
 def plant_block(key, shape, tex, name, drop, plant, solid=False, count=(1, 1), chance=None, **more):
@@ -336,31 +346,31 @@ ROCK_OF = {'stone': 'stone', 'slate': 'slate', 'terracotta': 'terracotta', 'gran
 # bodies by role: [key, weight, surface (its palette kind), size class]
 BODIES = {
     'grazer':   [['gazelle', 3, 'hide', 'medium'], ['deer', 2, 'fur', 'medium'], ['goat', 2, 'fur', 'medium'], ['moose', 1.5, 'fur', 'large'], ['bison', 1.5, 'fur', 'large'],
-                 ['camel', 1.2, 'hide', 'large'], ['cow', 1.5, 'hide', 'large'], ['sheep', 1, 'fur', 'medium'], ['llama', 1, 'fur', 'medium'], ['boar', 1.2, 'fur', 'medium'],
-                 ['pig', 1, 'hide', 'small'], ['donkey', 1, 'fur', 'medium'], ['kangaroo', 1, 'fur', 'medium']],
+                 ['camel', 1.2, 'hide', 'large'], ['cow', 0.6, 'hide', 'large'], ['sheep', 0.4, 'fur', 'medium'], ['llama', 1, 'fur', 'medium'], ['boar', 1.2, 'fur', 'medium'],
+                 ['pig', 0.4, 'hide', 'small'], ['donkey', 1, 'fur', 'medium'], ['kangaroo', 1, 'fur', 'medium']],
     'small':    [['rabbit', 3, 'fur', 'tiny'], ['armadillo', 2, 'shell', 'small'], ['raccoon', 1.5, 'fur', 'small'], ['mouse', 1, 'fur', 'tiny'], ['turtle', 1.5, 'shell', 'small'],
                  ['frog', 1.5, 'hide', 'tiny'], ['chicken', 1, 'feather', 'tiny'], ['duck', 1, 'feather', 'tiny']],
     'giant':    [['elephant', 2, 'hide', 'huge'], ['moose', 1, 'fur', 'huge'], ['bison', 1, 'fur', 'huge'], ['camel', 1, 'hide', 'huge']],
-    'hunter':   [['wolf', 3, 'fur', 'medium'], ['fox', 2, 'fur', 'small'], ['panther', 1.5, 'fur', 'medium'], ['tiger', 1.2, 'fur', 'large'], ['lion', 1, 'fur', 'large'],
+    'hunter':   [['wolf', 1, 'fur', 'medium'], ['fox', 2, 'fur', 'small'], ['panther', 1.5, 'fur', 'medium'], ['tiger', 1.2, 'fur', 'large'], ['lion', 1, 'fur', 'large'],
                  ['snow_leopard', 1, 'fur', 'medium'], ['brown_bear', 1, 'fur', 'large'], ['polar_bear', 0.8, 'fur', 'large'], ['crocodile', 1, 'scale', 'large']],
     'crawler':  [['spider', 3, 'chitin', 'medium'], ['scorpion', 2, 'chitin', 'medium'], ['lobster', 1.2, 'shell', 'small'], ['cave_spider', 1, 'chitin', 'small']],
     'flyer':    [['bat', 2, 'membrane', 'small'], ['silk_moth', 2, 'membrane', 'small'], ['dragonfly', 1.5, 'chitin', 'small'], ['crow', 1.5, 'feather', 'small'],
                  ['seagull', 1.2, 'feather', 'small'], ['bald_eagle', 1, 'feather', 'medium'], ['toucan', 1, 'feather', 'small'], ['dune_skimmer', 1, 'membrane', 'small'],
                  ['storm_ray', 0.6, 'hide', 'large']],
     'swimmer':  [['cod', 3, 'scale', 'tiny'], ['salmon', 2, 'scale', 'small'], ['shark', 1, 'scale', 'large'], ['dolphin', 1, 'hide', 'medium'], ['squid', 1.5, 'membrane', 'small'],
-                 ['pufferfish', 1, 'scale', 'tiny']],
+                 ['pufferfish', 1, 'scale', 'tiny'], ['cubozoa', 1, 'membrane', 'small'], ['glow_squid', 1, 'membrane', 'small']],
     'cave':     [['cave_spider', 2, 'chitin', 'small'], ['stone_mite', 2, 'chitin', 'small'], ['green_snake', 1.5, 'scale', 'small'], ['bat', 1.5, 'membrane', 'small'], ['frog', 1, 'hide', 'tiny']],
-    'drifter':  [['hydrogen_jellyfish', 2, 'slime', 'small'], ['slime', 2, 'slime', 'small']],
+    'drifter':  [['hydrogen_jellyfish', 2, 'slime', 'small'], ['slime', 1.5, 'slime', 'small'], ['gasbag_drifter', 2, 'membrane', 'medium'], ['aerwhale', 0.8, 'hide', 'large']],
     'rooted':   [['aechor_plant', 1, 'leaf', 'small']],
 }
 # a world's roster by its kind's ecosystem (the reference's archetypes: role tables and how many of each), and the parts the
 # kit puts on its creatures there (weights)
 ROSTERS = {
-    'default':  {'grazer': [2, 3], 'small': [1, 2], 'hunter': [1, 1], 'flyer': [1, 1], 'cave': [1, 1]},
+    'default':  {'grazer': [2, 3], 'small': [1, 2], 'hunter': [1, 1], 'flyer': [1, 1], 'cave': [1, 1], 'drifter': [0, 1]},
     'herd':     {'grazer': [2, 3], 'giant': [0, 1], 'hunter': [1, 2], 'flyer': [1, 1], 'cave': [1, 1]},
     'dangerous':{'grazer': [1, 2], 'hunter': [2, 2], 'crawler': [1, 1], 'flyer': [1, 1], 'cave': [1, 1], 'rooted': [0, 1]},
     'sparse':   {'small': [1, 2], 'crawler': [1, 1], 'cave': [1, 1], 'flyer': [0, 1]},
-    'alien':    {'drifter': [1, 2], 'crawler': [1, 2], 'grazer': [1, 1], 'flyer': [1, 1], 'rooted': [0, 1], 'cave': [1, 1]},
+    'alien':    {'drifter': [1, 2], 'crawler': [1, 2], 'grazer': [1, 2], 'flyer': [1, 1], 'rooted': [0, 1], 'cave': [1, 1]},
     'giant':    {'giant': [1, 2], 'grazer': [1, 2], 'hunter': [1, 1], 'flyer': [1, 1], 'cave': [1, 1]},
 }
 ARCHETYPE_WEIGHTS = {
@@ -370,7 +380,18 @@ ARCHETYPE_WEIGHTS = {
     'crystal': {'alien': 1.5, 'sparse': 1}, 'fungal': {'alien': 1, 'default': 1, 'dangerous': 0.6}, 'barren': {'sparse': 1}, 'dead': {'sparse': 1},
     'exotic': {'alien': 2, 'giant': 0.5},
 }
-PARTS = {'back': {'none': 3, 'plates': 2, 'spines': 2, 'crystals': 1.2, 'sail': 0.6}, 'crest': {'none': 3, 'horns': 2, 'frill': 0.8, 'feelers': 0.8}}
+PARTS = {'back': {'none': 2, 'plates': 2, 'spines': 2, 'crystals': 1.2, 'sail': 1, 'shell': 1},
+         'crest': {'none': 2, 'horns': 2, 'frill': 1.2, 'feelers': 0.8, 'eyestalks': 1, 'fin': 0.8},
+         'face': {'none': 3, 'tusks': 1.2, 'mandibles': 0.8},
+         'tail': {'none': 2.5, 'spikes': 1.5}}   # (a club at a tail's end drags mid-stride)
+# recombining (the reference's: one body plan's parts on another's): the four-legged bodies whose heads and tails swap
+# between them (each one's pictures the game's own, shaped by the body's own shaper), how often, and the stilt-walkers
+RECOMBINE = {'bodies': ['gazelle', 'deer', 'moose', 'goat', 'camel', 'bison', 'elephant', 'boar', 'kangaroo', 'donkey', 'rabbit', 'armadillo', 'raccoon',
+                        'mouse', 'panther', 'tiger', 'snow_leopard', 'brown_bear', 'polar_bear', 'crocodile', 'fox'],
+             'groups': {'hoofed': ['gazelle', 'deer', 'moose', 'goat', 'camel', 'bison', 'elephant', 'donkey', 'boar'], 'cat': ['panther', 'tiger', 'snow_leopard', 'fox'],
+                        'bear': ['brown_bear', 'polar_bear'], 'small': ['rabbit', 'armadillo', 'raccoon', 'mouse', 'kangaroo'], 'reptile': ['crocodile']},
+             'head': 0.85, 'tail': 0.5, 'stilts': ['gazelle', 'deer', 'camel', 'goat', 'donkey', 'moose'], 'stilt': 0.35,
+             'noHead': ['elephant'], 'noTail': ['crocodile', 'kangaroo', 'elephant']}   # (a trunk or a heavy tail drags on a smaller body)
 # the size classes' numbers (health and bite at the first danger tier, xp) and the tier multipliers (notes 5.1)
 SIZES = {'tiny': [4, 1, 1], 'small': [10, 2, 3], 'medium': [22, 3, 6], 'large': [45, 5, 12], 'huge': [90, 7, 25]}
 TIER_HP = [1, 1, 1.5, 2.2, 3.2, 4.5, 6]
@@ -491,7 +512,7 @@ def main(d):
     bk = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
     tnames = json.loads((d / 'tiles.json').read_text())['names']
     made, specs = {}, []
-    m, b, gfam, sands, ash = grounds(P, R, bk); made.update(m); specs += b
+    m, b, gfam, sands, ash, mires = grounds(P, R, bk); made.update(m); specs += b
     m, b, ffam = flora(P, R); made.update(m); specs += b
     b, rocks = decor_blocks(tnames); specs += b
     part_trees(d, specs)
@@ -514,10 +535,10 @@ def main(d):
                 "plants ([weight, plants a chunk at full growth]) and decor kind, the sub-types' leanings, how many plant kinds by flora level, the "
                 "rock kit's densities by decor kind, the decor rocks, the creature bodies by role ([model, weight, palette kind, size class]) and the "
                 "rosters by ecosystem, the parts, the size classes and danger tiers, the boss roll, the storm timings and the hazard events.",
-        'version': 1, 'families': fams, 'sands': sands, 'ash': ash, 'groundFor': GROUND_FOR, 'banned': BANNED, 'biomes': BIOMES, 'subTypes': SUBTYPES,
+        'version': 1, 'families': fams, 'sands': sands, 'ash': ash, 'mires': mires, 'flats': {'basalt': 'far_basalt'}, 'groundFor': GROUND_FOR, 'banned': BANNED, 'biomes': BIOMES, 'subTypes': SUBTYPES,
         'kindsByLevel': KINDS_BY_LEVEL, 'decor': DECOR, 'sharedDecor': SHARED_DECOR, 'rocks': rocks, 'rockOf': ROCK_OF,
         'bodies': BODIES, 'rosters': ROSTERS, 'archetypes': ARCHETYPE_WEIGHTS, 'parts': PARTS, 'sizes': SIZES, 'tierHp': TIER_HP, 'tierDamage': TIER_DMG,
-        'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS, 'moons': MOONS,
+        'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS, 'moons': MOONS, 'recombine': RECOMBINE,
     }
     (d / 'space' / 'far_life.json').write_text(json.dumps(table, indent=1, ensure_ascii=False) + '\n')
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))

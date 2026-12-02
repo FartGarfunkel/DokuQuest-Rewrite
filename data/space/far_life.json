@@ -691,6 +691,14 @@
   "far_ash_0",
   "far_ash_1"
  ],
+ "mires": [
+  "far_mire_0",
+  "far_mire_1",
+  "far_mire_2"
+ ],
+ "flats": {
+  "basalt": "far_basalt"
+ },
  "groundFor": {
   "grass": "turf",
   "moss": "moss",
@@ -1432,13 +1440,13 @@
    ],
    [
     "cow",
-    1.5,
+    0.6,
     "hide",
     "large"
    ],
    [
     "sheep",
-    1,
+    0.4,
     "fur",
     "medium"
    ],
@@ -1456,7 +1464,7 @@
    ],
    [
     "pig",
-    1,
+    0.4,
     "hide",
     "small"
    ],
@@ -1552,7 +1560,7 @@
   "hunter": [
    [
     "wolf",
-    3,
+    1,
     "fur",
     "medium"
    ],
@@ -1723,6 +1731,18 @@
     1,
     "scale",
     "tiny"
+   ],
+   [
+    "cubozoa",
+    1,
+    "membrane",
+    "small"
+   ],
+   [
+    "glow_squid",
+    1,
+    "membrane",
+    "small"
    ]
   ],
   "cave": [
@@ -1766,9 +1786,21 @@
    ],
    [
     "slime",
-    2,
+    1.5,
     "slime",
     "small"
+   ],
+   [
+    "gasbag_drifter",
+    2,
+    "membrane",
+    "medium"
+   ],
+   [
+    "aerwhale",
+    0.8,
+    "hide",
+    "large"
    ]
   ],
   "rooted": [
@@ -1800,6 +1832,10 @@
    ],
    "cave": [
     1,
+    1
+   ],
+   "drifter": [
+    0,
     1
    ]
   },
@@ -1880,7 +1916,7 @@
    ],
    "grazer": [
     1,
-    1
+    2
    ],
    "flyer": [
     1,
@@ -1974,17 +2010,29 @@
  },
  "parts": {
   "back": {
-   "none": 3,
+   "none": 2,
    "plates": 2,
    "spines": 2,
    "crystals": 1.2,
-   "sail": 0.6
+   "sail": 1,
+   "shell": 1
   },
   "crest": {
-   "none": 3,
+   "none": 2,
    "horns": 2,
-   "frill": 0.8,
-   "feelers": 0.8
+   "frill": 1.2,
+   "feelers": 0.8,
+   "eyestalks": 1,
+   "fin": 0.8
+  },
+  "face": {
+   "none": 3,
+   "tusks": 1.2,
+   "mandibles": 0.8
+  },
+  "tail": {
+   "none": 2.5,
+   "spikes": 1.5
   }
  },
  "sizes": {
@@ -2344,5 +2392,82 @@
    "volcanic": 0.6,
    "crystal": 0.5
   }
+ },
+ "recombine": {
+  "bodies": [
+   "gazelle",
+   "deer",
+   "moose",
+   "goat",
+   "camel",
+   "bison",
+   "elephant",
+   "boar",
+   "kangaroo",
+   "donkey",
+   "rabbit",
+   "armadillo",
+   "raccoon",
+   "mouse",
+   "panther",
+   "tiger",
+   "snow_leopard",
+   "brown_bear",
+   "polar_bear",
+   "crocodile",
+   "fox"
+  ],
+  "groups": {
+   "hoofed": [
+    "gazelle",
+    "deer",
+    "moose",
+    "goat",
+    "camel",
+    "bison",
+    "elephant",
+    "donkey",
+    "boar"
+   ],
+   "cat": [
+    "panther",
+    "tiger",
+    "snow_leopard",
+    "fox"
+   ],
+   "bear": [
+    "brown_bear",
+    "polar_bear"
+   ],
+   "small": [
+    "rabbit",
+    "armadillo",
+    "raccoon",
+    "mouse",
+    "kangaroo"
+   ],
+   "reptile": [
+    "crocodile"
+   ]
+  },
+  "head": 0.85,
+  "tail": 0.5,
+  "stilts": [
+   "gazelle",
+   "deer",
+   "camel",
+   "goat",
+   "donkey",
+   "moose"
+  ],
+  "stilt": 0.35,
+  "noHead": [
+   "elephant"
+  ],
+  "noTail": [
+   "crocodile",
+   "kangaroo",
+   "elephant"
+  ]
  }
 }

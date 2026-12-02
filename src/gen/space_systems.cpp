@@ -92,6 +92,7 @@ struct Galaxy {
   std::vector<StarSystem> systems;
   std::map<std::string, json> cardJson;               // each far world's card, as data (from its record)
   std::map<std::string, json> cardJsonV1;             // ... and as it was before the records (an archetype's)
+  std::map<std::string, json> cardJsonV2;             // ... and its record's before far life (gen/far_life.h): made when asked for
   std::map<std::string, std::unique_ptr<BodyCard>> cards;   // made when first asked for (an old one's key ends "#1"; an open
                                                             // star's world before its realms are handed out "#pre")
   std::map<u32, std::unique_ptr<StarSystem>> open;    // the open galaxy's systems, made when first asked for (null: no star there)
@@ -393,20 +394,27 @@ const BodyCard* farCard(const std::string& key) {
   if (!S || p >= (int)S->worlds.size()) return nullptr;   // (no such world at that star)
   std::string ck = key;
   int realm = -1;
+  auto v = g_farLand.find(key);
+  const int ver = v == g_farLand.end() ? 0 : v->second;
   if (S->open) { const int b = galaxyRealmBase(S->key); realm = b < 0 ? -1 : b + p; if (b < 0) ck += "#pre"; }
-  else {
-    auto v = g_farLand.find(key);
-    if (v != g_farLand.end() && v->second == 1) ck += "#1";
-  }
+  else if (ver == 1) ck += "#1";
+  const bool v2 = ver == 2;   // (set foot on before far life: its record's land without it, whole)
+  if (v2) ck += "#2";
   if (auto it = G.cards.find(ck); it != G.cards.end()) return it->second.get();
-  const bool old = ck.size() > 2 && ck.compare(ck.size() - 2, 2, "#1") == 0;
-  if (S->open && !G.cardJson.count(key)) G.cardJson[key] = recordCard(g_seed, *S, (i32)(S->index), p);   // (an open star's world: rolled now)
-  const auto& src = old ? G.cardJsonV1 : G.cardJson;
+  const bool old = !S->open && ver == 1;
+  if (v2 && !G.cardJsonV2.count(key)) { NoFarLife off; G.cardJsonV2[key] = recordCard(g_seed, *S, (i32)(S->index), p); }
+  if (!v2 && S->open && !G.cardJson.count(key)) G.cardJson[key] = recordCard(g_seed, *S, (i32)(S->index), p);   // (an open star's world: rolled now)
+  const auto& src = old ? G.cardJsonV1 : v2 ? G.cardJsonV2 : G.cardJson;
   auto cj = src.find(key);
   if (cj == src.end()) return nullptr;
   auto c = std::make_unique<BodyCard>(cardFromJson(key, cj->second));
   if (S->open) c->realm = realm;   // (an open star's: its handed-out realm, or none yet)
   return G.cards.emplace(ck, std::move(c)).first->second.get();
+}
+int farLandVersion(const std::string& key) {
+  std::lock_guard<std::mutex> lk(g_mu);
+  auto v = g_farLand.find(key);
+  return v == g_farLand.end() ? 0 : v->second;
 }
 void setFarLandVersions(const json& v) {
   std::lock_guard<std::mutex> lk(g_mu);

@@ -84,6 +84,29 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
     }
     setGalaxyRealms(g);
   }
+  // far worlds an older save set foot on before far life (gen/far_life.h): each kept whole on the land it was made with then
+  // (its record's ground, no new tiles, plants or creatures), so its saved chunks never meet new ground; a world made
+  // fresh takes its far life. Noted once per save ("farLife")
+  if (!info.data.contains("farLife") && !info.remote) {
+    json& fl = info.data["farLand"];
+    if (!fl.is_object()) fl = json::object();
+    std::error_code ec;
+    for (const auto& de : fs::directory_iterator(folder, ec)) {
+      const std::string n = de.path().filename().string();
+      if (n.rfind("realm", 0) != 0 || n.size() < 6 || !std::isdigit((unsigned char)n[5])) continue;
+      const int r = std::atoi(n.c_str() + 5);
+      std::string key;
+      if (r >= REALM_FAR0 && r < REALM_FAR0 + FAR_SYSTEMS * FAR_PLANETS) key = "s" + std::to_string((r - REALM_FAR0) / FAR_PLANETS) + "p" + std::to_string((r - REALM_FAR0) % FAR_PLANETS);
+      else if (r >= REALM_GALAXY0) {
+        const std::string star = galaxyStarOfRealm(r);
+        const int j = star.empty() ? -1 : r - galaxyRealmBase(star);
+        if (j >= 0 && j < OPEN_PLANETS) key = star + "p" + std::to_string(j);
+      }
+      if (!key.empty() && !fl.contains(key)) fl[key] = 2;
+    }
+    setFarLandVersions(fl);
+  }
+  info.data["farLife"] = 1;
   WorldGenOptions o; o.seed = info.seed; o.genVersion = info.genVersion; o.worldType = info.worldType;
   if (const char* gv = std::getenv("DQ_FORCE_GENVER")) o.genVersion = std::atoi(gv);   // (tests: compare terrain versions)
   o.looseGround = info.rules.is_object() && info.rules.value("immersive", false);

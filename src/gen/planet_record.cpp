@@ -361,15 +361,19 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
 const PlanetRecord* planetRecord(const std::string& key, i32 worldSeed) {
   static std::mutex mu;
   static std::map<std::pair<i32, std::string>, std::unique_ptr<PlanetRecord>> kept;   // (in memory only: never saved)
+  const bool v2 = farLandVersion(key) == 2;   // (set foot on in this save before far life: its record without it)
+  const std::string ck = v2 ? key + "#2" : key;
   {
     std::lock_guard<std::mutex> lk(mu);
-    if (auto it = kept.find({worldSeed, key}); it != kept.end()) return it->second.get();
+    if (auto it = kept.find({worldSeed, ck}); it != kept.end()) return it->second.get();
   }
   PlanetAddress a;
   if (!planetAddressOf(key, worldSeed, a)) return nullptr;
-  auto R = std::make_unique<PlanetRecord>(rollPlanet(a));
+  std::unique_ptr<PlanetRecord> R;
+  if (v2) { NoFarLife off; R = std::make_unique<PlanetRecord>(rollPlanet(a)); }
+  else R = std::make_unique<PlanetRecord>(rollPlanet(a));
   std::lock_guard<std::mutex> lk(mu);
-  return kept.emplace(std::make_pair(worldSeed, key), std::move(R)).first->second.get();
+  return kept.emplace(std::make_pair(worldSeed, ck), std::move(R)).first->second.get();
 }
 
 }  // namespace dq

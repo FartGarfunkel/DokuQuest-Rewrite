@@ -98,8 +98,12 @@ bool isFarSpeciesKey(const std::string& key) { return key.size() > 6 && key.comp
 std::atomic<bool> g_farOn{true};
 void setFarLifeEnabled(bool on) { g_farOn = on; }
 
+thread_local int t_noFar = 0;
+NoFarLife::NoFarLife() { t_noFar++; }
+NoFarLife::~NoFarLife() { t_noFar--; }
+
 void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
-  if (!g_farOn) return;
+  if (!g_farOn || t_noFar > 0) return;
   const json& T = farLifeTable();
   if (T.empty() || R.source != "rolled") return;
   const json& fams = T.value("families", json::object());
@@ -143,8 +147,13 @@ void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
     if (R.biome == "arid") { S.to["snow_block"] = sandB; S.to["packed_ice"] = sandB; S.to["blue_ice"] = "sandstone"; }
     S.to["podzol"] = TF.value("moss", turf);   // (the home woods' litter: its own moss)
     if (R.biome == "volcanic") S.to["magma_block"] = ashB;
+    // (on its ground's top only: the basalt flats of the pack's fine-grained smooth basalt, the mud its own mire)
+    Swap top = S;
+    if (const json mires = T.value("mires", json::array()); !mires.empty()) top.to["mud"] = mires[(size_t)(seeds::child(s, 9, Purpose::FarGround) % mires.size())].get<std::string>();
+    const json flats = T.value("flats", json::object());   // (held: items() of a temporary runs off its end)
+    for (auto& [k, v] : flats.items()) top.to[k] = v.get<std::string>();
     if (R.land.contains("grid") && R.land["grid"].contains("rows"))
-      for (auto& [band, row] : R.land["grid"]["rows"].items()) for (json& cell : row) swapIn(cell, S);
+      for (auto& [band, row] : R.land["grid"]["rows"].items()) for (json& cell : row) swapIn(cell, top);
     swapIn(R.land["patches"], S);
     swapIn(R.land["rock"], S);
     far["ground"] = {{"turf", turf}, {"sand", sandA}, {"sand2", sandB}};
@@ -166,17 +175,21 @@ void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
       if (sp.empty()) break;
       chosen.insert(sp); order.push_back(sp);
     }
-    const double dens = R.floraDensity / 1.2 * num(ST, "flora", 1.0);
+    // (the reference's barest worlds still have their scrub: a dead world dry shrubs and a little cover)
+    if (nKinds == 0 && order.empty()) for (const char* sp : {"shrub", "blades"}) order.push_back(sp);
+    const double dens = std::max(0.25, (double)R.floraDensity) / 1.2 * num(ST, "flora", 1.0);
     for (const std::string& sp : order) {
       const json row = pool.value(sp, json::array({1, 1}));
       double per = row.size() > 1 ? row[1].get<double>() * dens : dens;
       const bool tree = sp.rfind("tree_", 0) == 0;
       if (tree) per *= num(ST, "trees", 1.0);
       per *= num(ST, sp.c_str(), 1.0);
-      per = std::max(per, tree ? 0.3 : 0.45);   // (every kind it keeps is seen: a few to a chunk at the least)
+      // (every kind it keeps is seen: a few to a chunk at the least; its ground cover and scrub enough that no world looks bare)
+      per = std::max(per, tree ? 0.3 : sp == "blades" ? (L == 0 ? 5.0 : 14.0) : sp == "shrub" ? (L == 0 ? 1.2 : 2.5) : 0.6);
       const bool flowery = sp == "bloom" || sp == "glowhorn" || sp == "pod" || sp == "bulb";
       const json& F = flowery ? FF : PF;
       std::string block = tree ? F.value("trees", json::object()).value(sp.substr(5), std::string()) : F.value("flora", json::object()).value(sp, std::string());
+      if (L == 0) block = fams.value(R.biome == "dead" ? std::string("dark") : std::string("pale"), json::object()).value("flora", json::object()).value(sp, block);   // (dry, dead scrub)
       if (block.empty()) continue;
       json e = {{"block", block}, {"on", "surface"}, {"per", std::round(per * 100) / 100}};
       if (sp == "blades") e["patch"] = json::array({90, -0.45});
@@ -267,8 +280,33 @@ void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
             const std::string crest = pickW(parts.value("crest", json::object()), seeds::child(ss, "crest", Purpose::Parts));
             if (!back.empty() && back != "none") pp["back"] = back;
             if (!crest.empty() && crest != "none" && rs != "crawler" && rs != "cave") pp["crest"] = crest;
+            const std::string face = pickW(parts.value("face", json::object()), seeds::child(ss, "face", Purpose::Parts));
+            const std::string tail = pickW(parts.value("tail", json::object()), seeds::child(ss, "tail", Purpose::Parts));
+            if (!face.empty() && face != "none" && rs != "crawler" && rs != "cave") pp["face"] = face;
+            if (!tail.empty() && tail != "none") pp["tail"] = tail;
           }
           sp["parts"] = pp;
+          // the reference's way to an alien: parts of one body plan on another's (another animal's head, another's tail),
+          // and the proportions pushed past any home animal's (a stilt-walker's legs, a long neck, a long low body)
+          {
+            const json R = T.value("recombine", json::object());
+            const json heads = R.value("bodies", json::array());
+            auto inList = [&](const json& a, const std::string& k) { for (const json& e : a) if (e.get<std::string>() == k) return true; return false; };
+            SeedStream rc(ss ^ 0x2EC0);
+            if (inList(heads, base) && heads.size() > 1) {
+              const json noHead = R.value("noHead", json::array()), noTail = R.value("noTail", json::array()), groups = R.value("groups", json::object());
+              // (from another kind of animal: a hoofed body takes a hunter's, a bear's or a reptile's head, never just another hoofed one's)
+              std::string myGroup; for (auto& [g, list] : groups.items()) if (inList(list, base)) myGroup = g;
+              auto donor = [&](const json& no) {
+                std::vector<std::string> c;
+                for (const json& e : heads) { const std::string d = e.get<std::string>(); bool same = false; if (!myGroup.empty() && groups.contains(myGroup)) same = inList(groups[myGroup], d); if (d != base && !same && !inList(no, d)) c.push_back(d); }
+                return c.empty() ? std::string() : c[(size_t)(rc.next() % c.size())];
+              };
+              if (rc.chance(R.value("head", 0.85))) if (const std::string d = donor(noHead); !d.empty()) sp["head"] = d;
+              if (base != "crocodile" && base != "kangaroo" && rc.chance(R.value("tail", 0.5))) if (const std::string d = donor(noTail); !d.empty()) sp["tailFrom"] = d;
+              if (inList(R.value("stilts", json::array()), base) && rc.chance(R.value("stilt", 0.3))) sp["plan"] = "stilt";
+            }
+          }
           // its colours: the world's pick of its surface's palette (a kin swatch of it), or the world's own families (its
           // grass, its leaves, its flowers: alien), its belly the world's underbelly, its accent and glow the plants'
           const bool alienSkin = r.chance(R.rare || R.biome == "exotic" ? 0.8 : 0.5);
@@ -293,8 +331,8 @@ void farLifeApply(PlanetRecord& R, const PlanetAddress& a) {
           sp["tier"] = R.tier;
           SeedStream nm(ss ^ 0x9A3E);
           sp["name"] = syllables(nm, 2);
-          SeedStream sl(ss ^ 0x51DE);   // (its proportions: lanky or stocky, reaching or compact)
-          sp["sliders"] = {{"build", std::round(sl.range(-1, 1) * 100) / 100}, {"reach", std::round(sl.range(-1, 1) * 100) / 100}};
+          SeedStream sl(ss ^ 0x51DE);   // (its proportions: lanky or stocky, reaching or compact, long or short in the body)
+          sp["sliders"] = {{"build", std::round(sl.range(-1, 1) * 100) / 100}, {"reach", std::round(sl.range(-1, 1) * 100) / 100}, {"length", std::round(sl.range(-1, 1) * 100) / 100}};
           const RoleWays W = waysOf(role);
           json e = {{"type", sp["key"]}, {"where", W.where}, {"weight", W.weight}, {"group", json::array({W.lo, W.hi})}};
           if (W.time == 1) e["day"] = true;
@@ -396,11 +434,51 @@ bool slidable(const json& model, const std::string& modelKey) {
                                                 "lion", "lioness"};   // (and a mane that would open where the body narrows)
   return model.value("rig", std::string()) == "quad" && !SKINNED.count(modelKey) && !SKINNED.count(model.value("packBase", std::string()));
 }
-void applySliders(json& model, float build, float reach) {
+// another animal's part and all that hangs from it (its head: ears, horns, a trunk, a jaw; its tail) in place of this
+// one's: rooted where this one's was, turned as it was, sized to it; pictures and all (each part keeps its own tiles; the
+// whole creature is recoloured together, so the borrowed head wears the world's colours like the rest)
+void transplant(json& model, const json& donor, const std::string& root) {
+  json& parts = model["parts"];
+  auto parentOf = [](const json& q) { return q.contains("parent") && q["parent"].is_string() ? q["parent"].get<std::string>() : std::string(); };
+  auto subtree = [&](const json& list, const std::string& r) {
+    std::set<std::string> in{r};
+    for (int g = 0; g < 8; g++) for (const json& q : list) if (in.count(parentOf(q))) in.insert(q.value("name", std::string()));
+    return in;
+  };
+  const json* mine = nullptr; for (const json& q : parts) if (q.value("name", std::string()) == root) mine = &q;
+  const json* theirs = nullptr; for (const json& q : donor["parts"]) if (q.value("name", std::string()) == root) theirs = &q;
+  if (!mine || !theirs) return;
+  const json anchor = *mine;
+  const vec3 mn = v3(anchor["max"]) - v3(anchor["min"]), dn = v3((*theirs)["max"]) - v3((*theirs)["min"]);
+  const float k = root == "head" ? std::clamp((mn.y + mn.x) / std::max(0.01f, dn.y + dn.x), 0.65f, 1.5f)
+                                 : std::clamp(std::max({mn.x, mn.y, mn.z}) / std::max(0.01f, std::max({dn.x, dn.y, dn.z})), 0.3f, 1.2f);   // (a tail no longer than its own)
+  const std::set<std::string> gone = subtree(parts, root), take = subtree(donor["parts"], root);
+  json kept = json::array();
+  std::set<std::string> names;
+  for (const json& q : parts) if (!gone.count(q.value("name", std::string()))) { kept.push_back(q); names.insert(q.value("name", std::string())); }
+  for (const json& q0 : donor["parts"]) {
+    const std::string n = q0.value("name", std::string());
+    if (!take.count(n) || names.count(n)) continue;
+    json q = q0;
+    q["min"] = j3(v3(q0["min"]) * k); q["max"] = j3(v3(q0["max"]) * k);
+    if (n == root) { q["parent"] = anchor.contains("parent") ? anchor["parent"] : json(); q["pivot"] = anchor["pivot"]; if (anchor.contains("rest")) q["rest"] = anchor["rest"]; else q.erase("rest"); }
+    else if (parentOf(q0) == root) {   // (what grows from it set a little into it: this body's shaper rounds the borrowed head its own way)
+      const vec3 c = (v3((*theirs)["min"]) + v3((*theirs)["max"])) * 0.5f * k;
+      q["pivot"] = j3(c + (v3(q0["pivot"]) * k - c) * 0.82f);
+    } else q["pivot"] = j3(v3(q0["pivot"]) * k);
+    q["borrowed"] = true;
+    if (n.rfind("eye", 0) == 0 && parentOf(q0) == root) q["name"] = "v_eye_" + n;   // (its eyes set onto this body's shaping of the head, as trappings are)
+    kept.push_back(q);
+  }
+  parts = kept;
+}
+void applySliders(json& model, float build, float reach, float length = 0, bool stilt = false) {
   json& parts = model["parts"];
   // (the head keeps its size: its eyes and ears sit on its shaped surface; a tail only grows a little, so a long one never
-  // drags through the ground mid-stride)
-  const float L = 1 + 0.15f * build, G = 1 - 0.1f * build, H = 1, N = 1 + 0.3f * reach, T = 1 + (reach < 0 ? 0.25f : 0.06f) * reach;
+  // drags through the ground mid-stride; a stilt-walker's legs half as long again and more, its neck long to reach down)
+  const float L = stilt ? 1.45f + 0.15f * (build * 0.5f + 0.5f) : 1 + 0.17f * build, G = 1 - 0.14f * build, H = 1,
+              N = stilt ? 1.6f + 0.3f * (reach * 0.5f + 0.5f) : 1 + (reach > 0 ? 0.6f : 0.25f) * reach, T = 1 + (reach < 0 ? 0.25f : 0.06f) * reach,
+              Z = std::max(1 + (length > 0 ? 0.3f : 0.18f) * length, 0.92f + 0.8f * (L - 1));   // (never so short its legs meet mid-stride)
   std::map<std::string, size_t> at; for (size_t i = 0; i < parts.size(); i++) at[parts[i].value("name", std::string())] = i;
   auto parentOf = [&](const json& q) { return q.contains("parent") && q["parent"].is_string() ? q["parent"].get<std::string>() : std::string(); };
   auto rootOf = [&](size_t i) { std::string n = parts[i].value("name", std::string()); for (int g = 0; g < 16; g++) { const std::string pn = parentOf(parts[at[n]]); if (pn.empty() || !at.count(pn)) break; n = pn; } return n; };
@@ -422,13 +500,14 @@ void applySliders(json& model, float build, float reach) {
   for (size_t i = 0; i < parts.size(); i++) {
     json& q = parts[i];
     const std::string n = q.value("name", std::string());
-    if (inLeg(i)) {   // longer or shorter, under a narrower or wider body
-      scaleBox(q, vec3(1, L, 1));
-      if (parentOf(q).empty()) { vec3 pv = v3(q["pivot"]); pv.x *= G; q["pivot"] = j3(pv); }
+    if (inLeg(i)) {   // longer or shorter (and as much thicker or thinner, so its knee still meets), under a narrower or wider body
+      const float W = 1 + 0.8f * (L - 1);
+      scaleBox(q, vec3(W, L, W));
+      if (parentOf(q).empty()) { vec3 pv = v3(q["pivot"]); pv.x *= G; pv.z *= Z; q["pivot"] = j3(pv); }
       else { vec3 pv = v3(q["pivot"]); pv.y *= L; q["pivot"] = j3(pv); }
-    } else if (n == "body") {   // slimmer or stouter, its underside kept on the tops of its legs
+    } else if (n == "body") {   // slimmer or stouter, longer or shorter, its underside kept on the tops of its legs
       const float y0 = v3(q["min"]).y;
-      scaleBox(q, vec3(G, G, 1)); scaleKids(n, vec3(G, G, 1));
+      scaleBox(q, vec3(G, G, Z)); scaleKids(n, vec3(G, G, Z));
       vec3 pv = v3(q["pivot"]); pv.y += y0 * (1 - G) - (std::fabs(G - 1) > 0.01f ? 0.6f / 16 : 0.f); q["pivot"] = j3(pv);
     } else if (n == "head" && H != 1) { scaleBox(q, vec3(H)); scaleKids(n, vec3(H)); }
     else if (n == "neck") { scaleBox(q, vec3(1, N, 1)); scaleKids(n, vec3(1, N, 1)); }
@@ -465,7 +544,19 @@ bool farSpeciesJson(const std::string& key, i32 seed, json& mob, json& model) {
     model["lowPolyAs"] = modelKey != base && modelKey.rfind(base + "_", 0) == 0 ? json(base) : model["packBase"];
   model["farPalette"] = sp.value("palette", json::object());
   model["scale"] = std::round(model.value("scale", 1.0) * scale * 1000) / 1000;
-  if (sp.contains("sliders") && slidable(model, modelKey)) applySliders(model, sp["sliders"].value("build", 0.f), sp["sliders"].value("reach", 0.f));
+  if (slidable(model, modelKey)) {   // another animal's head and tail on it (the reference's recombined parts), then its proportions
+    for (const char* slot : {"head", "tailFrom"}) if (sp.contains(slot) && sp[slot].is_string()) {
+      const std::string d = sp[slot].get<std::string>();
+      const std::string dm = G.mobs.contains(d) ? G.mobs[d].value("model", d) : d;
+      const json* donor = G.ownModels.is_object() && G.ownModels.contains(dm) ? &G.ownModels[dm] : G.models.is_object() && G.models.contains(dm) ? &G.models[dm] : nullptr;
+      if (donor && slidable(*donor, dm)) transplant(model, *donor, std::string(slot) == "head" ? "head" : "tail");
+    }
+    if (sp.contains("sliders")) {
+      float build = sp["sliders"].value("build", 0.f);
+      if (modelKey == "crocodile" || modelKey == "kangaroo") build = std::max(0.f, build);   // (its tail rests near the ground already)
+      applySliders(model, build, sp["sliders"].value("reach", 0.f), sp["sliders"].value("length", 0.f), sp.value("plan", std::string()) == "stilt");
+    }
+  }
   json& parts = model["parts"];
   const std::string backN = firstPart(parts, {"body", "thorax", "torso", "seg2", "cube"}), headN = firstPart(parts, {"head"});
   const json* back0 = backN.empty() ? nullptr : partNamed(parts, backN);
@@ -479,13 +570,14 @@ bool farSpeciesJson(const std::string& key, i32 seed, json& mob, json& model) {
     const vec3 mn = backMn, mx = backMx, n = mx - mn;
     const float big = std::max(1.f, n.x / (7 * P));
     const std::string k = kp["back"].get<std::string>();
-    const int cnt = k == "sail" ? 1 : 3;
+    const int cnt = k == "sail" || k == "shell" ? 1 : 3;
     for (int i = 0; i < cnt; i++) {
       const float z = mn.z + n.z * (i + 0.5f) / cnt;
       if (k == "plates") { const float w = n.x * 0.55f; addPart(parts, "v_plate" + std::to_string(i), backN, vec3(0, mx.y - 0.2f * P, z), vec3(-w / 2, 0, -1.2f * P * big), vec3(w / 2, 0.9f * P * big, 1.2f * P * big), "turtle_shell", "accent", vec3(-0.35f, 0, 0)); }
       else if (k == "spines") addPart(parts, "v_spine" + std::to_string(i), backN, vec3((i - 1) * 0.6f * P * big, mx.y - 0.2f * P, z), vec3(-0.35f, 0, -0.35f) * P * big, vec3(0.35f, 2.6f - 0.4f * i, 0.35f) * P * big, "goat_horn", "accent", vec3(-0.4f, 0, 0));
       else if (k == "crystals") addPart(parts, "v_crystal" + std::to_string(i), backN, vec3((i - 1) * 0.9f * P * big, mx.y - 0.2f * P, z), vec3(-0.8f, 0, -0.8f) * P * big, vec3(0.8f, 2.6f - 0.5f * i, 0.8f) * P * big, "amethyst_block", "glow", vec3((i - 1) * 0.25f, 0, (i - 1) * 0.2f), true);
       else if (k == "sail") addPart(parts, "v_sail", backN, vec3(0, mx.y - 0.2f * P, (mn.z + mx.z) / 2), vec3(-0.25f * P, 0, -n.z * 0.35f), vec3(0.25f * P, 3.2f * P * big, n.z * 0.35f), "turtle_shell", "accent");
+      else if (k == "shell") addPart(parts, "v_shell", backN, vec3(0, mx.y - 0.4f * P, (mn.z + mx.z) / 2), vec3(-n.x * 0.55f, 0, -n.z * 0.45f), vec3(n.x * 0.55f, 1.6f * P * big, n.z * 0.45f), "turtle_shell", "accent");   // (a carapace draped over its back)
     }
   }
   if (head && kp.contains("crest")) {
@@ -495,6 +587,23 @@ bool farSpeciesJson(const std::string& key, i32 seed, json& mob, json& model) {
     if (k == "horns") for (int s : {1, -1}) addPart(parts, std::string("v_horn") + (s > 0 ? "R" : "L"), headN, vec3(s * n.x * 0.3f, mx.y - 0.3f * P, mn.z * 0.4f), vec3(-0.45f, 0, -0.45f) * P * big, vec3(0.45f, 2.6f, 0.45f) * P * big, "goat_horn", "accent", vec3(0.5f, 0, -s * 0.35f));
     else if (k == "feelers") for (int s : {1, -1}) addPart(parts, std::string("v_feeler") + (s > 0 ? "R" : "L"), headN, vec3(s * n.x * 0.22f, mx.y - 1.2f * P, mn.z + 1.0f * P), vec3(-0.25f, -0.8f, -0.25f) * P, vec3(0.25f, 3.4f, 0.25f) * P * big, "goat_horn", "accent", vec3(-0.6f, 0, -s * 0.3f));   // (rooted in the head: its rounded top is under the box's)
     else if (k == "frill") addPart(parts, "v_sail_frill", headN, vec3(0, mx.y - 0.2f * P, mx.z - 0.3f * P), vec3(-0.25f * P, 0, -n.z * 0.4f), vec3(0.25f * P, 2.4f * P * big, n.z * 0.3f), "turtle_shell", "accent", vec3(-0.5f, 0, 0));
+    else if (k == "eyestalks") for (int s : {1, -1}) addPart(parts, std::string("v_feeler_eye") + (s > 0 ? "R" : "L"), headN, vec3(s * n.x * 0.28f, mx.y - 1.2f * P, mn.z + n.z * 0.35f), vec3(-0.35f, -0.8f, -0.35f) * P, vec3(0.35f, 4.2f, 0.35f) * P * big, "amethyst_block", "glow", vec3(-0.25f, 0, -s * 0.45f), true);
+    else if (k == "fin") addPart(parts, "v_sail_fin", headN, vec3(0, mx.y - 0.3f * P, (mn.z + mx.z) * 0.5f), vec3(-0.25f * P, 0, -n.z * 0.45f), vec3(0.25f * P, 2.0f * P * big, n.z * 0.5f), "turtle_shell", "accent");
+  }
+  if (head && kp.contains("face")) {   // tusks out of the jaw, or mandibles closing in front of the mouth
+    const vec3 mn = headMn, mx = headMx, n = mx - mn;
+    const float big = std::max(1.f, n.x / (6 * P));
+    const std::string k = kp["face"].get<std::string>();
+    if (k == "tusks") for (int s : {1, -1}) addPart(parts, std::string("v_horn_tusk") + (s > 0 ? "R" : "L"), headN, vec3(s * n.x * 0.3f, mn.y + 0.8f * P, mn.z + 1.2f * P), vec3(-0.4f, -0.6f, -0.4f) * P, vec3(0.4f, 3.0f, 0.4f) * P * big, "goat_horn", "belly", vec3(-1.95f, 0, -s * 0.25f));
+    else if (k == "mandibles") for (int s : {1, -1}) addPart(parts, std::string("v_horn_mand") + (s > 0 ? "R" : "L"), headN, vec3(s * n.x * 0.32f, mn.y + 0.9f * P, mn.z + 1.0f * P), vec3(-0.45f, -0.6f, -0.45f) * P, vec3(0.45f, 2.4f, 0.45f) * P * big, "goat_horn", "accent", vec3(-1.5f, 0, -s * 0.7f));
+  }
+  if (kp.contains("tail")) if (const std::string tn = firstPart(parts, {"tail"}); !tn.empty()) {   // spikes along its tail, or a club at its end
+    const json* t = partNamed(parts, tn);
+    const vec3 mn = v3((*t)["min"]), mx = v3((*t)["max"]), n = mx - mn;
+    int ax = 0; for (int a : {1, 2}) if (n[a] > n[ax]) ax = a;
+    const std::string k = kp["tail"].get<std::string>();
+    if (k == "spikes") for (int i = 0; i < 3; i++) { vec3 at = (mn + mx) * 0.5f; at[ax] = mn[ax] + n[ax] * (0.25f + 0.25f * i); at.y = mx.y - 0.3f * P; addPart(parts, "v_spine_tail" + std::to_string(i), tn, at, vec3(-0.3f, -0.4f, -0.3f) * P, vec3(0.3f, 2.0f - 0.3f * i, 0.3f) * P, "goat_horn", "accent", vec3(0.35f, 0, 0)); }
+    else if (k == "club") { vec3 at = (mn + mx) * 0.5f; at[ax] = (n[ax] >= 0 ? mx[ax] : mn[ax]) - 0.6f * P; addPart(parts, "v_club", tn, at, vec3(-1.3f) * P, vec3(1.3f) * P, "turtle_shell", "accent"); }
   }
   if (!kp.empty()) model["post"] = "";   // (no sitting pose with things on its back)
 
@@ -543,7 +652,9 @@ bool farSpeciesJson(const std::string& key, i32 seed, json& mob, json& model) {
   const int hides = cls == "tiny" ? 0 : cls == "small" ? 1 : cls == "medium" ? 2 : cls == "large" ? 3 : 4;
   if (role != "rooted" && role != "drifter") { drops.push_back({"alien_meat", 0, std::max(1, hides), 0.8}); drops.push_back({"alien_hide", 0, std::max(1, hides), 0.6}); }
   static const std::map<std::string, json> PD = {{"plates", {"shell_plate", 1, 2, 0.8}}, {"spines", {"alien_quill", 1, 3, 0.7}}, {"crystals", {"amethyst_shard", 1, 2, 0.6}},
-                                                 {"horns", {"alien_horn", 1, 2, 0.6}}, {"frill", {"alien_hide", 0, 1, 0.5}}, {"feelers", {"alien_hide", 0, 1, 0.3}}, {"sail", {"alien_hide", 1, 1, 0.6}}};
+                                                 {"horns", {"alien_horn", 1, 2, 0.6}}, {"frill", {"alien_hide", 0, 1, 0.5}}, {"feelers", {"alien_hide", 0, 1, 0.3}}, {"sail", {"alien_hide", 1, 1, 0.6}},
+                                                 {"shell", {"shell_plate", 1, 3, 0.8}}, {"eyestalks", {"glow_organ", 0, 1, 0.5}}, {"fin", {"alien_hide", 0, 1, 0.5}}, {"tusks", {"alien_horn", 1, 2, 0.7}},
+                                                 {"mandibles", {"alien_horn", 0, 2, 0.6}}, {"spikes", {"alien_quill", 1, 2, 0.6}}, {"club", {"alien_horn", 0, 1, 0.5}}};
   for (auto& [slot, v] : kp.items()) if (auto it = PD.find(v.get<std::string>()); it != PD.end()) drops.push_back(it->second);
   if (role == "rooted") drops.push_back({"fungal_mould", 1, 2, 0.8});
   if (role == "drifter") drops.push_back({"glow_organ", 0, 1, 0.5});
