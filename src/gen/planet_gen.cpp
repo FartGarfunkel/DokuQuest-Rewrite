@@ -463,7 +463,7 @@ public:
       }
       P.set(x0, h + 5, z0 + 3, AIR); P.set(x0, h + 6, z0 + 3, AIR);   // the door
       for (int y = h + 9; y <= h + 11; y++) P.set(x0, y, z0, B("iron_bars"));
-      P.set(x0 - 2, h + 5, z0 - 2, B("chest"), 1);
+      P.set(x0 - 2, h + 5, z0 - 2, B("sk_kit_locker"), 3);
       P.be(x0 - 2, h + 5, z0 - 2, chestOf({{"frost_chunk", 4}, {"raw_moonsilver", 3}, {"fuel_cell", 2}, {"bread", 3}, {"torch", 8}, {"lore_lander_log", 1}}));
       P.set(x0 + 2, h + 5, z0 - 2, B("spruce_sign"), 0);
       P.be(x0 + 2, h + 5, z0 - 2, json{{"type", "sign"}, {"lines", {"SURVEY LANDER", "", "air: none", "fuel: frost"}}});
@@ -474,7 +474,7 @@ public:
         const int col[5] = {1, 2, 3, 2, 1};
         for (int i = 0; i < 5; i++) P.set(x0 + t + i, h + col[i], z0 + dz, B("wool"));
       }
-      P.set(x0, h + 1, z0 + 4, B("chest"), 1);
+      P.set(x0, h + 1, z0 + 4, B("sk_cargo_crate"), 3);
       P.be(x0, h + 1, z0 + 4, chestOf({{"copper_ingot", 6}, {"heliotite_shard", 2}, {"fuel_cell", 2}, {"beam_pad", 1}, {"bread", 4}, {"lore_survey_notes", 1}}));
       P.set(x0 + 2, h + 1, z0 + 4, B("beam_pad"));
       P.set(x0 - 2, h + 1, z0 + 4, B("spruce_sign"), 8);
@@ -492,7 +492,7 @@ public:
       P.set(x0 + 3, h + 2, z0, AIR); P.set(x0 + 3, h + 3, z0, AIR);   // its hatch, burst open
       for (int k = 0; k < 4; k++) P.set(x0 - 2 + k / 2, h + 5 + k, z0 + 1, B("iron_bars"));   // the bent aerial
       P.set(x0 - 1, h + 9, z0 + 1, B("lightning_rod"));
-      P.set(x0 - 2, h + 2, z0, B("chest"), 1);
+      P.set(x0 - 2, h + 2, z0, B("sk_kit_locker"), 3);
       P.be(x0 - 2, h + 2, z0, chestOf({{"storm_glass", 2}, {"raw_cloudgold", 3}, {"storm_gas", 2}, {"fuel_cell", 2}, {"bread", 3}, {"lore_survey_notes", 1}}));
       P.set(x0 + 2, h + 2, z0 - 1, B("spruce_sign"), 4);
       P.be(x0 + 2, h + 2, z0 - 1, json{{"type", "sign"}, {"lines", {"SURVEY PROBE", "", "air: none", "storms: always"}}});
@@ -503,7 +503,7 @@ public:
       for (int sx : {-2, 2}) for (int sz : {-2, 2}) for (int y = h + 2; y <= h + 9; y++) P.set(x0 + sx, y, z0 + sz, B("iron_bars"));
       for (int dz = -2; dz <= 2; dz++) for (int dx = -2; dx <= 2; dx++) if (std::abs(dx) == 2 || std::abs(dz) == 2) P.set(x0 + dx, h + 10, z0 + dz, B("iron_block"));
       for (int y = h - 6; y <= h + 9; y++) P.set(x0, y, z0, B("chain"));
-      P.set(x0 + 3, h + 2, z0 + 3, B("chest"), 1);
+      P.set(x0 + 3, h + 2, z0 + 3, B("sk_cargo_crate"), 3);
       P.be(x0 + 3, h + 2, z0 + 3, chestOf({{"gas_cell", 3}, {"fire_opal", 1}, {"steel_ingot", 2}, {"fuel_cell", 3}}));
       return;
     }

@@ -1134,13 +1134,13 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
     const vec3 eye(p.pos.x, p.pos.y + p.eye, p.pos.z), c = vec3(store) + vec3(0.5f);
     if (!repeat) handsHoldAt = t;
     if (!chestLidOpen(w, store)) {
-      if (!repeat) { containerEntity(w, store.x, store.y, store.z); chestProgressLoot(w, p, store); setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, isCabinet(w, store) ? "door_open" : "chest", c); }
+      if (!repeat) { containerEntity(w, store.x, store.y, store.z); chestProgressLoot(w, p, store); chestLidFaceAway(w, store, vec3(p.pos)); setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, chestShelved(w, store) ? "door_open" : "chest", c); }   // (a cabinet's or a locker's doors)
       return;
     }
     if (!repeat && handsCabinetButtonRay(w, store, eye, lookVector(p.yaw, p.pitch)) >= 0) { handsCabinetSort(lv, p, w, store); swingArm(); return; }   // (its sort button, on the door)
     const int slot = chestSlotAtRay(w, store, eye, lookVector(p.yaw, p.pitch));
     if (slot < 0) {
-      if (!repeat) { setChestLidOpen(w, store, false); swingArm(); sfxAt(lv, isCabinet(w, store) ? "door_close" : "chest", c); }
+      if (!repeat) { setChestLidOpen(w, store, false); swingArm(); sfxAt(lv, chestShelved(w, store) ? "door_close" : "chest", c); }
       return;
     }
     if (held.empty()) { if (!repeat && chestTake(lv, p, w, store, slot, false, true)) swingArm(); return; }   // (an empty hand takes what lies there)
@@ -1374,7 +1374,7 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
         const ivec3 store = coffinFoot(w, hit->block);
         if (!chestLidOpen(w, store)) {
           containerEntity(w, store.x, store.y, store.z); chestProgressLoot(w, p, store);
-          setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, "chest", vec3(store) + vec3(0.5f));
+          chestLidFaceAway(w, store, vec3(p.pos)); setChestLidOpen(w, store, true); swingArm(); sfxAt(lv, "chest", vec3(store) + vec3(0.5f));
           return;
         }
         if (chestLidClicked(w, store, hit->normal, hit->point)) { setChestLidOpen(w, store, false); swingArm(); sfxAt(lv, "chest", vec3(store) + vec3(0.5f)); return; }

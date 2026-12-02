@@ -12,12 +12,14 @@
 //                  full-height posts at the ends, rails and decks, white mattresses, a blanket at the foot, a pillow and
 //                  headboard at the head, guard rails and a reading lamp up top, a ladder up the foot end
 //   kit_locker     a tall cabinet, two doors with vents and handles, a number plate each, an amber light over them
+//   bulk_crate     a heavy steel crate in the kit's bulk-crate panels, dark corner posts, grips, lifting bars on its lid
 //   ship_computer, crt_monitor, keyboard_stand, status_kiosk, wall_terminal, emergency_beacon(_off), hanging_lantern, and
 //   the clutter (mugs, datapad, toolbox, cable_coil): assets/prop_computers.cpp
 #include "assets/prop_lowpoly.h"
 #include "assets/item_lowpoly_kit.h"
 #include "assets/prop_parts.h"
 #include "world/placement.h"
+#include "sim/prop_store.h"
 #include <functional>
 #include <map>
 #include <cstdlib>
@@ -53,6 +55,7 @@ const std::map<std::string, Builder>& builders() {
       {"helm_console", {prop::helmConsole, 1800, vec3(-0.5f), vec3(0.5f, 0.85f, 0.5f)}},
       {"cargo_crate", {prop::cargoCrate, 600}},
       {"wood_crate", {prop::woodCrateP, 600}},
+      {"bulk_crate", {prop::bulkCrateP, 600}},
       {"container_teal", {prop::containerTealP, 600}},
       {"container_red", {prop::containerRedP, 600}},
       {"container_ochre", {prop::containerOchreP, 600}},
@@ -122,6 +125,7 @@ const std::map<std::string, PropOpening>& openings() {
     };
     m["cargo_crate"] = lid(0.22f, 0.36f, -0.44f);
     m["wood_crate"] = lid(0.25f, 0.38f, -0.44f);
+    m["bulk_crate"] = lid(0.28f, 0.44f, -0.47f);
     for (const char* c : {"container_teal", "container_red", "container_ochre"}) m[c] = lid(0.32f, 0.46f, -0.47f);
     PropOpening lk; lk.parts = 2; lk.doors = true; lk.splitY = 0.44f;   // two doors on the front, hinged at its sides, swung wide
     lk.hinge[0] = {vec3(-0.46f, 0, 0.34f), vec3(0, 1, 0), -1.9f};
@@ -157,7 +161,7 @@ std::vector<LVert> polyOf(const LQuad& q) {
 }
 
 // keeps only the body (part -1) or one moving part of the model just built, and closes what the cut leaves open
-void cutOpening(Kit& K, const PropOpening& o, int part) {
+void cutOpening(Kit& K, const PropOpening& o, int part, const PropStore* st) {
   if (o.printer) {   // the fabricator: its print head (the arm out over the bed, the head, its nozzle) apart; the model's half-made part gone
     std::vector<LQuad> keep;
     for (const LQuad& q : K.quads) {
@@ -173,6 +177,7 @@ void cutOpening(Kit& K, const PropOpening& o, int part) {
   vec3 lo(1e9f), hi(-1e9f);
   for (const LQuad& q : K.quads) for (const LVert& v : q.v) { lo = glm::min(lo, v.p); hi = glm::max(hi, v.p); }
   const int dark = K.paint(flatP(voxRGBA(24, 26, 30))), rim = K.paint(flatP(voxRGBA(52, 56, 62)));
+  const int tray = st ? K.paint(flatP(voxRGBA(84, 88, 94))) : dark;   // (a store's tray and shelves: worn steel, so what lies there shows)
   for (const LQuad& q : K.quads) {
     const std::vector<LVert> P = polyOf(q);
     const std::vector<LVert> below = clipPoly(P, vec3(0, -1, 0), -o.splitY), above = clipPoly(P, vec3(0, 1, 0), o.splitY);
@@ -194,8 +199,8 @@ void cutOpening(Kit& K, const PropOpening& o, int part) {
   auto face = [&](vec3 a, vec3 b, vec3 c, vec3 d, int paint, vec3 n) { K.quad(a, b, c, d, paint, n); };
   if (!o.doors) {
     if (part < 0) {   // the open box: its inside walls, its floor and the rim along the seam
-      const float x0 = lo.x + e, x1 = hi.x - e, z0 = lo.z + e, z1 = hi.z - e, y0 = lo.y + 0.06f, y1 = o.splitY;
-      face(vec3(x0, y0, z0), vec3(x1, y0, z0), vec3(x1, y0, z1), vec3(x0, y0, z1), dark, vec3(0, 1, 0));    // the floor
+      const float x0 = lo.x + e, x1 = hi.x - e, z0 = lo.z + e, z1 = hi.z - e, y0 = st && !st->shelves ? st->floorY : lo.y + 0.06f, y1 = o.splitY;   // (its tray a hand under the seam: sim/prop_store.h)
+      face(vec3(x0, y0, z0), vec3(x1, y0, z0), vec3(x1, y0, z1), vec3(x0, y0, z1), tray, vec3(0, 1, 0));    // the floor (its tray)
       face(vec3(x0, y0, z0), vec3(x0, y1, z0), vec3(x1, y1, z0), vec3(x1, y0, z0), dark, vec3(0, 0, 1));    // the back wall, facing in
       face(vec3(x0, y0, z1), vec3(x1, y0, z1), vec3(x1, y1, z1), vec3(x0, y1, z1), dark, vec3(0, 0, -1));   // the front wall
       face(vec3(x0, y0, z0), vec3(x0, y0, z1), vec3(x0, y1, z1), vec3(x0, y1, z0), dark, vec3(1, 0, 0));    // the left
@@ -217,10 +222,13 @@ void cutOpening(Kit& K, const PropOpening& o, int part) {
     face(vec3(x0, y0, z0), vec3(x0, y1, z0), vec3(x1, y1, z0), vec3(x1, y0, z0), dark, vec3(0, 0, 1));
     face(vec3(x0, y0, z0), vec3(x0, y0, fz), vec3(x0, y1, fz), vec3(x0, y1, z0), dark, vec3(1, 0, 0));
     face(vec3(x1, y0, z0), vec3(x1, y1, z0), vec3(x1, y1, fz), vec3(x1, y0, fz), dark, vec3(-1, 0, 0));
-    face(vec3(x0, y0, z0), vec3(x1, y0, z0), vec3(x1, y0, fz), vec3(x0, y0, fz), rim, vec3(0, 1, 0));
+    face(vec3(x0, y0, z0), vec3(x1, y0, z0), vec3(x1, y0, fz), vec3(x0, y0, fz), st ? tray : rim, vec3(0, 1, 0));
     face(vec3(x0, y1, z0), vec3(x0, y1, fz), vec3(x1, y1, fz), vec3(x1, y1, z0), dark, vec3(0, -1, 0));
-    const float sy = (y0 + y1) * 0.5f;
-    face(vec3(x0, sy, z0), vec3(x0, sy, fz), vec3(x1, sy, fz), vec3(x1, sy, z0), rim, vec3(0, 1, 0));
+    for (int k = 0; k < (st && st->shelves ? 2 : 1); k++) {   // its shelves where its things stand (sim/prop_store.h), else one halfway
+      const float sy = st && st->shelves ? st->shelfY[k] : (y0 + y1) * 0.5f;
+      face(vec3(x0, sy, z0), vec3(x0, sy, fz), vec3(x1, sy, fz), vec3(x1, sy, z0), st ? tray : rim, vec3(0, 1, 0));
+      face(vec3(x0, sy - 0.02f, fz), vec3(x1, sy - 0.02f, fz), vec3(x1, sy, fz), vec3(x0, sy, fz), rim, vec3(0, 0, 1));   // (its board's edge)
+    }
   } else {   // a door's back, dark, a hair behind its face
     const float x0 = part == 0 ? lo.x : 0.f, x1 = part == 0 ? 0.f : hi.x, y0 = lo.y, y1 = o.splitY;
     face(vec3(x0, y0, fz), vec3(x0, y1, fz), vec3(x1, y1, fz), vec3(x1, y0, fz), dark, vec3(0, 0, -1));
@@ -295,7 +303,7 @@ bool buildProp(const std::string& name, const TileSet& ts, VoxelModel& out) {
     const PropOpening* o = propOpening(name.substr(0, at));
     const std::string part = name.substr(at + 1);
     if (!o) return false;
-    cutOpening(K, *o, part == "base" ? -1 : part.rfind("part", 0) == 0 ? std::atoi(part.c_str() + 4) : -2);
+    cutOpening(K, *o, part == "base" ? -1 : part.rfind("part", 0) == 0 ? std::atoi(part.c_str() + 4) : -2, propStore(name.substr(0, at)));
   }
   if (K.quads.empty()) return false;
   Kit::Finish f; f.sz = 1; f.kind = VoxelModel::Block;

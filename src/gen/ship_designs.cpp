@@ -38,7 +38,7 @@ struct Kit {
     d.built.entities[{x, y, z}] = json{{"type", "sign"}, {"lines", lines}};
   }
   // the locker: what's left aboard
-  void locker(int x, int y, int z, u8 m, const char* block = "chest") {
+  void locker(int x, int y, int z, u8 m, const char* block = "sk_kit_locker") {
     set(x, y, z, block, m);
     json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);
     int n = 0;
@@ -257,7 +257,7 @@ void hauler(Design& d) {
   K.set(-2, D, -10, "dispenser", 2); K.set(2, D, -10, "dispenser", 2);
   // the cabin
   K.set(0, D, 0, "teleporter_pad");
-  K.locker(-4, D, 2, 1);
+  K.locker(-4, D, 2, 3);
   K.set(-4, D, -3, "crafting_table"); K.set(-4, D, -2, "furnace", 1); K.set(-4, D, -4, "smoker", 1);
   K.set(4, D, 1, "orange_bed", 0); K.set(4, D, 2, "orange_bed", 4);
   K.set(4, D, -3, "barrel", 3);
@@ -314,7 +314,7 @@ void disc(Design& d) {
   K.set(0, D, -6, "birch_chair", 2);
   K.bridge(-7, -6); K.set(0, D, -7, "lectern", 2);
   // living round the west side, the bunk to the east
-  K.locker(-7, D, 1, 1);
+  K.locker(-7, D, 1, 3);
   K.set(-7, D, -2, "crafting_table"); K.set(-7, D, -1, "furnace", 1);
   K.set(7, D, 0, "light_blue_bed", 0); K.set(7, D, 1, "light_blue_bed", 4);
   K.set(7, D, -2, "barrel", 3);
@@ -360,7 +360,7 @@ void needle(Design& d) {
   K.bridge(-11, -10); K.set(0, D, -12, "lectern", 2);
   // the cabin
   K.set(0, D, 0, "teleporter_pad");
-  K.locker(-2, D, 2, 1);
+  K.locker(-2, D, 2, 3);
   K.set(-2, D, -3, "crafting_table"); K.set(-2, D, -2, "furnace", 1);
   K.set(2, D, -3, "barrel", 3);
   K.fabricator(2, -2);
@@ -410,7 +410,7 @@ void clipper(Design& d) {
   K.bridge(-8, -7); K.set(0, D, -9, "lectern", 2);
   // the cabin
   K.set(0, D, 0, "teleporter_pad");
-  K.locker(-3, D, -3, 1);
+  K.locker(-3, D, -3, 3);
   K.set(-3, D, -2, "furnace", 1); K.set(3, D, -3, "crafting_table");
   K.set(3, D, 1, "brown_bed", 0); K.set(3, D, 2, "brown_bed", 4);
   K.set(3, D, 3, "barrel", 3);

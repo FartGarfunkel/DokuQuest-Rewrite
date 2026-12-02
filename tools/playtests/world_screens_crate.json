@@ -1,28 +1,180 @@
 {
- "_comment": "Containers open in the world, seen from outside (render/prop_layer.cpp): aboard the scout a cargo container used (its lid swings back, the tablet up in both hands on its page; opened as its use asks for it, the camera being elsewhere), shut again; then a kit locker in the cabin (its two doors swing wide). Shots from beside you, as another player would see it: run with DQ_DEV_BOOKSELF=1 (your tablet as the others see it) and DQ_DEV_CAM=-0.3,1.9,1.5,-32,-38 (over your shoulder, down onto the crate's open top) or DQ_DEV_CAM=1.0,1.4,1.6,0,-28 (beside the store, across the locker's open doors). Start: --create, the owner's settings. The container and the locker are found by kind (\"find\"): the container set down by the playtest, the locker the nearest aboard.",
+ "_comment": "Containers open where they stand, seen from outside (render/prop_layer.cpp, sim/prop_store.h): aboard the scout a cargo container used by hand with the pad (LT) (its lid swings back, what's in it lies on its tray: no screen, no tablet), shut again by a use on its side; then the kit locker in the cabin (its two doors swing wide on its shelves), shut by a use over its shelves. Shots from beside you, as another player would see it: run with DQ_DEV_CAM=-0.3,1.9,1.5,-32,-38 (over your shoulder, down onto the crate's open top) or DQ_DEV_CAM=1.0,1.4,1.6,0,-28 (beside the store, across the locker's open doors). Start: --create, the owner's settings. The container and the locker are found by kind (\"find\"): the container set down by the playtest, the locker the nearest aboard.",
  "steps": [
-  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
-  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
-  {"wait": 120, "do": "expect", "realm": 4},
-  {"do": "shipState", "level": 7, "fuel": 20, "power": true},
-  {"do": "cmd", "text": "/time set noon"},
-  {"do": "view", "mode": 2},
-  {"do": "fillBlocks", "from": [0, 1664, -4], "to": [0, 1664, -4], "key": "sk_container_ochre", "meta": 1},
-  {"wait": 20, "do": "tp", "find": "sk_container_ochre", "off": [1.0, 0, 0.6]},
-  {"wait": 10, "do": "useBlock", "find": "sk_container_ochre"},
-  {"wait": 5, "do": "openAt", "kind": "container", "find": "sk_container_ochre"},
-  {"wait": 30, "do": "expect", "screen": "inventory"},
-  {"wait": 150, "do": "expect", "propOpen": "found", "open": true, "find": "sk_container_ochre"},
-  {"wait": 20, "do": "shot", "path": "ws_crate_outside.png"},
-  {"do": "key", "key": "Escape"},
-  {"wait": 400, "do": "expect", "propOpen": "found", "open": false, "find": "sk_container_ochre"},
-  {"wait": 10, "do": "tp", "find": "sk_kit_locker", "off": [1.0, 0, 0]},
-  {"wait": 300, "do": "useBlock", "find": "sk_kit_locker"},
-  {"wait": 5, "do": "openAt", "kind": "container", "find": "sk_kit_locker"},
-  {"wait": 30, "do": "expect", "screen": "inventory"},
-  {"wait": 150, "do": "expect", "propOpen": "found", "open": true, "find": "sk_kit_locker"},
-  {"wait": 20, "do": "shot", "path": "ws_locker_outside.png"},
-  {"do": "key", "key": "Escape"},
-  {"wait": 400, "do": "expect", "propOpen": "found", "open": false, "find": "sk_kit_locker"},
-  {"do": "quit"}
- ]}
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 7,
+   "fuel": 20,
+   "power": true
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "do": "setting",
+   "key": "handsStations",
+   "value": true
+  },
+  {
+   "do": "padaxis",
+   "axis": "rightx",
+   "value": 0.0
+  },
+  {
+   "do": "fillBlocks",
+   "from": [
+    0,
+    1664,
+    -4
+   ],
+   "to": [
+    0,
+    1664,
+    -4
+   ],
+   "key": "sk_container_ochre",
+   "meta": 1
+  },
+  {
+   "wait": 20,
+   "do": "tp",
+   "find": "sk_container_ochre",
+   "off": [
+    1.0,
+    0,
+    0.6
+   ]
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "find": "sk_container_ochre"
+  },
+  {
+   "wait": 5,
+   "secs": 0.35,
+   "do": "pad",
+   "button": "lt"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "screen": null
+  },
+  {
+   "wait": 60,
+   "secs": 0.8,
+   "do": "expect",
+   "propOpen": "found",
+   "open": true,
+   "find": "sk_container_ochre"
+  },
+  {
+   "wait": 20,
+   "do": "shot",
+   "path": "ws_crate_outside.png"
+  },
+  {
+   "do": "lookAt",
+   "find": "sk_container_ochre",
+   "fx": 0.98,
+   "fy": 0.25,
+   "fz": 0.5
+  },
+  {
+   "wait": 5,
+   "secs": 0.35,
+   "do": "pad",
+   "button": "lt"
+  },
+  {
+   "wait": 60,
+   "secs": 0.8,
+   "do": "expect",
+   "propOpen": "found",
+   "open": false,
+   "find": "sk_container_ochre"
+  },
+  {
+   "wait": 10,
+   "do": "tp",
+   "find": "sk_kit_locker",
+   "off": [
+    1.0,
+    0,
+    0
+   ]
+  },
+  {
+   "wait": 30,
+   "do": "useBlock",
+   "find": "sk_kit_locker"
+  },
+  {
+   "wait": 5,
+   "secs": 0.35,
+   "do": "pad",
+   "button": "lt"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "screen": null
+  },
+  {
+   "wait": 60,
+   "secs": 0.8,
+   "do": "expect",
+   "propOpen": "found",
+   "open": true,
+   "find": "sk_kit_locker"
+  },
+  {
+   "wait": 20,
+   "do": "shot",
+   "path": "ws_locker_outside.png"
+  },
+  {
+   "do": "lookAt",
+   "find": "sk_kit_locker",
+   "fx": 0.75,
+   "fy": 0.99,
+   "fz": 0.5
+  },
+  {
+   "wait": 5,
+   "secs": 0.35,
+   "do": "pad",
+   "button": "lt"
+  },
+  {
+   "wait": 60,
+   "secs": 0.8,
+   "do": "expect",
+   "propOpen": "found",
+   "open": false,
+   "find": "sk_kit_locker"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

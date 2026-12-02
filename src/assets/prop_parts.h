@@ -38,7 +38,7 @@ void yawed(lpi::Kit& K, vec3 c, float yaw, vec3 half, float ch, int paint);     
 void canopyBay(lpi::Kit& K);    // the bridge's faceted window (gen/canopy_bay.h), anchored under its centre pane's sill
 // the ship's fittings (assets/prop_ship.cpp)
 void captainSeat(lpi::Kit& K); void crewSeat(lpi::Kit& K); void helmConsole(lpi::Kit& K); void cargoCrate(lpi::Kit& K);
-void woodCrateP(lpi::Kit& K); void containerTealP(lpi::Kit& K); void containerRedP(lpi::Kit& K); void containerOchreP(lpi::Kit& K);
+void woodCrateP(lpi::Kit& K); void bulkCrateP(lpi::Kit& K); void containerTealP(lpi::Kit& K); void containerRedP(lpi::Kit& K); void containerOchreP(lpi::Kit& K);
 void bunkFootP(lpi::Kit& K); void bunkHeadP(lpi::Kit& K); void bunkTopFootP(lpi::Kit& K); void bunkTopHeadP(lpi::Kit& K);
 void kitLocker(lpi::Kit& K); void wallLantern(lpi::Kit& K); void toolRackP(lpi::Kit& K);
 void menuTablet(lpi::Kit& K);   // the tablet the menus are held up on (assets/prop_tablet.cpp)
