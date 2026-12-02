@@ -8,7 +8,7 @@
 //     window strips look out clear, from the captain's seat the looks out pass the cockpit's own glass and nothing else;
 //     the ramp is hinged at the doorway's sill, as wide as it, short and low, its foot on the ground the legs stand on;
 //   - none of the hull comes into the rooms (no point of it in the rooms' air but a mesh module's own inner faces);
-//   - the owner's landed ship: long and low; the canopy lower and narrower than the body; the stern the tallest, its cowl
+//   - the owner's landed ship: short and stout; the canopy lower and narrower than the body; the stern the tallest, its cowl
 //     overhanging the drums; the doorway's frame nearly the flank's whole height; three drums a side with their plumes;
 //   - painted in the pack's hand to the target's values: every plane but the lights a picture, each a tile; the plates
 //     laid a cell at a time; the plates a gunmetal mid-grey, the light squares light, the frames rust-brown.
@@ -244,28 +244,33 @@ int main(int argc, char** argv) {
       for (const vec3& p : q.p) {
         lo = glm::min(lo, p); hi = glm::max(hi, p);
         const float x = std::fabs(p.x - 0.5f);
-        // (the cockpit's bridge z -12..-7.3; the hab z -6..8, its width fore of the doorway)
-        if (p.z > -12.f && p.z < -7.3f) { cockTop = std::max(cockTop, p.y); if (p.y < D + 3.5f && p.y > D) cockW = std::max(cockW, x); }
-        if (p.z > -5.5f && p.z < 7.5f) { bodyTop = std::max(bodyTop, p.y); if (p.y < D + 3.f && p.y > D + 0.5f && p.z < 1.f) bodyW = std::max(bodyW, x); }
+        // (the cockpit's bridge z -9..-4.3; the hab z -3..4, its width fore of the doorway)
+        if (p.z > -9.f && p.z < -4.3f) { cockTop = std::max(cockTop, p.y); if (p.y < D + 3.5f && p.y > D) cockW = std::max(cockW, x); }
+        if (p.z > -2.5f && p.z < 3.5f) { bodyTop = std::max(bodyTop, p.y); if (p.y < D + 3.f && p.y > D + 0.5f && p.z < -1.6f) bodyW = std::max(bodyW, x); }
         if (p.y > stTop) { stTop = p.y; stTopZ = p.z; }
       }
       if (q.mat == hull::M_GLOW_AZURE) rings++;
     }
     const float len = hi.z - lo.z, height = bodyTop - lo.y;
-    // (the reference's small corvette's proportions: its cockpit d, a 1x2 room core and a 1x1 engine room, 24 m long and
-    // 3.3 m high, at 7/6 blocks a metre; the drums and the cowl at the stern)
-    check(len / height > 5.f && len / height < 8.f, "long and low: " + f2(len) + " long, the body " + f2(height) + " high (" + f2(len / height) + " to 1)");
+    // (the owner's shots: short and stout, about three to four times as long as it stands from the ground to the body's
+    // roof; the reference's parts at 7/6 blocks a metre: its cockpit d, a 1x1 room core with the doorway and a 1x1 engine
+    // room, 19 m; the drums and the cowl at the stern)
+    // (the measured parts can't stand as tall for their length as the shots' hull: the body alone, gear in, about five to
+    // one, against the 1x2 hab's six and a half; the whole ship, the cowl's top in, about three and a half)
+    const float overall = hi.y - lo.y;
+    check(len / height > 4.f && len / height < 5.2f && len / overall > 3.f && len / overall < 3.8f,
+          "short and stout: " + f2(len) + " long, the body " + f2(height) + " high (" + f2(len / height) + " to 1), the whole ship " + f2(overall) + " (" + f2(len / overall) + " to 1)");
     check(cockTop < bodyTop + 0.3f && cockW < bodyW + 0.3f, "the nose no taller or wider than the body it leads: its back the body's own section (top " + f2(cockTop - D) + " / " + f2(bodyTop - D) + ", half width " + f2(cockW) + " / " + f2(bodyW) + ")");
-    check(stTopZ > 9.f && stTop > bodyTop + 1.2f, "the stern the tallest: the cowl's top " + f2(stTop - D) + " at z " + f2(stTopZ) + " over the body's " + f2(bodyTop - D));
+    check(stTopZ > 7.f && stTop > bodyTop + 1.2f, "the stern the tallest: the cowl's top " + f2(stTop - D) + " at z " + f2(stTopZ) + " over the body's " + f2(bodyTop - D));
     // the cowl overhangs the drums: a look up from behind the stern wall, over the top drum, meets it
     {
-      float t; const int h = firstHit(std::vector<Tri>(T.begin(), T.begin() + (long)hullTris), vec3(-3.82f, D + 2.95f, 14.0f), vec3(0, 1, 0), 4.f, t);
+      float t; const int h = firstHit(std::vector<Tri>(T.begin(), T.begin() + (long)hullTris), vec3(-3.82f, D + 2.95f, 10.0f), vec3(0, 1, 0), 4.f, t);
       check(h >= 0 && t < 0.6f, "the cowl overhangs the drums behind the stern wall (" + (h >= 0 ? f2(t) : std::string("nothing")) + " over them)");
     }
     check(plumes >= 6 * 8 && rings >= 6 * 12, "three drums a side with glow rings and their plumes (" + std::to_string(rings) + " ring planes, " + std::to_string(plumes) + " plume planes)");
     // the doorway's frame nearly the flank's whole height
     float fy0 = 1e9f, fy1 = -1e9f;
-    for (const hull::Quad& q : M->quads) if (q.part == hull::P_BODY) for (const vec3& p : q.p) if (p.x < -3.05f && p.z > 2.6f && p.z < 7.4f && p.y < D + 4.f) { fy0 = std::min(fy0, p.y); fy1 = std::max(fy1, p.y); }
+    for (const hull::Quad& q : M->quads) if (q.part == hull::P_BODY) for (const vec3& p : q.p) if (p.x < -3.05f && p.z > -1.4f && p.z < 3.4f && p.y < D + 4.f) { fy0 = std::min(fy0, p.y); fy1 = std::max(fy1, p.y); }
     check(fy0 < D - 0.05f && fy1 > D + 3.1f, "the doorway's frame spans nearly the whole side: from the keel (" + f2(fy0 - D) + ") up over the flank's top to the roof's edge (" + f2(fy1 - D) + ")");
   }
 
