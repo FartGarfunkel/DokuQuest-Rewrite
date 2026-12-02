@@ -346,6 +346,24 @@ void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, 
   mat4 hm = glm::translate(fore, vec3(0, -6 + T[0], -1 + T[1]));
   const ItemDef* fd = reg().item(id);
   const bool armTool = isHandheld(id) || (fd && fd->hasTool);   // (swords and tools: along the arm, full size, as third person holds them)
+  if (fd && fd->has("multitool")) {   // a multitool (assets/item_lowpoly_multitool.cpp): held as a hand gun is, its grip in the
+    // fist, its barrel on along the forearm (where the arm points, the tool points: render/char_poses.cpp holds it up), its top
+    // up off the back of the hand. Its picture's frame: the barrel up the diagonal (DU), its top (DV), out of the picture (z)
+    static float G[5] = {0.5f, 0.f, 0.f, 0.f, 0.f}; static bool gl = false;   // (DQ_DEV_MTGRIP="scale,dx,dy,dz,tip")
+    if (!gl) { gl = true; if (const char* v = std::getenv("DQ_DEV_MTGRIP")) std::sscanf(v, "%f,%f,%f,%f,%f", &G[0], &G[1], &G[2], &G[3], &G[4]); }
+    const float r2 = 0.70710678f;
+    const mat3 src(vec3(r2, r2, 0), vec3(-r2, r2, 0), vec3(0, 0, 1));    // (columns: barrel, top, side, in the picture)
+    const mat3 dst(vec3(0, -1, 0), vec3(0, 0, 1), vec3(-1, 0, 0));       // (in the forearm's frame: on past the fist, up, aside)
+    mat4 g = glm::scale(hm, vec3(1 / CHAR_PX));
+    g = glm::translate(g, vec3(G[1], G[2], G[3]));
+    g = glm::rotate(g, G[4], vec3(1, 0, 0));
+    g = g * mat4(dst * glm::transpose(src));
+    g = glm::scale(g, vec3(G[0]));
+    g = glm::translate(g, -vec3(-0.19f, -0.45f, 0));   // (the grip's middle, in the picture, into the fist)
+    if (headOut) *headOut = vec3(g * vec4(0.19f, 0.27f, 0, 1));   // (its mouth: where the beam leaves it, render/multitool_beam_layer.cpp)
+    voxelRenderer().draw(im.gl, g * im.matrix(), light, tint, glint ? 1.f : 0.f);
+    return;
+  }
   if (isCarriedLantern(id)) {   // hung from the fist by its bail, upright, not tipped in the hand like a block
     hm = lanternHang(fore, (float)now, im.matrix());
     if (headOut) *headOut = vec3(hm * im.matrix() * vec4(16.f, 8.f, 16.f, 1.f));
@@ -1043,6 +1061,7 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   }
   ps.air = !p.onGround && !p.flying && !p.inWater && !p.riding && !ps.ladder && !ps.hang && ps.climb <= 0; ps.vy = st.vel.y; ps.sprint = p.sprinting; ps.land = std::max(0.f, st.landT); ps.landAmt = st.landAmt;
   ps.bow = p.bowPull; ps.eat = p.eatT; ps.scope = p.scoping;
+  if (const ItemDef* hd = p.held().empty() ? nullptr : reg().item(p.held().id); hd && hd->has("multitool") && !p.riding && !p.sleeping && !p.swimming) ps.mtool = (p.mtBeam || p.mtFlash > 0 || p.mtLock > 0) ? 2 : 1;   // (held ready, or at work)
   ps.gui = (p.activity & (Player::ACT_SCREEN | Player::ACT_TYPING)) && !p.riding && !p.sleeping; ps.doze = (p.activity & Player::ACT_DOZE) && !ps.gui && !p.sleeping;   // render/activity_layer.cpp
   ps.hurt = st.hurtT; ps.airLeft = st.airLeft; ps.backward = st.backward && !p.sneaking;
   if (p.data.is_object() && p.data.value("hurtLimbT", 0.f) > 0) {

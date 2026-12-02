@@ -209,6 +209,7 @@ bool buildSpaceItem(const std::string& key, const TileSet& ts, VoxelModel& out) 
   const std::string k = spaceKind(key);
   if (k.empty()) return false;
   if (materialShapeKind(k)) return buildMaterialItem(key, k, ts, out);   // (a material: on its own picture)
+  if (k == "multitool" || k == "battery" || k == "techmod") return buildMultitoolItem(key, ts, out);   // (assets/item_lowpoly_multitool.cpp)
   static const SpriteInfo none;
   Kit K(ts, none);
   if (k == "beacon") beacon(K);

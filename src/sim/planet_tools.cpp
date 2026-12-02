@@ -13,6 +13,8 @@
 #include "sim/creature.h"
 #include "gen/space_bodies.h"
 #include "core/registry.h"
+#include "core/tech_modules.h"
+#include "sim/multitool.h"
 #include "world/world.h"
 #include "world/dims.h"
 #include <map>
@@ -116,12 +118,15 @@ bool planetToolUse(UseCtx& u) {
     lv.fx->particles("end_mote", p.pos + vec3(0, 1.2f, 0), 12);
     return true;
   }
-  if (held->has("terrainShaper")) {
+  const bool mtTerrain = multitoolModeIs(p, "terrain");   // (the multitool's terrain tool: its radius, charge not wear)
+  if (held->has("terrainShaper") || mtTerrain) {
     if (!u.hasHit()) return false;
     if (lv.isRemote()) return true;
     if (cooling(lv, p, 0.25)) return true;
     World& w = u.world();
-    const float r = (float)held->num("shapeRadius", 1.6);
+    const float r = mtTerrain ? multitoolStats(multitoolSpec(p.held())).shape : (float)held->num("shapeRadius", 1.6);
+    const float cost = mtTerrain ? 3.f * multitoolStats(multitoolSpec(p.held())).drain / 2.5f : 0.f;
+    if (mtTerrain && !multitoolSpend(lv, p, cost)) return true;
     const int ri = (int)std::ceil(r);
     std::map<std::string, int> got;
     int cut = 0;
@@ -136,11 +141,11 @@ bool planetToolUse(UseCtx& u) {
       w.setBlock(x, y, z, AIR);
       cut++;
     }
-    if (!cut) { lv.fx->message(p.id, "Nothing the shaper can cut there"); return true; }
+    if (!cut) { if (mtTerrain && !p.creative()) setMultitoolCharge(p.held(), multitoolCharge(static_cast<const ItemStack&>(p.held())) + cost); lv.fx->message(p.id, "Nothing the shaper can cut there"); return true; }
     if (!p.creative()) for (auto& [id, n] : got) { const int left = giveItem(lv, p, ItemStack(id, n)); if (left > 0) dropItem(lv, p.realm, ItemStack(id, left), p.pos + vec3(0, 1, 0)); }
     const vec3 c = vec3(u.hit) + vec3(0.5f);
     lv.fx->particles("poof", c, 14); lv.fx->sound("dig_stone", c, 12, 0.9f, 1.3f);
-    wear(p, *held);
+    if (!mtTerrain) wear(p, *held);
     return true;
   }
   return false;

@@ -1,0 +1,408 @@
+{
+ "_doc": "The multitool as a part tree (assets/item_lowpoly_multitool.cpp builds it; tools/port/multitools.py writes it): picked from the tool's seed, the finer frames and barrels only on the better classes (tag cls).",
+ "trees": {
+  "multitool": {
+   "kit": "multitool",
+   "rig": "handtool",
+   "version": 1,
+   "ranges": {
+    "scale": [
+     0.96,
+     1.04
+    ],
+    "barrel": [
+     0.92,
+     1.12
+    ],
+    "wear": [
+     0.0,
+     1.0
+    ],
+    "accent": {
+     "min": 0,
+     "max": 3,
+     "int": true
+    }
+   },
+   "slots": [
+    {
+     "slot": "frame",
+     "variants": [
+      {
+       "id": "frame_standard",
+       "mesh": "frame_standard",
+       "weight": 1.0
+      },
+      {
+       "id": "frame_heavy",
+       "mesh": "frame_heavy",
+       "weight": 0.6
+      },
+      {
+       "id": "frame_sleek",
+       "mesh": "frame_sleek",
+       "weight": 0.35,
+       "when": {
+        "cls": [
+         "B",
+         "A",
+         "S"
+        ]
+       }
+      },
+      {
+       "id": "frame_royal",
+       "mesh": "frame_royal",
+       "weight": 0.25,
+       "rare": true,
+       "when": {
+        "cls": [
+         "A",
+         "S"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "barrel",
+     "variants": [
+      {
+       "id": "barrel_emitter",
+       "mesh": "barrel_emitter",
+       "weight": 1.0,
+       "slots": [
+        {
+         "slot": "fins",
+         "variants": [
+          {
+           "id": "fins_none",
+           "mesh": "fins_none",
+           "weight": 1.0
+          },
+          {
+           "id": "fins_side",
+           "mesh": "fins_side",
+           "weight": 1.0
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "barrel_rail",
+       "mesh": "barrel_rail",
+       "weight": 0.8,
+       "slots": [
+        {
+         "slot": "flaps",
+         "variants": [
+          {
+           "id": "flaps_none",
+           "mesh": "flaps_none",
+           "weight": 1.0
+          },
+          {
+           "id": "flaps_two",
+           "mesh": "flaps_two",
+           "weight": 1.0
+          },
+          {
+           "id": "flaps_three",
+           "mesh": "flaps_three",
+           "weight": 0.5
+          }
+         ]
+        },
+        {
+         "slot": "wheel",
+         "variants": [
+          {
+           "id": "wheel_none",
+           "mesh": "wheel_none",
+           "weight": 1.0
+          },
+          {
+           "id": "wheel_coil",
+           "mesh": "wheel_coil",
+           "weight": 1.0
+          },
+          {
+           "id": "wheel_ring",
+           "mesh": "wheel_ring",
+           "weight": 0.6
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "barrel_block",
+       "mesh": "barrel_block",
+       "weight": 1.0,
+       "slots": [
+        {
+         "slot": "cap",
+         "variants": [
+          {
+           "id": "cap_flat",
+           "mesh": "cap_flat",
+           "weight": 1.0
+          },
+          {
+           "id": "cap_vent",
+           "mesh": "cap_vent",
+           "weight": 1.0
+          },
+          {
+           "id": "cap_prong",
+           "mesh": "cap_prong",
+           "weight": 0.6
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "barrel_tube",
+       "mesh": "barrel_tube",
+       "weight": 0.7,
+       "when": {
+        "cls": [
+         "B",
+         "A",
+         "S"
+        ]
+       },
+       "slots": [
+        {
+         "slot": "coils",
+         "variants": [
+          {
+           "id": "coils_two",
+           "mesh": "coils_two",
+           "weight": 1.0
+          },
+          {
+           "id": "coils_three",
+           "mesh": "coils_three",
+           "weight": 1.0
+          },
+          {
+           "id": "coils_wrap",
+           "mesh": "coils_wrap",
+           "weight": 0.5
+          }
+         ]
+        }
+       ]
+      },
+      {
+       "id": "barrel_prongs",
+       "mesh": "barrel_prongs",
+       "weight": 0.5,
+       "when": {
+        "cls": [
+         "A",
+         "S"
+        ]
+       },
+       "slots": [
+        {
+         "slot": "core",
+         "variants": [
+          {
+           "id": "core_ball",
+           "mesh": "core_ball",
+           "weight": 1.0
+          },
+          {
+           "id": "core_spike",
+           "mesh": "core_spike",
+           "weight": 0.6
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "slot": "stock",
+     "variants": [
+      {
+       "id": "stock_stub",
+       "mesh": "stock_stub",
+       "weight": 1.0
+      },
+      {
+       "id": "stock_frame",
+       "mesh": "stock_frame",
+       "weight": 0.6
+      },
+      {
+       "id": "stock_block",
+       "mesh": "stock_block",
+       "weight": 0.8
+      },
+      {
+       "id": "stock_angled",
+       "mesh": "stock_angled",
+       "weight": 0.6
+      },
+      {
+       "id": "stock_rail",
+       "mesh": "stock_rail",
+       "weight": 0.7
+      },
+      {
+       "id": "stock_hook",
+       "mesh": "stock_hook",
+       "weight": 0.4,
+       "when": {
+        "cls": [
+         "B",
+         "A",
+         "S"
+        ]
+       }
+      }
+     ]
+    },
+    {
+     "slot": "screen",
+     "variants": [
+      {
+       "id": "screen_flat",
+       "mesh": "screen_flat",
+       "weight": 1.0
+      },
+      {
+       "id": "screen_angled",
+       "mesh": "screen_angled",
+       "weight": 1.0
+      },
+      {
+       "id": "screen_tall",
+       "mesh": "screen_tall",
+       "weight": 0.7
+      }
+     ]
+    },
+    {
+     "slot": "clip",
+     "variants": [
+      {
+       "id": "clip_under",
+       "mesh": "clip_under",
+       "weight": 1.0
+      },
+      {
+       "id": "clip_long",
+       "mesh": "clip_long",
+       "weight": 0.5
+      },
+      {
+       "id": "clip_cell",
+       "mesh": "clip_cell",
+       "weight": 0.8
+      }
+     ]
+    },
+    {
+     "slot": "side",
+     "variants": [
+      {
+       "id": "side_none",
+       "mesh": "side_none",
+       "weight": 1.2
+      },
+      {
+       "id": "side_canister",
+       "mesh": "side_canister",
+       "weight": 1.0
+      },
+      {
+       "id": "side_coil",
+       "mesh": "side_coil",
+       "weight": 1.0
+      },
+      {
+       "id": "side_vent",
+       "mesh": "side_vent",
+       "weight": 1.0
+      },
+      {
+       "id": "side_aerial",
+       "mesh": "side_aerial",
+       "weight": 0.6
+      },
+      {
+       "id": "side_fin",
+       "mesh": "side_fin",
+       "weight": 0.6
+      }
+     ]
+    },
+    {
+     "slot": "grip",
+     "variants": [
+      {
+       "id": "grip_plain",
+       "mesh": "grip_plain",
+       "weight": 1.0
+      },
+      {
+       "id": "grip_wrapped",
+       "mesh": "grip_wrapped",
+       "weight": 1.0
+      },
+      {
+       "id": "grip_guard",
+       "mesh": "grip_guard",
+       "weight": 0.6
+      }
+     ]
+    }
+   ],
+   "paint": {
+    "C": {
+     "body": "iron_block",
+     "trim": "lapis_block",
+     "glow": [
+      110,
+      200,
+      255
+     ]
+    },
+    "B": {
+     "body": "iron_block",
+     "trim": "emerald_block",
+     "glow": [
+      120,
+      240,
+      150
+     ]
+    },
+    "A": {
+     "body": "iron_block",
+     "trim": "amethyst_block",
+     "glow": [
+      210,
+      150,
+      255
+     ]
+    },
+    "S": {
+     "body": "iron_block",
+     "trim": "gold_block",
+     "glow": [
+      255,
+      200,
+      90
+     ]
+    }
+   }
+  }
+ }
+}

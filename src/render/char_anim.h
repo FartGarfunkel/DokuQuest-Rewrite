@@ -17,6 +17,7 @@ struct CharPose {
   bool sneak = false, sit = false, sleep = false, swim = false, hang = false, air = false, sprint = false;
   bool bowArm = false;   // a bow carried in the right hand: that arm hangs at the side, still (no gestures turn the bow over)
   bool scope = false;    // a spyglass up to the eye: the arm raised, the elbow out, the glass level before the eye
+  u8 mtool = 0;          // a multitool in the right hand (sim/multitool.h): 1 held ready before them, 2 at work (raised along the look)
   float reachOut = 0;    // 0..1: both arms held out before them (the undead hunting: render/creature_layer.cpp)
   bool gui = false;      // in a menu (render/activity_layer.cpp): both forearms up before them, the right hand tapping at a floating screen
   bool doze = false;     // idle a long while: dozing on their feet, the head dropped, breathing slow

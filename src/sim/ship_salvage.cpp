@@ -13,6 +13,8 @@
 #include "core/registry.h"
 #include "world/world.h"
 
+#include "core/tech_modules.h"
+
 namespace dq {
 
 u64 wreckSeed(i32 worldSeed, int realm, ivec3 at) {
@@ -43,6 +45,13 @@ void registerShipSalvage() {
     if (!b.has("salvage")) return;
     ItemStack part = wreckSalvage(lv.info.seed, w.realm, ivec3(x, y, z), b.num("salvage", 0));
     if (!part.empty()) out.push_back(std::move(part));
+    // and now and then a tech upgrade the wreck carried (core/tech_modules.h): for a multitool, a suit or a ship
+    const u64 ws = wreckSeed(lv.info.seed, w.realm, ivec3(x, y, z));
+    if (seeds::unit(seeds::child(ws, 2, Purpose::Loot)) < b.num("salvage", 0) * 0.6) {
+      static const char* T[3] = {"tool", "suit", "ship"};
+      const std::string id = rollTechModuleId(seeds::child(ws, 3, Purpose::Loot), T[seeds::child(ws, 4, Purpose::Loot) % 3], 1);
+      if (!id.empty()) out.push_back(techModuleStack(id));
+    }
   });
 }
 

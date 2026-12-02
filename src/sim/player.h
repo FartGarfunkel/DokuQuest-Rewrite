@@ -107,6 +107,12 @@ public:
   // a leap just started, a light tried with too little in the tank (the controller's sound)
   bool packBurning = false, leapStarted = false, packDry = false;
   float packIgnT = 0, leapT = 0, leapBoostT = 0, packFlame = 0;
+  // the multitool in hand (sim/multitool.h): its heat (0..1; at 1 it locks), the seconds left till a locked one has cooled,
+  // the next bolt's wait, how long it's been idle, charge used but not yet taken off the stack; the beam lit this step and
+  // where it ends (what it's cutting), a bolt's flash and where it went (for the beam drawn: render/multitool_beam_layer.cpp)
+  float mtHeat = 0, mtLock = 0, mtShot = 0, mtIdle = 0, mtDrain = 0, mtFlash = 0;
+  bool mtBeam = false;
+  vec3 mtEnd{0};
   float suitTank = -1;              // the helmet's tank, seconds of air (-1: full, the next time it's asked)
   bool visorDown = false;           // the helmet's visor, shut against bad air
   float visorT = 0, suitWarn = 0;   // good air breathed since it went bad (the visor lifts after half a second); the next warning chime

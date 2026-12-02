@@ -2,6 +2,8 @@
 // drinking with the head tipped back, the flinch from a hit, the knees giving as you die, a sleeper's slack limbs, and
 // the poses for a shield, a crossbow, a trident and a spear. Each eases in by its own amount, so the blend between states
 // (render/char_blend.h) has smooth ends to work between.
+#include <cstdio>
+#include <cstdlib>
 #include "render/char_anim.h"
 
 namespace dq {
@@ -172,6 +174,14 @@ void charMorePoses(CharAngles& A, const CharPose& pose) {
     A.armR = vec3(1.45f + pitch, -0.12f, 0); A.foreR = vec3(0.15f, 0, 0);
     A.armL = vec3(1.5f + pitch, 0.5f, 0); A.foreL = vec3(0.35f, 0, 0);
     A.body.y -= 0.18f; A.head.y += 0.18f;
+  }
+  // ---- a multitool in the right hand (sim/multitool.h): held ready before the chest, the forearm forward and the tool
+  // pointing ahead; at work raised along the look, the elbow nearly straight (the beam leaves its mouth where you aim) ----
+  if (pose.mtool && pose.bow <= 0 && pose.eat <= 0 && !pose.gui && !pose.scope && !pose.atkMove) {
+    static float W[12] = {1.5f, 0.3f, 0.f, 0.3f, 0.f, 0.f, 0.9f, 0.28f, 0.f, 0.85f, 0.f, 0.f}; static bool wl = false;   // (DQ_DEV_MTOOL: at work, then ready)
+    if (!wl) { wl = true; if (const char* v = std::getenv("DQ_DEV_MTOOL")) std::sscanf(v, "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", &W[0], &W[1], &W[2], &W[3], &W[4], &W[5], &W[6], &W[7], &W[8], &W[9], &W[10], &W[11]); }
+    const float* w = pose.mtool >= 2 ? W : W + 6;
+    A.armR = vec3(w[0] + pitch * (pose.mtool >= 2 ? 1.f : 0.5f), w[1], w[2]); A.foreR = vec3(w[3], w[4], w[5]);
   }
   // ---- a trident drawn back over the shoulder to throw: the arm up and back, the other reaching out ahead for aim ----
   if (pose.throwCharge > 0) {

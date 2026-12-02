@@ -10,12 +10,16 @@
 #include "sim/player.h"
 #include "core/registry.h"
 #include "core/itemstack.h"
+#include "core/tech_modules.h"
 #include "world/world.h"
 
 namespace dq {
 
 namespace {
-std::string label(const std::string& k) { const ItemDef* d = reg().item(k); return d ? d->name : k; }
+std::string label(const std::string& k) {
+  if (k.find('#') != std::string::npos) { const TechRoll r = rollTechModule(k); if (r.ok()) return techModuleName(r); }   // (a rolled upgrade)
+  const ItemDef* d = reg().item(k); return d ? d->name : k;
+}
 int socketsOf(const ItemStack& piece) {
   const ItemDef* d = reg().item(piece.id);
   return d && d->props.contains("suit") && d->props["suit"].is_object() ? d->props["suit"].value("sockets", 0) : 0;
@@ -75,7 +79,7 @@ bool suitModuleUse(UseCtx& u) {
     if (p.suit.size() < 2 || p.suit[1].empty()) { lv.fx->message(p.id, "Wear a suit and the bench takes its modules out (hold a module and use it to fit one)"); return true; }
     const auto mods = suitModsOf(p.suit[1]);
     if (mods.empty()) { lv.fx->message(p.id, "Your suit has no modules in it. Hold one and use it to fit it (" + std::to_string(socketsOf(p.suit[1])) + " sockets)"); return true; }
-    for (const std::string& m : mods) p.give(ItemStack(m, 1));
+    for (const std::string& m : mods) p.give(m.find('#') != std::string::npos ? techModuleStack(m) : ItemStack(m, 1));   // (a rolled upgrade back as its item)
     p.suit[1].tag.erase("mods"); if (p.suit[1].tag.is_object() && p.suit[1].tag.empty()) p.suit[1].tag = nullptr;
     p.netSuit = true;
     lv.fx->message(p.id, "The bench takes " + std::to_string(mods.size()) + " module" + (mods.size() == 1 ? "" : "s") + " out of your suit");
