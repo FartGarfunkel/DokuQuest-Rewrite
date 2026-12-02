@@ -64,7 +64,8 @@ ASSEMBLIES = {
         'mounts': [{'module': 'wing_swept', 'on': 2, 'face': 'port'}, {'module': 'wing_swept', 'on': 2, 'face': 'starboard'},
                    {'module': 'thrusters_stack3', 'on': 2, 'face': 'port'}, {'module': 'thrusters_stack3', 'on': 2, 'face': 'starboard'},
                    {'module': 'legs_wheels', 'on': 0, 'face': 'belly'}, {'module': 'legs_crawler', 'on': 1, 'face': 'belly', 'params': {'at': [[2.9, 7.6]]}},
-                   {'module': 'legs_pods', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}}],
+                   {'module': 'legs_pods', 'on': 2, 'face': 'belly', 'params': {'at': [[2.6, 3.8]]}},
+                   {'module': 'lift_platform', 'on': 1, 'face': 'belly'}],
     },
 }
 

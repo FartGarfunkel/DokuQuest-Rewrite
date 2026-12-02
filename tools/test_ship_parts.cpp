@@ -112,6 +112,11 @@ int main(int argc, char** argv) {
           float low = 1e9f; for (const Quad& q : full->quads) if (q.part == P_MOVER + i) for (const vec3& p : q.p) low = std::min(low, vec3(F * vec4(p, 1)).y);
           check(low > mb.lo.y + 0.3f, tag + ": in flight the gear draws up (" + f2(low - mb.lo.y) + " off the ground)");
         }
+        if (mv.name == "lift") {   // landed: its platform on the ground under it; in flight: drawn up flush with the belly
+          float landedLow = 1e9f, flightLow = 1e9f;
+          for (const Quad& q : full->quads) if (q.part == P_MOVER + i) for (const vec3& p : q.p) { landedLow = std::min(landedLow, p.y); flightLow = std::min(flightLow, vec3(F * vec4(p, 1)).y); }
+          check(std::fabs(landedLow - mv.probe.y) < 0.15f && flightLow > mv.probe.y + 0.35f, tag + ": its lift's platform lands on the ground (" + f2(landedLow - mv.probe.y) + ") and draws up flush (" + f2(flightLow - mv.probe.y) + " up)");
+        }
         if (mv.name == "ramp") {   // stowed: in under the deck, level
           Box sb; for (const Quad& q : full->quads) if (q.part == P_MOVER + i) for (const vec3& p : q.p) sb.add(vec3(F * vec4(p, 1)));
           check(sb.hi.y < (float)SHIP_DECK_Y + 0.05f && sb.lo.y > (float)SHIP_DECK_Y - 1.0f, tag + ": in flight the ramp lies in under the deck (" + f2(sb.lo.y - SHIP_DECK_Y) + ".." + f2(sb.hi.y - SHIP_DECK_Y) + ")");

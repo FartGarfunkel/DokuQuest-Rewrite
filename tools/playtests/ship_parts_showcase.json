@@ -23,11 +23,13 @@
   {"_": "from below: a small pad under each gear's probe only (landed), then none (in flight)"},
   {"do": "fillBlocks", "from": [2, 1661, -8], "to": [4, 1661, -5], "key": "moss_block"},
   {"do": "fillBlocks", "from": [2, 1661, 3], "to": [4, 1661, 6], "key": "moss_block"},
+  {"do": "fillBlocks", "from": [-1, 1660, 2], "to": [1, 1660, 4], "key": "moss_block"},
   {"do": "fillBlocks", "from": [2, 1661, 8], "to": [4, 1661, 11], "key": "moss_block"},
   {"do": "tp", "x": -9, "y": 1654, "z": 1},
   {"wait": 30, "do": "lookAt", "x": 0.5, "y": 1661.8, "z": 1},
   {"wait": 300, "do": "shot", "path": "showcase_below_landed.png"},
   {"do": "fillBlocks", "from": [2, 1661, -8], "to": [4, 1661, 11], "key": "air"},
+  {"do": "fillBlocks", "from": [-1, 1660, 2], "to": [1, 1660, 4], "key": "air"},
   {"wait": 300, "do": "shot", "path": "showcase_below_flight.png"},
   {"do": "quit"}
  ]}

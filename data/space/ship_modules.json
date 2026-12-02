@@ -318,7 +318,8 @@
     ],
     "belly": [
      "legs",
-     "turret"
+     "turret",
+     "lift"
     ]
    },
    "params": {
@@ -486,6 +487,27 @@
     "agility": 0.1
    },
    "family": "legs"
+  },
+  "lift_platform": {
+   "kind": "lift",
+   "name": "Belly Lift",
+   "params": {
+    "at": [
+     0.0,
+     6.5
+    ],
+    "size": 2.4
+   },
+   "variants": [
+    {},
+    {
+     "size": 2.0
+    }
+   ],
+   "stats": {
+    "cargo": 1
+   },
+   "family": "lifts"
   },
   "thrusters_stack3": {
    "kind": "thrusters",
@@ -687,6 +709,11 @@
        ]
       ]
      }
+    },
+    {
+     "module": "lift_platform",
+     "on": 1,
+     "face": "belly"
     }
    ]
   }
