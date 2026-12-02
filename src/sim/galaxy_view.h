@@ -19,6 +19,8 @@ struct GalaxyMapStar {
   bool visited = false;             // been there
   bool here = false;                // the ship's star
   bool course = false;              // under way to it
+  bool trail = false;               // the next fragment's star (sim/trail.h)
+  bool guide = false;               // a star on the way to it from here
 };
 struct GalaxyMapView {
   std::string here = "home";        // the ship's star (under way: the one it left)
@@ -32,6 +34,15 @@ struct GalaxyMapView {
   int band = 0;                     // the band the ship's star is in (0 the rim)
   std::string to;                   // under way on a jump: the star it's going to ("" none)
   float progress = 0;               // and how far along (0..1)
+  // the fragment trail (sim/trail.h), once the jump coil is mended: the next fragment's star and the way to it
+  int trailStep = 0;                // 1..10 (0: nothing to show)
+  std::string trailStar;
+  glm::dvec3 trailPos{0};
+  double trailLy = 0;
+  bool trailReach = false;          // a jump the ship can make now
+  std::vector<std::string> trailGuides;   // the next stars of its way from here (the guide stars)
+  std::string trailWell;            // a tuned rift well's far mouth from the ship's star ("" none)
+  bool trailHeart = false;          // the Heart Drive's jump to the Centre open from here
 };
 // the map round the ship (zoom 0 the reach, 1 wider, 2 the widest)
 GalaxyMapView galaxyMapView(Level& lv, int zoom = 0);

@@ -24,11 +24,13 @@ const Registry& reg() {
     for (auto& [k, v] : kinds.items()) {
       ShipModuleKind K; K.key = k; K.name = v.value("name", k); K.spine = v.value("spine", false);
       if (v.contains("mount")) for (auto& f : v["mount"]) K.mount.push_back(f.get<std::string>());
+      if (v.contains("branch")) for (auto& f : v["branch"]) K.branch.push_back(f.get<std::string>());
       R.kinds[k] = K;
     }
     for (auto& [k, v] : modules.items()) {
       ShipModuleDef D; D.key = k; D.kind = v.value("kind", std::string()); D.name = v.value("name", k); D.build = v.value("build", k);
       auto ki = R.kinds.find(D.kind); D.spine = ki != R.kinds.end() && ki->second.spine;
+      D.branch = v.value("branch", false);
       D.length = v.value("length", 0); D.halfWidth = v.value("halfWidth", 4); D.roof = v.value("roof", 3);
       const json snaps = v.value("snaps", json::object()), stats = v.value("stats", json::object());
       for (auto& [f, ks] : snaps.items()) for (auto& x : ks) D.snaps[f].push_back(x.get<std::string>());
@@ -164,10 +166,32 @@ std::string shipAssemblyProblem(const ShipAssembly& a) {
   for (const PlacedModule& m : a.mounts) {
     if (m.on < 0 || m.on >= (int)a.spine.size()) return m.def->key + " is on no spine module";
     const ShipModuleKind* K = shipModuleKind(m.def->kind);
+    if (m.def->spine) {   // (a branch room: beside or over its host, alone on that face)
+      if (!m.def->branch || !K || std::find(K->branch.begin(), K->branch.end(), m.face) == K->branch.end()) return m.def->key + " can't branch onto a " + m.face + " face";
+      if (m.def->length > a.spine[(size_t)m.on].def->length) return m.def->key + " is longer than the " + a.spine[(size_t)m.on].def->key + " it branches off (it would reach over its neighbours)";
+      for (const PlacedModule& o : a.mounts) if (&o != &m && o.on == m.on && o.face == m.face && (o.def->spine || o.def->kind == "wing" || o.def->kind == "booster" || o.def->kind == "thrusters" || o.def->kind == "fin_thruster" || o.def->kind == "airlock"))
+        return a.spine[(size_t)m.on].def->key + "'s " + m.face + " face has a room and " + o.def->key + " on it";
+    } else
     if (!K || std::find(K->mount.begin(), K->mount.end(), m.face) == K->mount.end()) return m.def->key + " can't sit on a " + m.face + " face";
     if (!takes(*a.spine[(size_t)m.on].def, m.face, m.def->kind)) return a.spine[(size_t)m.on].def->key + "'s " + m.face + " face doesn't take a " + m.def->kind;
   }
   return "";
+}
+
+bool shipBranchOf(const ShipAssembly& a, const PlacedModule& m, ShipBranch& out) {
+  if (!m.def || !m.def->spine || m.on < 0 || m.on >= (int)a.spine.size()) return false;
+  const PlacedModule& h = a.spine[(size_t)m.on];
+  out = ShipBranch{};
+  out.z = h.z + (h.def->length - m.def->length) / 2;   // (centred along its host)
+  const int mid = out.z + m.def->length / 2;
+  // (its deck its host's ceiling row; the holo-tube a cell aft of the middle, clear of a pad or a fitting in the middle)
+  if (m.face == "top") { out.side = 2; out.dy = h.def->roof + 1; out.pz0 = mid + 1; out.pz1 = mid + 2; }
+  else if (m.face == "port" || m.face == "starboard") {
+    out.side = m.face == "port" ? -1 : 1;
+    out.dx = out.side * (h.def->halfWidth + m.def->halfWidth + 1);   // (wall to wall: the two rooms' walls side by side)
+    out.pz0 = mid - 1; out.pz1 = mid + 1;
+  } else return false;
+  return true;
 }
 
 std::map<std::string, float> shipAssemblyStats(const ShipAssembly& a) {

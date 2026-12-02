@@ -1,6 +1,7 @@
 // sim/galaxy_view.cpp — see galaxy_view.h
 #include "sim/galaxy_view.h"
 #include "sim/ship.h"
+#include "sim/trail.h"
 #include "sim/level.h"
 #include <algorithm>
 #include <mutex>
@@ -49,6 +50,24 @@ GalaxyMapView galaxyMapView(Level& lv, int zoom) {
     m.course = !v.to.empty() && s.key == v.to;
     m.s = std::move(s);
     v.stars.push_back(std::move(m));
+  }
+  // the trail: shown once the coil is mended (the star chart's margins chart it)
+  const TrailPlan& P = trailPlanOf(lv);
+  const int k = trailNext(lv);
+  if (P.ok() && k <= TRAIL_CENTRE && shipRepairsDone(lv) >= shipRepairNo("jump")) {
+    const TrailStep& S = *P.step(k);
+    GalaxyStar ts;
+    if (galaxyStar(seed, S.star, ts)) {
+      v.trailStep = k; v.trailStar = S.star; v.trailPos = ts.pos; v.trailLy = glm::distance(ts.pos, v.herePos);
+      NavDest d; v.trailReach = shipJumpDest(lv, S.star, d) && d.can;
+      for (size_t i = 0; i < S.route.size(); i++) if (S.route[i] == v.here) for (size_t j = i + 1; j < S.route.size() && j <= i + 3; j++) v.trailGuides.push_back(S.route[j]);
+      if (k > 1 && trailWellOpen(lv, k - 1) && v.here == P.step(k - 1)->star) v.trailWell = P.step(k - 1)->arrival;
+      if (k == TRAIL_CENTRE && shipDriveFitted(lv, "heart") && galaxyBand(v.coreLy) >= TRAIL_SYSTEMS) v.trailHeart = true;
+      for (GalaxyMapStar& m : v.stars) {
+        m.trail = m.s.key == v.trailStar;
+        m.guide = std::find(v.trailGuides.begin(), v.trailGuides.end(), m.s.key) != v.trailGuides.end();
+      }
+    }
   }
   return v;
 }

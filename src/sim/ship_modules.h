@@ -19,11 +19,14 @@
 
 namespace dq {
 
-struct ShipModuleKind { std::string key, name; bool spine = false; std::vector<std::string> mount; };   // mount: the faces it may sit on
+// mount: the faces it may sit on; branch: a spine kind's faces a room of it may branch onto (beside a spine module or on
+// its roof: the corvette builder's grid, rooms side by side and decks stacked)
+struct ShipModuleKind { std::string key, name; bool spine = false; std::vector<std::string> mount, branch; };
 
 struct ShipModuleDef {
   std::string key, kind, name, build;   // build: its exterior builder (assets/ship_parts/; default: the key)
   bool spine = false;
+  bool branch = false;                                    // a room that may branch off a spine module (in the mounts, on a face)
   int length = 0, halfWidth = 4, roof = 3;                // a spine module: its cells along z, its half width, its roof over the deck
   std::map<std::string, std::vector<std::string>> snaps;  // face -> the kinds it takes there
   json params;                                            // its exterior measures
@@ -65,6 +68,12 @@ int shipModuleCut(const ShipModuleDef& d, i32 worldSeed, const json& fixed = jso
 // before cuts were part trees keeps what it had)
 json shipCutsFor(const std::string& design, i32 seed, bool legacy = false);
 int shipCutIndex(const ShipModuleDef& d, const std::string& id);   // -1: no such cut
+// a branch room (a spine-kind module in the mounts, on its host's port, starboard or top face: the builder's grid): where it
+// stands, its fore cell's z (centred along its host) and its offset across and up from the spine's frame (a side room a
+// room's width out, a deck above a room's height up), and the passage between them: [z0, z1) the cells along it it spans
+// (a side doorway two wide; on top a holo-tube's single column at z0). False: not a branch.
+struct ShipBranch { int z = 0, dx = 0, dy = 0, pz0 = 0, pz1 = 0; int side = 0; };   // side: -1 port, +1 starboard, 2 top
+bool shipBranchOf(const ShipAssembly& a, const PlacedModule& m, ShipBranch& out);
 // the attach rules: "" when the assembly holds together, else what's wrong (spine modules abut, each face takes what's on
 // it, a mount sits on a face its kind may use)
 std::string shipAssemblyProblem(const ShipAssembly& a);

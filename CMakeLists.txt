@@ -257,6 +257,12 @@ add_executable(test_galaxy tools/test_galaxy.cpp)
 target_link_libraries(test_galaxy PRIVATE dqcore)
 add_test(NAME galaxy COMMAND test_galaxy)
 add_dependencies(test_galaxy dq_runtime_data)
+# The story's fragment trail (tools/test_fragments.cpp, gen/trail.h, sim/trail.h): one fragment system a band, the tenth at
+# the Centre; every step reachable with what the steps before it give (the no-deadlock proof); old saves' fragments kept.
+add_executable(test_fragments tools/test_fragments.cpp)
+target_link_libraries(test_fragments PRIVATE dqcore)
+add_test(NAME fragments COMMAND test_fragments)
+add_dependencies(test_fragments dq_runtime_data)
 add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)

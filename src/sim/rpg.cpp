@@ -1,6 +1,8 @@
 // sim/rpg.cpp — game/rpg.js: discoveries (new lands, other worlds, the ground covered), Realm Fragments, the journal.
 #include "sim/endstory.h"
 #include "sim/rpg.h"
+#include "sim/trail.h"
+#include "gen/space_bodies.h"
 #include "sim/creature.h"
 #include "sim/magic.h"
 #include "sim/magic_data.h"
@@ -126,27 +128,26 @@ void rpgTick(Level& lv, Player& p, double dt) {
 static bool sealedOf(const json& R) { auto it = R.find("sealed"); return it != R.end() && (it->is_boolean() ? it->get<bool>() : it->is_number() ? it->get<double>() != 0 : false); }
 
 
-// ---- Realm Fragments from the great foes --------------------------------------------------------------------------
+// ---- the great foes' rewards (the Realm Fragments are out among the stars now: sim/trail.h) ---------------------------
 void onGreatFoeDied(Level& lv, Entity& mob) {
   const json& F = magicData().fragFoes;
   auto flag = [&](const char* k) { auto it = mob.data.find(k); return it != mob.data.end() && !it->is_null() && *it != false && *it != ""; };   // ids or true
   bool lair = flag("lair") && endsWith(mob.type, "_dragon");
-  // every boss gives one, the first time its kind is beaten in this world (a dungeon's keeper gives its dungeon's own: rift.cpp)
+  // every boss of the home world, the first time its kind is beaten in this world (a dungeon's keeper: rift.cpp; the
+  // bosses out among the stars give their own)
   const CreatureType* ct = creatureType(mob.type);
   const bool boss = ct && ct->boss && mob.type != "herobrine";
-  if (lv.isRemote() || flag("dungeon") || !(F.contains(mob.type) || lair || boss)) return;
-  json& R = lv.info.data["rift"];
-  if (!R.is_object()) R = json{{"stage", 0}, {"frags", 0}};
+  if (lv.isRemote() || flag("dungeon") || flag("trailStep") || mob.realm != REALM_MAIN || !(F.contains(mob.type) || lair || boss)) return;
   json& flags = lv.info.data["flags"];
   if (!flags.is_object()) flags = json::object();
   json& got = flags["fragFoes"];
   if (!got.is_object()) got = json::object();
-  if (sealedOf(R) || got.contains(mob.type)) return;
+  if (got.contains(mob.type)) return;
+  const bool firstEver = got.empty();
   got[mob.type] = 1;
-  if (R.value("stage", 0) >= 3) { if (reg().item("rift_crystal")) dropStack(lv, mob.realm, ItemStack("rift_crystal", 3), mob.pos + vec3(0, 1, 0)); return; }
-  dropStack(lv, mob.realm, ItemStack("realm_fragment", 1), mob.pos + vec3(0, 1, 0));
-  std::string who = F.value(mob.type, ct && !ct->label.empty() ? "the " + ct->label : std::string("it"));
-  lv.fx->message(0, "A Realm Fragment falls from " + who + ". Hold it up to the rift in the square and use it.", "epic");
+  // the first great foe a world beats carries a star chart (the way to the first fragment); each, the first time its kind
+  // falls, rift crystals and a rolled tech module of class A, on top of its own loot
+  trailGreatFoeReward(lv, mob.realm, mob.pos, firstEver);
 }
 std::vector<std::string> greatFoesBeaten(Level& lv) {
   std::vector<std::string> out;
@@ -190,9 +191,27 @@ Story storyOf(Level& lv, Player& p) {
      "Stone breaks, wood splinters. What sleeps in the rock below would hold.", "Iron in hand at last. The deep places don't frighten me as they did.", S.value("iron", 0) != 0);
   ch("tear", "iron", 0, "The Tear in the Square", "A while after you arrive, something tears open in the village square. Speak to the elder.", "Keep playing: it opens on its own a quarter of an hour in.",
      "The villagers whisper that the air in the square feels thin. Stay a while.", "Something tore open in the square. The elder knew more than she said.", stage1 >= 1, stage1 >= 1);
-  ch("keepers", "tear", 0, "The Keepers", "Feed ten Realm Fragments to the rift (" + std::to_string(frags) + " of " + std::to_string(NEED) + ").",
-     "Every dungeon keeper carries one (the quest board points to the nearest dungeon). So does the first of each great foe: the Cinder Golem (an Ember Effigy at night), the Hollow Archmage and the Minotaur in their towers and mazes, each of the dragons, the Warden, the Ender Dragon. A fragment in your pack does not count. Hold it up to the tear in the square and use it.",
-     "The tear hungers. Whatever guards the deep places might carry what it wants.", "Ten pieces of a broken world, given back to it.", frags >= NEED || stage >= 3, frags > 0, false, false, frags / (float)NEED);
+  ch("keepers", "tear", 0, "The Fragments", "Feed ten Realm Fragments to the rift (" + std::to_string(frags) + " of " + std::to_string(NEED) + ").",
+     "They are not on this world. They lie out among the stars, one in a system of each band on the way to the centre of the galaxy, each kept by a guardian in a circle of rift stone, and the tenth at the Centre itself. The Moon's warden carries a Rift Compass that points the way. Use a fragment while you carry the compass to set it in its socket, or hold it up to the tear in the square: either way the rift drinks it. A fragment in your pack does not count.",
+     "The tear hungers. What it wants fell far from here, scattered toward the heart of the stars.", "Ten pieces of a broken world, given back to it.", frags >= NEED || stage >= 3, frags > 0, false, false, frags / (float)NEED);
+  {   // the trail out among the stars (sim/trail.h): its guardians one by one, then the Centre
+    const TrailPlan& TP = trailPlanOf(lv);
+    int down = 0; for (int k = 1; k <= TRAIL_SYSTEMS; k++) down += trailFallen(lv, k) ? 1 : 0;
+    const int nk = trailNext(lv);
+    std::string next;
+    if (TP.ok() && nk <= TRAIL_SYSTEMS) {
+      const StarSystem* SS = starSystem(TP.step(nk)->star);
+      next = " Next: " + trailGuardianName(nk) + ", at the " + TP.step(nk)->cls + " star " + (SS ? SS->name : std::string("past the rim")) + ", band " + std::to_string(nk) + " in.";
+    }
+    const bool compass = knowsItem(p, "rift_compass");
+    const bool echo = st.contains("trail") && st["trail"].is_object() && st["trail"].contains("echo") && !st["trail"]["echo"].empty();
+    ch("trail", "keepers", 1, "The Way In", "Beat the nine guardians on the way to the centre of the galaxy (" + std::to_string(down) + " of 9)." + next,
+       "The Rift Compass's needle points to the next fragment; held, it says how far. Each fragment is one band in toward the core, kept in a circle of rift stone on one world of its star (the teleporter can set you down by it). Each guardian, beaten, leaves its fragment, tunes a rift well in its system that throws the ship to the next band's edge, and some teach the ship's fabricator a drive: the Ember Drive opens the red stars, the Verdant the green, the Azure the blue, the Violet the violet; each is made from the metal of the stars before it.",
+       "The compass's needle never rests. Something waits at the end of where it points.", "Nine guardians, nine circles of rift stone, the way in walked to its end.", down >= TRAIL_SYSTEMS, compass || echo || down > 0, false, false, down / (float)TRAIL_SYSTEMS);
+    ch("centre", "trail", 0, "The Centre", "Reach the Centre of the galaxy and take the tenth fragment from the Rift-Crowned.",
+       "The ninth guardian teaches the Heart Drive: fitted on the drive core it jumps to the Centre from anywhere in the last band. He waits there, crowned with the rift. Go ready.",
+       "At the heart of the stars, the one who tore the world wears it as a crown.", "The Centre. He was there, and he ran.", trailFallen(lv, TRAIL_CENTRE));
+  }
   ch("depths", "keepers", 1, "Fire Below", "Reach the Ember Depths.", "Beat the Cinder Golem for its core, make an Ember Igniter, and light an obsidian frame (2 wide, 3 tall inside). Or dig down far enough to break through.",
      "Something burns beneath the world. A golem of cinders keeps the way.", "I walked in the Ember Depths and came back with my eyebrows.", dims.contains("1"), dims.contains("1") || frags >= 1 || seenMob({"cinder_golem", "ember_effigy"}), true);
   if (dimInWorld(DIM_SKYLANDS))
@@ -203,7 +222,7 @@ Story storyOf(Level& lv, Player& p) {
     ch("moon", "keepers", -1, "Beyond the Sky", "Reach the Moon, and find what waits in its observatory.", "Mend your ship's drive, tank and navigation core, fill its tank and set a course at the navigation table. On the Moon, the Silent Observatory stands on the plain.",
        "Your ship was built to fly. The Moon hangs over the world, and something on it keeps a chart of the stars.", "The Moon, and the dome on its plain, and what kept it.", moon && chart, moon || chart, true);
   }
-  ch("gateway", "keepers", 0, "The Gateway", "Feed the tenth fragment to the rift.", "Stand by the tear with a Realm Fragment in hand and use it (right click, or use/place on a controller). Each one opens the tear a little wider. The tenth makes it a gateway.",
+  ch("gateway", "keepers", 0, "The Gateway", "Feed the tenth fragment to the rift.", "Set it in the Rift Compass (use it while you carry the compass), or stand by the tear with it in hand and use it (right click, or use/place on a controller). Each one opens the tear a little wider. The tenth makes it a gateway, at the tear and in the Rift-Crowned's circle at the Centre.",
      "Each piece you give, the tear grows. When it is whole, it will be a door.", "The tear is a door now.", stage >= 3);
   ch("realm", "gateway", 0, "His Realm", "Step through the gateway.", "Go together and go ready: good armour, food, potions. In co-op, everyone is drawn in.",
      "A door is for going through. Go ready.", "His halls. Whoever he is, he has been waiting.", jflag(st, "realmSeen") || sealed);
@@ -243,7 +262,8 @@ std::vector<std::pair<std::string, std::string>> journalRecords(Level& lv, Playe
     {"Villages found", std::to_string(keysOf(st, "vseen"))}, {"Dungeons found", std::to_string(keysOf(st, "dseen"))}, {"Places found", std::to_string(keysOf(st, "sseen"))},
     {"Lands seen", std::to_string(sub(sub(st, "explore"), "biomes").size())}, {"Worlds visited", std::to_string(sub(sub(st, "explore"), "dims").size())},
     {"Walked", strFormat("%.1f km", st.value("walkedKm", 0.0))}, {"Creatures beaten", std::to_string(st.value("mobsKilled", 0))}, {"Quests done", std::to_string(st.value("questsDone", 0))},
-    {"Fragments given", std::to_string(std::min(RIFT_NEED, R.value("frags", 0))) + " of " + std::to_string(RIFT_NEED)}, {"Play time", strFormat("%dh %dm", (int)(pt / 3600), (int)std::fmod(pt / 60, 60))},
+    {"Fragments given", std::to_string(std::min(RIFT_NEED, R.value("frags", 0))) + " of " + std::to_string(RIFT_NEED)},
+    {"Guardians you fought", std::to_string(st.contains("trail") && st["trail"].is_object() && st["trail"].contains("echo") && st["trail"]["echo"].is_object() ? st["trail"]["echo"].size() : 0)}, {"Play time", strFormat("%dh %dm", (int)(pt / 3600), (int)std::fmod(pt / 60, 60))},
   };
 }
 

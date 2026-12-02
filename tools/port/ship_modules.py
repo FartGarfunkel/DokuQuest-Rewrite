@@ -26,7 +26,7 @@ import importlib.util, json, pathlib, sys
 
 KINDS = {
     'cockpit': {'spine': True, 'name': 'Cockpit'},
-    'hab': {'spine': True, 'name': 'Hab'},
+    'hab': {'spine': True, 'name': 'Hab', 'branch': ['port', 'starboard', 'top']},   # (a plain room may branch beside a room or on its roof)
     'corridor': {'spine': True, 'name': 'Corridor'},
     'cargo': {'spine': True, 'name': 'Cargo Hold'},
     'engine': {'spine': True, 'name': 'Engine Section'},
@@ -34,6 +34,9 @@ KINDS = {
     'thrusters': {'mount': ['port', 'starboard'], 'name': 'Thruster Stack'},
     'booster': {'mount': ['port', 'starboard'], 'name': 'Side Booster'},   # (tools/port/ship_parts/mounts_measured.py)
     'fin_thruster': {'mount': ['port', 'starboard', 'top', 'belly'], 'name': 'Fin Thruster'},
+    'connector': {'mount': ['top'], 'name': 'Connector'},       # (tools/port/ship_parts/p3_measured.py)
+    'tractor': {'mount': ['top'], 'name': 'Tractor Beam'},
+    'airlock': {'mount': ['port', 'starboard'], 'name': 'Airlock'},
     'drive': {'mount': ['aft'], 'name': 'Rear Engine'},   # (on a section's stern: tools/port/ship_parts/drives.py)
     'legs': {'mount': ['belly'], 'name': 'Landing Legs'},
     'lift': {'mount': ['belly'], 'name': 'Lift'},
@@ -117,6 +120,9 @@ ASSEMBLIES = {
     },
     # showcases: the scout's cells dressed in other parts, to see them on the test pad (the rule shipAssembly picks one;
     # tools/playtests/ship_parts_showcase.json); their spines are the scout's, so only mounts differ
+    # the builder's grid: the scout with a walkway beside its cabin (starboard: its doorway's side kept) and another on the
+    # cabin's roof as the deck above, up the holo-tube (tools/playtests/ship_grid.json)
+    'showcase_grid': {'spine': _SCOUT_SPINE, 'mounts': _SCOUT_MOUNTS + [{'module': 'hab_1x1', 'on': 1, 'face': 'starboard'}, {'module': 'hab_1x1', 'on': 1, 'face': 'top'}]},
     'showcase_gear': {   # the other gear and the belly lift (under the cabin's aft end, clear of the pad: its hatch at (0, 3))
         'spine': _SCOUT_SPINE,
         'mounts': [{'module': 'cowl_raked', 'on': 2, 'face': 'top'}] + _SCOUT_STACKS + _SCOUT_WINGS
