@@ -56,7 +56,7 @@ static CreatureType parseType(const std::string& key, const json& j) {
   else { std::string m = s("model"); if (m.empty()) m = key; if (m.find(".png") != std::string::npos) t.skin = m; }
   if (j.contains("skinGlow") && j["skinGlow"].is_array()) for (auto& v : j["skinGlow"]) if (v.is_string()) t.skinGlowParts.push_back(v.get<std::string>());
   t.eyeGlow = j.contains("eyeGlow") ? b("eyeGlow") : key == "herobrine";
-  t.family = s("family"); t.element = s("element"); t.ride = s("ride");
+  t.family = s("family"); t.element = s("element"); t.ride = s("ride"); t.ways = s("ways");
   t.variants = list("variants"); t.food = list("food"); t.prey = list("prey");
   if (t.model.empty()) t.model = t.variants.empty() ? key : t.variants[0];
   t.hp = f("hp", 10); t.w = f("w", 0.3f); t.h = f("h", 0.9f); t.speed = f("speed", 1); t.run = f("run", 0); t.fly = f("fly", 0);

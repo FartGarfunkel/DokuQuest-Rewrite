@@ -261,6 +261,12 @@ add_executable(test_starting_system tools/test_starting_system.cpp)
 target_link_libraries(test_starting_system PRIVATE dqclient)
 add_test(NAME starting_system COMMAND test_starting_system)
 add_dependencies(test_starting_system dq_runtime_data)
+# Life on the other worlds (tools/test_planet_life.cpp): each world's decor, plants and creatures from their kits, at the
+# references' densities, every creature its own and low-poly, every new item with its shape and a use.
+add_executable(test_planet_life tools/test_planet_life.cpp)
+target_link_libraries(test_planet_life PRIVATE dqclient)
+add_test(NAME planet_life COMMAND test_planet_life)
+add_dependencies(test_planet_life dq_runtime_data)
 add_executable(test_skin tools/test_skin.cpp)
 target_link_libraries(test_skin PRIVATE dqclient)
 add_test(NAME skin COMMAND test_skin)

@@ -81,7 +81,7 @@ Library& libraryMut() {
       auto j = readJson(f);
       if (!j || !j->is_object()) { DQ_WARN("parts: %s doesn't read", f.string().c_str()); continue; }
       const std::string family = j->value("family", f.stem().string());
-      const json trees = j->value("trees", json::object());
+      const json trees = j->value("trees", json::object());   // (held: items() over the temporary value() returns ran off its end)
       for (auto& [name, t] : trees.items()) {
         PartTree T; std::string why;
         const std::string key = family + "/" + name;
