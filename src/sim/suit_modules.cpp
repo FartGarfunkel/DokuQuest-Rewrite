@@ -2,6 +2,7 @@
 // module used from your hand goes into a free socket of the suit you wear (one socket a Mk), kept on the suit piece's
 // stack (its tag "mods"), so it goes where the suit goes. A suit bench takes them all out again, back into your bag.
 #include "sim/suit.h"
+#include "sim/jetpack.h"
 #include "sim/rooms.h"
 #include "world/dims.h"
 #include "sim/content.h"
@@ -34,6 +35,21 @@ bool suitModuleUse(UseCtx& u) {
     if (rc.sealed) lv.fx->message(p.id, "The room is sealed (" + std::to_string(rc.cells) + " cells): the life support keeps its air good, warm and shielded", "good");
     else lv.fx->message(p.id, "The room isn't sealed: the air gets out near " + std::to_string(rc.leak.x) + " " + std::to_string(rc.leak.y - dimBase(DIM_OVERWORLD)) + " " + std::to_string(rc.leak.z) + " (or it's too big: " + std::to_string(ROOM_MAX_CELLS) + " cells at most)", "warn");
     return true;
+  }
+  // a pack canister: the jetpack's tank filled at once (it fills itself on the ground: this is for when you can't wait)
+  {
+    const ItemDef* held = !p.held().empty() ? reg().item(p.held().id) : nullptr;
+    if (held && held->key == "pack_canister") {
+      if (lv.isRemote()) return true;
+      const PackStats S = packStats(p);
+      if (!S.worn()) { lv.fx->message(p.id, "Wear a jetpack or a thruster pack in the cape slot to fill its tank"); return true; }
+      if (p.packFuel >= S.tank - 0.05f) { lv.fx->message(p.id, "Your pack's tank is full"); return true; }
+      p.packFuel = S.tank;
+      if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
+      lv.fx->message(p.id, "The canister fills your pack's tank", "good");
+      lv.fx->sound("hiss", p.pos, 8, 0.5f, 1.3f);
+      return true;
+    }
   }
   // an air canister: a minute of air into the helmet's tank
   {

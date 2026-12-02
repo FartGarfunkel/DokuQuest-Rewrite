@@ -102,6 +102,13 @@ public:
     ui::BookRows idx;
     book.heading(idx, "Crafting Guide");
     book.para(idx, std::to_string(seen.size()) + " things you could make" + (hidden ? " \xC2\xB7 more to find as you gather" : ""), ui::ink::muted, ui::F_SMALL);
+    const bool glass = ui::tabletMenus() && bookUiDrawing();   // (on the tablet the search is a row of the index, on the glass)
+    searchShown = false;
+    if (glass) {
+      ui::BookRow r; r.h = ImGui::GetFrameHeight() + 6 * z;
+      r.draw = [this](ImDrawList*, ImVec2 at, float w) { searchAt = at; searchW = w; searchShown = true; };
+      idx.push_back(r);
+    }
     static const std::pair<const char*, const char*> CATS[] = {{"blocks", "Blocks"}, {"tools", "Tools and weapons"}, {"armor", "Armour"}, {"food", "Food"}, {"smelting", "From the furnace"}, {"machines", "From the mill, the saw and the crusher"}, {"redstone", "Redstone"}, {"misc", "Other things"}};
     const float ic = std::round(ui::textSize(ui::F_BODY, "Ag").y * 1.9f), gap = 3 * z;
     for (auto& [ck, cn] : CATS) {
@@ -140,12 +147,18 @@ public:
       if (padOn && in.pressed(Act::MenuOk)) open(clicks[padCur].item);
     }
     if (std::hypot(ImGui::GetIO().MouseDelta.x, ImGui::GetIO().MouseDelta.y) > 2) padOn = false;
-    {   // the search, over the book (typing there: the book's keys wait)
+    if (!glass || searchShown) {   // the search, over the book (typing there: the book's keys wait); on the tablet in its row
       const float z2 = ui::Z();
-      ImGui::SetNextWindowPos(ImVec2(a.width * 0.5f, 38 * z2), ImGuiCond_Always, ImVec2(0.5f, 0));   // (under the tab strip, which covered it)
-      ImGui::SetNextWindowBgAlpha(0.8f);
-      ImGui::Begin("##guide_search", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing);
-      ImGui::SetNextItemWidth(260 * z2);
+      if (glass) {
+        ImGui::SetNextWindowPos(ImVec2(searchAt.x, searchAt.y + 2 * z2), ImGuiCond_Always);
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0, 0));
+      } else {
+        ImGui::SetNextWindowPos(ImVec2(a.width * 0.5f, 38 * z2), ImGuiCond_Always, ImVec2(0.5f, 0));   // (under the tab strip, which covered it)
+        ImGui::SetNextWindowBgAlpha(0.8f);
+      }
+      ImGui::Begin("##guide_search", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoFocusOnAppearing | (glass ? ImGuiWindowFlags_NoBackground : 0));
+      if (glass) ImGui::PopStyleVar();
+      ImGui::SetNextItemWidth(glass ? std::min(260 * z2, searchW) : 260 * z2);
       if (ImGui::InputTextWithHint("##q", "Search the guide", &query)) book.goTab(0);
       book.active = !ImGui::IsItemActive();
       ImGui::End();
@@ -163,6 +176,7 @@ private:
   int frames = 0, padCur = -1; bool padOn = false, goPage = false;
   std::map<std::string, int> tipFrame;
   std::string query;
+  ImVec2 searchAt{0, 0}; float searchW = 0; bool searchShown = false;   // (the tablet: the search's row on the index, when shown)
 
   void layOut(int ridx, bool small) {
     App& a = app();

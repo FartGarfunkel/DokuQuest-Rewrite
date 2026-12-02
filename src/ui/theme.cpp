@@ -34,6 +34,16 @@ const float FONT_PX[F_COUNT] = {12.5f, 15, 13, 17, 20, 24, 32, 64, 84, 12};
 unsigned g_spriteTex = 0;
 float g_zoom = 1;
 
+static float displayEdge(const App& a) {
+  int edge = std::max(0, std::min(a.width, a.height));
+  if (a.window) {
+    int idx = SDL_GetWindowDisplayIndex(a.window);
+    if (idx < 0) idx = 0;
+    SDL_Rect b{};
+    if (SDL_GetDisplayBounds(idx, &b) == 0 && b.w > 0 && b.h > 0) edge = std::min(b.w, b.h);
+  }
+  return (float)edge;
+}
 float computeZoom(const App& a) {
   // Monitor tier (2K 125%, 3K 150%, 4K 200%), capped so the HUD still fits this window.
   int edge = std::max(0, std::min(a.width, a.height));
@@ -283,6 +293,13 @@ void tipNextAt(const ImVec2* ra, const ImVec2* rb) {
   ImGui::SetNextWindowPos(at, ImGuiCond_Always, ImVec2(left ? 1.f : 0.f, up ? 1.f : 0.f));
 }
 void setTooltip(const char* fmt, ...) {
+  if (g_glassShadow) {   // (on the tablet: the glass's own tip, under the item, inside the glass)
+    char buf[1024]; va_list ga; va_start(ga, fmt); std::vsnprintf(buf, sizeof buf, fmt, ga); va_end(ga);
+    ImVec2 a, b;
+    if (!(tipsFollowPad() && navItemRect(a, b))) { a = ImGui::GetItemRectMin(); b = ImGui::GetItemRectMax(); }
+    glassTip(buf, a, b);
+    return;
+  }
   va_list args; va_start(args, fmt);
   tipNextAt();
   ImGui::SetTooltipV(fmt, args);
@@ -359,6 +376,19 @@ void localZoom(float k) {
   ImGui::GetIO().FontGlobalScale = k / std::max(1.f, g_fonts.dpi);
 }
 
+float guiScaleRelative(const App& a) {
+  const float au = autoUiZoom(a.width, a.height, (int)displayEdge(a));
+  return uiZoomFromSetting(a.settings.guiScale, au) / std::max(0.1f, au);
+}
+float tabletZoom(float W, float H, float guiRel, float textK) {
+  textK = std::max(0.5f, textK);
+  const float sh = std::max(1.f, std::min(H - 8, (W - 8) * 180.f / 292.f));   // the glass in the picture: the spread fills it (ui/book.h bookSpreadScale)
+  float z = sh / TABLET_DESIGN_H * std::max(0.1f, guiRel);
+  z = std::min(z, sh / TABLET_FIT_H / textK);   // (the pages hold it: their writing's room never under the fit size)
+  z = std::max(z, TABLET_MIN_TEXT_PX / (15.f * textK));                    // (body writing, 15 design px, never under the minimum)
+  return z;
+}
+
 void beginFrame(App& a) {
   float z = std::round(computeZoom(a) * 20.f) / 20.f;
   if (z != g_zoom || !g_fonts.f[0]) g_zoom = z;
@@ -371,8 +401,31 @@ void beginFrame(App& a) {
 
 // ---- text ---------------------------------------------------------------------------------------------
 static float sizeOf(FontId f, float scale) { return font(f)->FontSize * ImGui::GetIO().FontGlobalScale * scale; }
-ImVec2 textSize(FontId f, const char* t, float wrap, float scale) { return font(f)->CalcTextSizeA(sizeOf(f, scale), FLT_MAX, wrap, t); }
+// wrapped writing never breaks a word in two: a word wider than the whole line is shortened to fit it, with an ellipsis
+// (ImGui would break it mid-word). False: nothing to shorten (out untouched)
+static bool fitWords(FontId f, const char* t, float wrap, float scale, std::string& out) {
+  if (wrap <= 0 || !t) return false;
+  ImFont* fo = font(f); const float sz = sizeOf(f, scale);
+  bool changed = false;
+  for (const char* p = t; *p;) {
+    const char* q = p; while (*q && *q != ' ' && *q != '\n') q++;
+    if (q > p && fo->CalcTextSizeA(sz, FLT_MAX, 0, p, q).x > wrap) {
+      if (!changed) { out.assign(t, p); changed = true; }
+      std::string w(p, q);
+      while (!w.empty() && fo->CalcTextSizeA(sz, FLT_MAX, 0, (w + "\xE2\x80\xA6").c_str()).x > wrap) { w.pop_back(); while (!w.empty() && ((u8)w.back() & 0xC0) == 0x80) w.pop_back(); }
+      out += w + "\xE2\x80\xA6";
+    } else if (changed) out.append(p, q);
+    if (*q) { if (changed) out += *q; q++; }
+    p = q;
+  }
+  return changed;
+}
+ImVec2 textSize(FontId f, const char* t, float wrap, float scale) {
+  std::string fit; if (fitWords(f, t, wrap, scale, fit)) t = fit.c_str();
+  return font(f)->CalcTextSizeA(sizeOf(f, scale), FLT_MAX, wrap, t);
+}
 void text(ImDrawList* dl, FontId f, ImVec2 p, ImU32 c, const char* t, float wrap, float scale) {
+  std::string fit; if (fitWords(f, t, wrap, scale, fit)) t = fit.c_str();
   const ImVec2 q(std::round(p.x), std::round(p.y));
   if (g_glassShadow) {   // (light writing on the tablet's glass: a soft shadow under it keeps it clear over a bright world)
     const int r = c & 255, g = (c >> 8) & 255, b = (c >> 16) & 255, a = (c >> 24) & 255;
@@ -397,9 +450,24 @@ void textCentered(ImDrawList* dl, FontId f, ImVec2 center, ImU32 c, const char* 
 }
 void label(FontId f, ImU32 c, const char* t, float wrap) {
   ImGui::PushFont(font(f)); ImGui::PushStyleColor(ImGuiCol_Text, c);
+  std::string fit;
+  if (wrap >= 0 && fitWords(f, t, wrap > 0 ? wrap : ImGui::GetContentRegionAvail().x, 1.f, fit)) t = fit.c_str();   // (no word broken in two)
   if (wrap >= 0) { ImGui::PushTextWrapPos(wrap > 0 ? ImGui::GetCursorPosX() + wrap : 0.f); ImGui::TextUnformatted(t); ImGui::PopTextWrapPos(); }
   else ImGui::TextUnformatted(t);
   ImGui::PopStyleColor(); ImGui::PopFont();
+}
+std::string ellipsizeFront(FontId f, const std::string& s, float maxW) {
+  if (textSize(f, s.c_str()).x <= maxW) return s;
+  std::string t = s;
+  while (!t.empty() && textSize(f, ("\xE2\x80\xA6" + t).c_str()).x > maxW) { t.erase(0, 1); while (!t.empty() && ((u8)t[0] & 0xC0) == 0x80) t.erase(0, 1); }
+  return "\xE2\x80\xA6" + t;
+}
+float buttonWidth(const char* lbl, bool tiny) {
+  std::string t = lbl; size_t hh = t.find("##"); if (hh != std::string::npos) t.resize(hh);
+  return textSize(F_MID, t.c_str()).x + (tiny ? 12 : 20) * Z() * 2 + 4 * Z();
+}
+void flowLine(float nextW, float maxX) {
+  if (ImGui::GetItemRectMax().x + ImGui::GetStyle().ItemSpacing.x + nextW <= maxX) ImGui::SameLine();
 }
 std::string ellipsize(FontId f, const std::string& s, float maxW) {
   if (textSize(f, s.c_str()).x <= maxW) return s;
@@ -466,7 +534,7 @@ void dropShadow(ImDrawList* dl, ImVec2 a, ImVec2 b, float offY, float blur, floa
 
 // the lines of `t` as ImGui would wrap them: [begin, end) pairs
 static void wrapLines(FontId f, const char* t, float wrap, float scale, std::vector<std::pair<const char*, const char*>>& out) {
-  ImFont* fo = font(f); const float k = sizeOf(f, scale) / fo->FontSize;
+  ImFont* fo = font(f); const float k = sizeOf(f, scale) / fo->FontSize;   // (callers pass words that fit: fitWords)
   const char* end = t + std::strlen(t);
   for (const char* s = t;;) {
     const char* nl = (const char*)std::memchr(s, '\n', (size_t)(end - s));
@@ -484,6 +552,7 @@ static void wrapLines(FontId f, const char* t, float wrap, float scale, std::vec
   }
 }
 float textLines(ImDrawList* dl, FontId f, ImVec2 pos, ImU32 c, const char* t, float wrap, float lineH, float scale) {
+  std::string fit; if (fitWords(f, t, wrap, scale, fit)) t = fit.c_str();
   std::vector<std::pair<const char*, const char*>> L; wrapLines(f, t, wrap, scale, L);
   const float sz = sizeOf(f, scale), off = (lineH - sz) * 0.5f;
   for (size_t i = 0; i < L.size(); i++)
@@ -491,6 +560,7 @@ float textLines(ImDrawList* dl, FontId f, ImVec2 pos, ImU32 c, const char* t, fl
   return (float)L.size() * lineH;
 }
 ImVec2 textLinesSize(FontId f, const char* t, float wrap, float lineH, float scale) {
+  std::string fit; if (fitWords(f, t, wrap, scale, fit)) t = fit.c_str();
   std::vector<std::pair<const char*, const char*>> L; wrapLines(f, t, wrap, scale, L);
   const float sz = sizeOf(f, scale); float w = 0;
   for (auto& l : L) w = std::max(w, font(f)->CalcTextSizeA(sz, FLT_MAX, 0, l.first, l.second).x);
@@ -715,6 +785,23 @@ void glassPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float r) {
   dl->AddRectFilled(a, b, IM_COL32(8, 44, 96, 120), r);
   dl->AddRectFilledMultiColor(a + ImVec2(r, 1), ImVec2(b.x - r, a.y + (b.y - a.y) * 0.18f), IM_COL32(150, 215, 255, 26), IM_COL32(150, 215, 255, 26), IM_COL32(150, 215, 255, 0), IM_COL32(150, 215, 255, 0));
   glowRect(dl, a, b, r, IM_COL32(110, 215, 255, 210), std::max(1.f, 1.1f * z), 3.f * z);
+}
+void glassTip(const char* t, ImVec2 a, ImVec2 b) {
+  const float z = Z(), pad = 6 * z, gap = 5 * z;
+  ImVec2 lo(0, 0), hi = ImGui::GetIO().DisplaySize;
+  { ImVec2 sa, sb; if (lastSpreadRect(sa, sb)) { lo = sa; hi = sb; } }
+  const float m = 4 * z, maxW = std::max(40 * z, hi.x - lo.x - 2 * m - 2 * pad);
+  const ImVec2 ts = textSize(F_MID, t, maxW);
+  const ImVec2 sz(ts.x + 2 * pad, ts.y + 2 * pad);
+  ImVec2 p(std::round((a.x + b.x - sz.x) * 0.5f), b.y + gap);
+  if (p.y + sz.y > hi.y - m) p.y = a.y - gap - sz.y;   // (no room under it: over it)
+  if (p.y < lo.y + m) p.y = std::max(lo.y + m, b.y + gap);   // (nor over it: as low as it can be, inside)
+  p.x = std::clamp(p.x, lo.x + m, std::max(lo.x + m, hi.x - m - sz.x));
+  p.y = std::clamp(p.y, lo.y + m, std::max(lo.y + m, hi.y - m - sz.y));
+  ImDrawList* fg = ImGui::GetForegroundDrawList();
+  fg->AddRectFilled(p, p + sz, IM_COL32(4, 22, 52, 236), 5 * z);
+  glowRect(fg, p, p + sz, 5 * z, IM_COL32(120, 220, 255, 220), std::max(1.f, z), 2.f * z);
+  text(fg, F_MID, p + ImVec2(pad, pad), IM_COL32(232, 244, 255, 255), t, maxW);
 }
 void glassKey(ImDrawList* dl, ImVec2 a, ImVec2 b, bool on, bool hot, float r) {
   const float z = Z(); if (r < 0) r = 4 * z;

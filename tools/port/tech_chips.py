@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""tools/port/tech_chips.py — the suit's active tech as items (sim/tech.h): five tech chips, fitted in the tablet's Tech tab
+"""tools/port/tech_chips.py — the suit's active tech as items (sim/tech.h): six tech chips, fitted in the tablet's Tech tab
 (head, body or legs), made at the ship's fabricator once the hull is mended and sold at the waystation's terminal. Their
 pictures are painted here in the DokuQuest Base pack's hand: the chip's steel case from the pack's iron ingot (its own
 ramp, outline and glints), gold contacts from its gold ingot, and a lens of the pack's gem in the tech's colour with a
@@ -26,6 +26,9 @@ CHIPS = [
  ('tech_double_jump', 'Double Jump Tech', 'legs', 'amethyst_shard', 'chevrons',
   {'shape': ['ISI', 'FCF', 'ISI'], 'key': {'I': 'iron_ingot', 'S': 'slime_ball', 'F': 'feather', 'C': 'circuit_board'}}, 44,
   'Legs tech: one more jump in the air (the jump button again while you are airborne).'),
+ ('tech_leap_jets', 'Leap Jets Tech', 'legs', 'echo_shard', 'leap',
+  {'shape': ['IFI', 'MCM', 'IFI'], 'key': {'I': 'iron_ingot', 'F': 'feather', 'M': 'magma_cream', 'C': 'logic_core'}}, 48,
+  'Legs tech: with a jetpack on, jump again just after you leave the ground and its jets throw you into a long, low leap ahead.'),
 ]
 
 BASE = 'resourcepacks/DokuQuest Base/assets/minecraft/textures/item'
@@ -98,8 +101,10 @@ def paint(d, key, gem, mark):
         'swirl':    [(13, 19), (14, 18), (15, 18), (16, 18), (17, 19), (18, 20), (17, 21), (16, 22), (15, 22), (14, 21), (14, 20), (15, 20)],
         'flame':    [(15, 18), (14, 19), (16, 19), (14, 20), (16, 20), (13, 21), (17, 21), (14, 22), (15, 22), (16, 22), (15, 20)],
         'chevrons': [(12, 20), (13, 19), (14, 18), (15, 19), (16, 20), (12, 22), (13, 21), (14, 20), (15, 21), (16, 22)],
+        'leap':     [(11, 22), (11, 21), (12, 20), (13, 19), (14, 18), (15, 18), (16, 18), (17, 19), (18, 20), (19, 21), (19, 22), (18, 22), (20, 21)],
     }
-    for x, y in M[mark]: put(x + 1 if mark in ("rings", "chevrons") else x, y + 1, ink)
+    # (a mark of its own: a list of texels, as tools/port/space_flight.py's pack tech give)
+    for x, y in (M[mark] if isinstance(mark, str) else mark): put(x + 1 if mark in ("rings", "chevrons") else x, y + 1, ink)
     out = d / 'textures/item' / (key + '.png')
     out.parent.mkdir(parents=True, exist_ok=True)
     im.save(out)

@@ -538,9 +538,22 @@ bool Paged::rowBegin(const char* label, const char* tip, float ctrlU, bool isDef
   const bool rowHot = winHot && ImGui::IsMouseHoveringRect(ImVec2(x, p.y + 2 * U), ImVec2(right, p.y + 22 * U));
   const bool labelHot = winHot && ImGui::IsMouseHoveringRect(ImVec2(x, p.y + 2 * U), ImVec2(ctrlPos.x - 20 * U, p.y + 22 * U));
   ImVec2 ts = textSize(F_MID, label);
-  std::string lb = ellipsize(F_MID, label, std::max(20 * U, ctrlPos.x - x - 28 * U));
-  float lw = textSize(F_MID, lb.c_str()).x;
-  shadowText(dl, F_MID, ImVec2(x, std::round(p.y + 12 * U - ts.y * 0.5f)), rowHot ? C_HOT : C_WHITE, lb.c_str());
+  const float room = std::max(20 * U, ctrlPos.x - x - 28 * U);
+  std::string lb;
+  float lw;
+  const float lineH = ts.y;
+  const ImVec2 two = textLinesSize(F_MID, label, room, lineH);
+  if (ts.x > room && two.y <= 2 * lineH + 0.5f && 2 * lineH <= 22 * U) {   // (a long name on a narrow page: two lines in the row, no word broken)
+    const float y0 = std::round(p.y + 12 * U - lineH);
+    const float o = std::max(1.f, std::round(1.5f * Z()));
+    textLines(dl, F_MID, ImVec2(x + o, y0 + o), shadowOf(rowHot ? C_HOT : C_WHITE), label, room, lineH);
+    textLines(dl, F_MID, ImVec2(x, y0), rowHot ? C_HOT : C_WHITE, label, room, lineH);
+    lw = two.x;
+  } else {
+    lb = ellipsize(F_MID, label, room);
+    lw = textSize(F_MID, lb.c_str()).x;
+    shadowText(dl, F_MID, ImVec2(x, std::round(p.y + 12 * U - ts.y * 0.5f)), rowHot ? C_HOT : C_WHITE, lb.c_str());
+  }
   float lineEnd = ctrlPos.x - 8 * U - (isDefault ? 0 : 20 * U);
   if (lineEnd > x + lw + 8 * U) dl->AddRectFilled(ImVec2(x + lw + 8 * U, p.y + 12 * U), ImVec2(lineEnd, p.y + 12 * U + std::max(1.f, U * 0.5f)), C_LINE);
   if (labelHot && tip && *tip) { tipText = tip; tipAtMouse = true; }

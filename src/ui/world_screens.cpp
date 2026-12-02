@@ -512,6 +512,11 @@ bool worldScreenOpen(App& a, const std::string& kind, const ivec3* pos, const st
     engage(a, site, app, kind == "keys" || !a.input.usingPad());
     return true;
   }
+  if (kind == "fabricator" && pos) {   // its holo over the bed: the recipes, PRINT
+    std::vector<Site> S; sitesOf(s.world(), *pos, S);
+    for (const Site& si : S) if (si.kind == SiteKind::Fab) { engage(a, si, 0, false); return true; }
+    return false;
+  }
   if (kind == "nav") {   // the helm's big screen, before the seat
     if (!nearestSite(s, eye, 3, SiteKind::HelmNav, site)) return false;
     engage(a, site, 0, false);
@@ -559,6 +564,30 @@ bool worldScreenLookAt(GameSession& s, ivec3 pos, int idx, vec2 uv) {
     return true;
   }
   return false;
+}
+
+int worldScreensFitCheck(GameSession& s, std::string& report) {
+  int bad = 0, apps = 0, lines = 0;
+  for (const ivec3& p : G().near) {
+    std::vector<Site> S; sitesOf(s.world(), p, S);
+    for (const Site& site : S) {
+      const int n = (int)siteApps(site.kind).size();
+      for (int a = 0; a < n; a++) {
+        ScreenState st = stateOf(site); st.app = a; st.typing = false;
+        const TouchUi ui = pass(s, site, st, vec2(-1), false);
+        apps++;
+        for (const auto& t : ui.texts) {
+          lines++;
+          if (t.lo.x < 0 || t.lo.y < 0 || t.hi.x > site.px.x + 0.5f || t.hi.y > site.px.y + 0.5f) {
+            bad++;
+            report += std::string(" [") + siteKindName(site.kind) + " " + appName(siteApps(site.kind)[(size_t)a]) + ": '" + t.t + "']";
+          }
+        }
+      }
+    }
+  }
+  report = std::to_string(apps) + " apps, " + std::to_string(lines) + " lines" + report;
+  return bad;
 }
 
 std::vector<ScreenPaintJob> worldScreensJobs() {

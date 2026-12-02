@@ -58,7 +58,7 @@ static void onScreenOpen(App& a, const json& args) {
   std::function<std::unique_ptr<Screen>()> make;
   // the ship's computer and its keyboard, the helm's charts, the waystation's stalls and board: used on their own screens
   // where they stand (ui/world_screens.h); the old menus when there's no screen there (or Options says so)
-  if (kind == "computer" || kind == "keys" || kind == "nav" || kind == "trade" || kind == "jobs") {
+  if (kind == "computer" || kind == "keys" || kind == "nav" || kind == "trade" || kind == "jobs" || kind == "fabricator") {
     const std::string stall = kind == "trade" ? o.value("stall", std::string("terminal")) : std::string();
     if (worldScreenOpen(a, kind, io.hasPos ? &io.pos : nullptr, stall)) return;
   }
@@ -74,6 +74,7 @@ static void onScreenOpen(App& a, const json& args) {
       io.entTitle = "Party Chest";   // (its pos kept: the lid lifts)
     }
   }
+  else if (kind == "fabricator") { io.mode = "table"; }   // (the screens off: the fabricator's making as the old table screen)
   else if (kind == "table") {
     io.mode = "table";
     if (io.hasPos && a.settings.extra.value("cinematicStations", true) && !o.value("classic", false)) { ivec3 p = io.pos; make = [p] { return makeCinematicTableScreen(p); }; }   // ui/cinematic_table.cpp
@@ -481,7 +482,8 @@ static void glassTabs(App& a, const std::string& current, ImVec2 o, ImVec2 b) {
     drawIcon(dl, tabIcon(v[i].key), ImVec2(std::round(x + (w - is) * 0.5f), std::round(y + (h - is) * 0.5f)), is, off ? 0.35f : on || hot ? 1.f : 0.8f);
     if (on) { curName = v[i].name; dl->AddRectFilled(ImVec2(x + w * 0.3f, y + h + 1.2f * k), ImVec2(x + w * 0.7f, y + h + 1.9f * k), IM_COL32(255, 206, 110, 230)); }
     if (hot && ImGui::IsMouseClicked(0)) g_tabClick = (int)i;
-    if (hot && !bookUiScreenTip(v[i].name)) ui::setTooltip("%s", v[i].name.c_str());
+    if (hot && !bookUiScreenTip(v[i].name)) glassTip(v[i].name.c_str(), ImVec2(x - skew, y), ImVec2(x + w + skew, y + h + 2.f * k));   // (under the row of tabs, never over it)
+    bookUiNoteRect("tab", (int)i, ImVec2(x, y), ImVec2(x + w, y + h));
     x += w + gap;
   }
   // LB / RB (Q / E) at the ends

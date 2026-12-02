@@ -473,8 +473,7 @@ public:
     BookState& B = book();
     const float z = Z(), W = (float)a.width, H = (float)a.height;
     setBookTheme(a.settings.extra.value("bookDark", true));
-    float k = std::min({(H - 110 * z) / BOOK_H, (W - 170 * z) / BOOK_W, 4.6f * z});
-    k = std::max(1.f, std::floor(k * 4) / 4);
+    const float k = bookSpreadScale(W, H, 110, 170, 4.6f);
     is = std::floor(BOOK_TW * k / 9.1f);
     if (!bookUiDrawing()) ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2(W, H), IM_COL32(4, 3, 2, 153));
     ImGui::SetNextWindowPos(ImVec2(0, 0)); ImGui::SetNextWindowSize(ImVec2(W, H));
@@ -482,7 +481,7 @@ public:
     ImGui::Begin("##inventory", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoBringToFrontOnFocus);
     ImDrawList* dl = ImGui::GetWindowDrawList();
     hits.clear();
-    const ImVec2 org(std::round((W - BOOK_W * k) * 0.5f), std::round(std::max(44 * z, (H - BOOK_H * k) * 0.5f - 4 * z)));
+    const ImVec2 org = bookSpreadOrigin(W, H, k, 4);
     panelA = org; panelB = org + ImVec2(BOOK_W * k, BOOK_H * k);
     dropShadow(dl, panelA, panelB, 6 * z, 22 * z, 0.55f);
     // creative: the bookmarks (tabs) — "your inventory", then the catalogue's; half down each edge of the book

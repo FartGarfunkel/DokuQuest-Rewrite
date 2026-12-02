@@ -33,6 +33,13 @@ inline float px(float cssPx) { return cssPx * Z(); }
 void beginFrame(App& a);           // fonts at the current zoom (rebuilds the atlas when it changes), pad → ImGui nav
 void feedNav(App& a);              // the active input source's controller(s) -> ImGui nav keys (current ImGui context)
 float baseZoom();                  // interface zoom of the whole window (Z() while a split-screen viewport shrinks it)
+float guiScaleRelative(const App& a);   // Options → GUI Scale against Auto for this window (1 at Auto; 1.5 at 150% where Auto is 100%)
+// the tablet's pages (ui/book_ui.cpp): their zoom for a picture of the glass W x H window pixels. Auto: the page as tall as
+// TABLET_DESIGN_H design pixels; GUI Scale's steps scale that; Text Size grows the writing. Never so large that the pages'
+// writing has less than TABLET_FIT_W x TABLET_FIT_H to lay out in (the size every page is laid out for), never so small the
+// body writing is under TABLET_MIN_TEXT_PX.
+constexpr float TABLET_DESIGN_H = 920.f, TABLET_FIT_H = 600.f, TABLET_MIN_TEXT_PX = 12.f;   // (heights of the glass: the spread)
+float tabletZoom(float W, float H, float guiRel, float textK);
 void localZoom(float k);           // split screen: scale the interface for a smaller viewport (1 = normal); call before NewFrame, undo with localZoom(1)
 void init(App& a);                 // style, sprites; after App::initImGui
 bool navVisible();                 // keyboard / controller focus is being shown
@@ -104,6 +111,9 @@ bool onGlass();   // drawing on the tablet's glass right now (its screens: ui/bo
 // the tablet's glass pieces: a panel (a deeper pane of glass with a glowing cyan edge) and a key (a button, a tab, a tick
 // box: lit when on, brighter under the pointer)
 void glassPanel(ImDrawList* dl, ImVec2 a, ImVec2 b, float rounding = -1);
+// a tooltip on the tablet's glass for the thing at [a, b]: under it (over it with no room below), never over it, all of
+// it on the glass, on top of everything (the foreground)
+void glassTip(const char* text, ImVec2 a, ImVec2 b);
 void glassKey(ImDrawList* dl, ImVec2 a, ImVec2 b, bool on, bool hot, float rounding = -1);
 constexpr ImU32 GLASS_TEXT = IM_COL32(232, 244, 255, 255), GLASS_DIM = IM_COL32(165, 200, 230, 255), GLASS_CYAN = IM_COL32(120, 240, 255, 255),
   GLASS_EDGE = IM_COL32(110, 210, 255, 200), GLASS_FIELD = IM_COL32(6, 34, 76, 170);
@@ -126,6 +136,9 @@ void bevel(ImDrawList* dl, ImVec2 a, ImVec2 b, ImU32 tl, ImU32 br, float w);   /
 // radial-gradient(ellipse at c, transparent inner, colour at radius) — and solid beyond, to the screen edge
 void radialVignette(ImDrawList* dl, ImVec2 c, ImVec2 radius, float inner, ImU32 outer, float reach = 3);
 std::string ellipsize(FontId f, const std::string& s, float maxW);
+std::string ellipsizeFront(FontId f, const std::string& s, float maxW);   // (the end kept: a folder's path)
+float buttonWidth(const char* label, bool tiny = false);   // button()'s own width for a label
+void flowLine(float nextW, float maxX);   // before an item nextW wide: beside the last one if it fits before maxX (screen x), else under it
 // the face of a .btn (gradient, inset shadows, 2px border inside the box) for rows that lay out their own label
 void btnFace(ImDrawList* dl, ImVec2 a, ImVec2 b, bool hot, bool held = false, float alpha = 1);
 // box-shadow: 0 offY blur rgba(0,0,0,alpha) under the box a..b (stacked translucent rects, so the edge fades)
