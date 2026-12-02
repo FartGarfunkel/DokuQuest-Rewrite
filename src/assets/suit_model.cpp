@@ -31,7 +31,7 @@ const Look LOOKS[] = {
 };
 const Look* lookOf(const std::string& k) { for (const Look& L : LOOKS) if (k == L.key) return &L; return nullptr; }
 
-struct Paints { int shell, shellD, accent, dark, metal, glass, streak, glowA, glowB, glowC, lamp, rubber; };
+struct Paints { int shell, shellD, accent, dark, metal, glass, streak, glowA, glowB, glowC, lamp, rubber, pad; };
 Paints paintsFor(Kit& K, const Look& L, const TileSet& ts) {
   auto tile = [&](const char* const n[2], u32 c, vec4 rect, float k) {
     for (int i = 0; i < 2; i++) { auto it = ts.index.find(n[i]); if (it != ts.index.end()) return K.paint(tileP(it->second, rect, k)); }
@@ -51,6 +51,8 @@ Paints paintsFor(Kit& K, const Look& L, const TileSet& ts) {
   P.glowB = K.paint(glowP(RGB(255, 180, 70)));    // amber: air
   P.glowC = K.paint(glowP(RGB(255, 70, 60)));     // red: warning
   P.lamp = K.paint(glowP(RGB(255, 244, 210)));
+  // the helmet's inside: quilted padding, darker than anything outside (the pack's grey wool, in shadow)
+  { static const char* const pad[2] = {"gray_wool", "black_wool"}; P.pad = tile(pad, RGB(58, 60, 66), vec4(0, 0, 6, 6), 0.62f); }
   return P;
 }
 
@@ -72,6 +74,27 @@ void bowl(Kit& K, const std::vector<vec3>& rings, int n, const std::function<int
     const int r = (int)rings.size() - 1;
     const vec3 top(0, rings[(size_t)r].x + 0.6f, 0);
     for (int i = 0; i < n; i++) K.quad(at(r, i), at(r, i + 1), top, top, pick(i, r), vec3(0, 1, 0), vec2(0, 1), vec2(1, 1), vec2(0.5f, 0), vec2(0.5f, 0));
+  }
+}
+// the same band of panels seen from inside: each facing in (pick < 0: left open)
+void bowlInside(Kit& K, const std::vector<vec3>& rings, int n, const std::function<int(int, int)>& pick, bool tip) {
+  auto at = [&](int r, int j) {
+    const float a = -PI / 2 + ((float)j - 0.5f) * TAU / n;
+    return vec3(std::cos(a) * rings[(size_t)r].y, rings[(size_t)r].x, std::sin(a) * rings[(size_t)r].z);
+  };
+  for (int r = 0; r + 1 < (int)rings.size(); r++) {
+    const vec3 mid(0, (rings[(size_t)r].x + rings[(size_t)r + 1].x) * 0.5f, 0);
+    for (int i = 0; i < n; i++) {
+      const int pt = pick(i, r);
+      if (pt < 0) continue;
+      const vec3 a = at(r, i), b = at(r, i + 1), c = at(r + 1, i + 1), d = at(r + 1, i);
+      K.quad(a, b, c, d, pt, mid - (a + b + c + d) * 0.25f, vec2(0, 1), vec2(1, 1), vec2(1, 0), vec2(0, 0));
+    }
+  }
+  if (tip) {
+    const int r = (int)rings.size() - 1;
+    const vec3 top(0, rings[(size_t)r].x + 0.45f, 0);
+    for (int i = 0; i < n; i++) if (const int pt = pick(i, r); pt >= 0) K.quad(at(r, i), at(r, i + 1), top, top, pt, vec3(0, -1, 0), vec2(0, 1), vec2(1, 1), vec2(0.5f, 0), vec2(0.5f, 0));
   }
 }
 // a ring (a band with an inside and a top) round the y axis: from y0 to y1, its outside rx, rz and its inside thinner by t
@@ -113,6 +136,16 @@ void helmet(Kit& K, const Paints& P) {
     if (band == 0) return P.dark;                                          // the seal ring at the neck
     return band >= 4 ? P.shell : P.shellD;
   }, true);
+  // its inside: padding behind and round the head, facing in, a little within the shell (the bowl's own faces only face
+  // out: through the visor the world showed through the helmet's back); the visor's glass has no lining
+  {
+    std::vector<vec3> In = R;
+    for (auto& r : In) { r.y = std::max(0.2f, r.y - 0.3f); r.z = std::max(0.2f, r.z - 0.3f); }
+    bowlInside(K, In, n, [&](int i, int band) {
+      const bool front = i == 0 || i == 1 || i == n - 1;
+      return front && band >= 1 && band <= 3 ? -1 : P.pad;
+    }, true);
+  }
   // a reflection streak across the glass, standing just off it
   {
     const float a0 = PI * 1.5f - 0.5f, a1 = PI * 1.5f - 0.2f;   // (high on the visor, to one side: it shouldn't cross the eyes)

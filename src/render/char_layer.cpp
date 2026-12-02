@@ -908,6 +908,28 @@ bool giveCreationClothes(Player& p) {
   return true;
 }
 
+// a sealed suit's gloves on a skin: both arms in the glove's colour, their ends too, the outer layer there cleared (under
+// the suit's sleeves it isn't seen; one colour down the arm means the body finds no cuff at the wrist through the sleeve,
+// only a slim gloved hand)
+static void paintGloves(SkinImage& im, u32 rgba) {
+  auto put = [&](int x, int y, u32 c) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; u8* q = im.at(x, y); q[0] = c & 255; q[1] = (c >> 8) & 255; q[2] = (c >> 16) & 255; q[3] = 255; };
+  auto clear = [&](int x, int y) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; im.at(x, y)[3] = 0; };
+  const int w = im.slim ? 3 : 4;
+  for (int y = 20; y < 32; y++) for (int x = 40; x < 40 + 2 * (4 + w); x++) { put(x, y, rgba); if (!im.legacy) clear(x, y + 16); }   // the right arm
+  for (int x = 44; x < 44 + 2 * w; x++) for (int y = 16; y < 20; y++) put(x, y, rgba);                                                 // its ends
+  if (!im.legacy) {
+    for (int y = 52; y < 64; y++) for (int x = 32; x < 32 + 2 * (4 + w); x++) { put(x, y, rgba); clear(x + 16, y); }                  // the left arm
+    for (int x = 36; x < 36 + 2 * w; x++) for (int y = 48; y < 52; y++) put(x, y, rgba);
+  }
+}
+// the gloves of the suit a player wears (its suit piece's look: assets/suit_armour.cpp), 0 for none
+static u32 suitGloveOf(const Player& p) {
+  if (hidden(p, 7) || p.suit.size() < 2 || p.suit[1].empty()) return 0;
+  const ItemDef* d = reg().item(p.suit[1].id);
+  if (!d || !d->props.contains("suit") || !d->props["suit"].is_object()) return 0;
+  return suitGloveColour(d->props["suit"].value("look", std::string()));
+}
+
 std::shared_ptr<const CharacterSpec> playerSpec(const Player& p) {
   auto base = resolveCharacter(p.skin);
   WornSet w = wornSetOf(p);
@@ -915,15 +937,19 @@ std::shared_ptr<const CharacterSpec> playerSpec(const Player& p) {
   for (auto& g : w.clothes) any |= !g.empty();
   // never handed their clothes (a guest whose clothes live in the host's world): the clothes the character was made in
   if (!any && !p.clothesSet && base->baseBody) { w.clothes = base->creation; for (auto& g : w.clothes) any |= !g.empty(); }
-  if (!any) return base;
-  u64 key = base->hash * 1099511628211ull ^ garmentsHash(w.clothes);
+  // suited: the suit's gloves on the hands, here, so every view of them draws them (the hand view's arm, the tablet and the
+  // stations held, a limb on guard, the body in first and third person)
+  const u32 glove = suitGloveOf(p);
+  if (!any && !glove) return base;
+  u64 key = (base->hash * 1099511628211ull ^ garmentsHash(w.clothes)) * 31 + glove;
   for (int i = 0; i < 4; i++) key = key * 31 + (w.armour[(size_t)i] ? 1 : 0);
   for (int i = 0; i < 3; i++) key = key * 31 + (w.suit[(size_t)i] ? 1 : 0);
   static std::map<u64, std::shared_ptr<const CharacterSpec>> cache;
   if (auto it = cache.find(key); it != cache.end()) return it->second;
   if (cache.size() > 48) cache.clear();
   auto d = std::make_shared<CharacterSpec>(*base);
-  dressSkin(d->skin, w.clothes, &w);
+  if (any) dressSkin(d->skin, w.clothes, &w);
+  if (glove) { paintGloves(d->skin, glove); d->gloved = glove; }
   d->hash = d->skin.hash() ^ (d->body.hash() * 31) ^ std::hash<std::string>()(d->cape) ^ 0x636c6f74686573ull;
   cache[key] = d;
   return d;
@@ -1314,18 +1340,8 @@ static const CharacterSpec& glovedSpec(const CharacterSpec& spec, u32 rgba) {
   if (auto it = cache.find(key); it != cache.end()) return *it->second;
   if (cache.size() > 32) cache.clear();
   auto s = std::make_unique<CharacterSpec>(spec);
-  SkinImage& im = s->skin;
-  auto put = [&](int x, int y, u32 c) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; u8* q = im.at(x, y); q[0] = c & 255; q[1] = (c >> 8) & 255; q[2] = (c >> 16) & 255; q[3] = 255; };
-  auto clear = [&](int x, int y) { if (x < 0 || y < 0 || x >= 64 || y >= 64) return; im.at(x, y)[3] = 0; };
-  // the whole of each arm in the glove's colour (under the suit's sleeves it isn't seen; one colour down the arm means the
-  // body finds no cuff to stand out at the wrist through the sleeve, only a slim gloved hand)
-  const int w = im.slim ? 3 : 4;
-  for (int y = 20; y < 32; y++) for (int x = 40; x < 40 + 2 * (4 + w); x++) { put(x, y, rgba); if (!im.legacy) clear(x, y + 16); }   // the right arm
-  for (int x = 44; x < 44 + 2 * w; x++) for (int y = 16; y < 20; y++) put(x, y, rgba);                                                 // its ends
-  if (!im.legacy) {
-    for (int y = 52; y < 64; y++) for (int x = 32; x < 32 + 2 * (4 + w); x++) { put(x, y, rgba); clear(x + 16, y); }                  // the left arm
-    for (int x = 36; x < 36 + 2 * w; x++) for (int y = 48; y < 52; y++) put(x, y, rgba);
-  }
+  paintGloves(s->skin, rgba);
+  s->gloved = rgba;
   s->hash = spec.hash ^ (0x9e3779b97f4a7c15ull * ((u64)rgba + 1));
   return *cache.emplace(key, std::move(s)).first->second;
 }
@@ -1335,7 +1351,7 @@ void drawCharacter(const CharacterSpec& spec0, const CharPose& ps, const CharWea
   VoxelRenderer& VR = voxelRenderer();
   const TileSet& ts = app().tiles;
   const u32 glove = !wear.armor[1].empty() ? suitGloveColour(armorMatOf(wear.armor[1])) : 0u;   // (a sealed suit: gloved hands)
-  const CharacterSpec& spec = glove ? glovedSpec(spec0, glove) : spec0;
+  const CharacterSpec& spec = glove && spec0.gloved != glove ? glovedSpec(spec0, glove) : spec0;   // (a player's own look has them already: playerSpec)
   const CharModel& M = charModel(spec);
   const GearLook* L = M.look ? &*M.look : nullptr;
   const VoxelLight light = o.light; const vec4 tint = o.tint; const bool fp = o.fp;
@@ -1839,12 +1855,22 @@ void drawFirstPersonSleeve(const mat4& arm, VoxelLight light) {
   App& a = app();
   if (!a.session || !a.session->player) return;
   Player& p = *a.session->player;
-  if (p.armor.size() < 2 || p.armor[1].empty() || hidden(p, 1) || !reg().item(p.armor[1].id)) return;
+  // suited: the suit's own sleeve and its cuff over the gloved hand (as the body has them), whatever armour is under it
+  std::string suitLook;
+  if (!hidden(p, 7) && p.suit.size() > 1 && !p.suit[1].empty()) if (const ItemDef* sd = reg().item(p.suit[1].id); sd && sd->props.contains("suit") && sd->props["suit"].is_object())
+    suitLook = sd->props["suit"].value("look", std::string());
+  if (suitLook.empty() && (p.armor.size() < 2 || p.armor[1].empty() || hidden(p, 1) || !reg().item(p.armor[1].id))) return;
   auto spec = playerSpec(p);
   const CharModel& M = charModel(*spec);
   std::string dye;
-  if (p.armor[1].tag.is_object() && p.armor[1].tag.contains("col") && p.armor[1].tag["col"].is_string()) { std::string c = p.armor[1].tag["col"]; dye = c.size() == 7 ? c.substr(1) : ""; }
-  const ArmorSet& A = armorMeshes(partArmorWornLook(p.armor[1]), dye, 1, M.slim, M.look.has_value(), a.tiles, armourFitOf(M));   // (the low-poly look: the body arm's own sleeve)
+  if (suitLook.empty() && p.armor[1].tag.is_object() && p.armor[1].tag.contains("col") && p.armor[1].tag["col"].is_string()) { std::string c = p.armor[1].tag["col"]; dye = c.size() == 7 ? c.substr(1) : ""; }
+  const ArmorSet& A = armorMeshes(suitLook.empty() ? partArmorWornLook(p.armor[1]) : suitLook + "_chestplate", dye, 1, M.slim, M.look.has_value(), a.tiles, armourFitOf(M));   // (the low-poly look: the body arm's own sleeve)
+  if (!suitLook.empty()) for (const char* pc : {"cuff", "elbow"}) if (const VoxelModel* im = suitPiece(suitLook, pc, M.aw, a.tiles)) {   // (the suit's hard parts on the forearm)
+    const vec3 pv = M.pivot[CP_ARMR_D];
+    mat4 m = glm::translate(arm, vec3(0, (pv.y - 12) / 16.f - 0.34375f, 0));
+    m = glm::scale(m, vec3(1 / 16.f));
+    voxelRenderer().draw(im->gl, m * im->matrix(), light);
+  }
   // the first-person arm model (assets/char_model skinArmModel): 1/16 block a skin pixel, the hand's end at y -0.34375,
   // centred on the arm in x and z; the skin's right arm runs from y 12 (hand) to 24 (shoulder) about x = pivot.x
   using PP = std::pair<const char*, int>;
