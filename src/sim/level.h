@@ -90,6 +90,8 @@ public:
 
   World& world(int realm = REALM_MAIN);
   World* worldIfOpen(int realm) const { auto it = realms.find(realm); return it == realms.end() ? nullptr : it->second.get(); }
+  // a realm shut and let go (a visiting ship gone with its owner: sim/visitor_ships.h); wipe: its folder on disk removed too
+  void closeRealm(int realm, bool wipe);
   const std::map<int, std::unique_ptr<World>>& allRealms() const { return realms; }
 
   // entities

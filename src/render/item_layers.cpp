@@ -41,6 +41,7 @@
 #include <cstdio>
 
 namespace dq {
+void registerVisitorHullLayer();
 void registerSpacePlacesLayer();   // render/space_places_layer.cpp
 // a book's cover colour (0: not a book drawn as one): the plain book, the old books, written, being written, enchanted
 u32 bookCoverOf(const std::string& id) {
@@ -102,6 +103,7 @@ void registerItemLayers() {
   registerPropLayer();           // render/prop_layer.cpp: the low-poly props where their blocks stand
   registerSkinLayer();           // render/skin_layer.cpp: the low-poly skin of rooms walled with frame blocks
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
+  registerVisitorHullLayer();    // render/visitor_hull_layer.cpp: travellers' own ships in this world (sim/visitor_ships.h)
   registerShipOutsideLayer();    // render/ship_outside_layer.cpp: the world outside the flying ship, the ship's rooms from outside
   registerShipCombatLayer();     // render/ship_combat_layer.cpp: the ship's fight: raiders and bolts
   registerPackFlames();          // render/pack_flames.cpp: the flames out of a worn jetpack's or thruster pack's nozzles

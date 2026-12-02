@@ -14,6 +14,7 @@
 #include "common/noise.h"
 #include "sim/rules.h"
 #include "sim/crafting.h"
+#include "sim/visitor_ships.h"
 #include <map>
 
 namespace dq {
@@ -48,10 +49,15 @@ std::unique_ptr<Entity> createEntity(const std::string& type) {
 }
 
 // ---- level info ----
+// what a world keeps of its record: never a visiting traveller's ship (sim/visitor_ships.h: it leaves with its owner)
+static json dataToKeep(const json& d) {
+  if (!d.is_object() || !d.contains("visitors")) return d;
+  json k = d; k.erase("visitors"); return k;
+}
 json LevelInfo::toJson() const {
   return {{"name", name}, {"seed", seed}, {"seedText", seedText}, {"mode", mode}, {"difficulty", difficulty}, {"worldType", worldType},
           {"genVersion", genVersion}, {"layout", layout}, {"underDepth", underDepth}, {"time", time}, {"day", day}, {"created", created}, {"lastPlayed", lastPlayed},
-          {"spawn", {spawn.x, spawn.y, spawn.z}}, {"rules", rules}, {"data", data}, {"format", 1}, {"gameVersion", DQ_VERSION}};
+          {"spawn", {spawn.x, spawn.y, spawn.z}}, {"rules", rules}, {"data", dataToKeep(data)}, {"format", 1}, {"gameVersion", DQ_VERSION}};
 }
 void LevelInfo::fromJson(const json& j) {
   name = j.value("name", name); seed = j.value("seed", 0); seedText = j.value("seedText", ""); mode = j.value("mode", mode);
@@ -176,6 +182,10 @@ World& Level::world(int realm) {
   }
   o.worldType = realm == REALM_POCKET ? "pocket" : realm == REALM_HIS ? "realm" : realm == REALM_DRIFT ? "drift" : realm == REALM_SHIP ? "ship" : info.worldType;
   if (realm == REALM_SHIP) o.extra = json{{"shipDesign", shipDesignOf(*this)}};   // (the ship's design: gen/ship_designs.cpp)
+  if (isVisitorRealm(realm)) {   // a traveller's ship's rooms (sim/visitor_ships.h): its design, its changed chunks laid in by the host
+    const std::string d = visitorDesignOfRealm(info.data, realm);
+    o.worldType = "ship"; o.extra = json{{"shipDesign", d.empty() ? std::string("custom") : d}};
+  }
   if (isStationRealm(realm)) o.worldType = "station";   // (the waystation, or a far star's station: gen/station_realm.cpp)
   if (const SpacePlace* dp = isDerelictRealm(realm) ? spacePlace(derelictKey(derelictSystemOfRealm(realm)), (i32)info.seed) : nullptr) {   // (a derelict freighter's rooms: gen/derelict_realm.h)
     o.worldType = "derelict"; o.extra = json{{"seed", std::to_string(dp->seed)}, {"layout", dp->layout}};
@@ -314,9 +324,21 @@ void Level::save(bool all) {
   for (auto& s : systems) s->save(*this);
   writeJson(folder / "level.json", info.toJson());
   json ej = json::array();
-  for (auto& e : ents) if (!e->removed && !e->isPlayer() && (e->persistent || e->type != "item")) ej.push_back(e->save());
+  for (auto& e : ents) if (!e->removed && !e->isPlayer() && (e->persistent || e->type != "item") && !isVisitorRealm(e->realm)) ej.push_back(e->save());   // (a visiting ship's things leave with it)
   writeJson(folder / "entities.json", ej, false);
-  for (auto& [r, w] : realms) w->saveDirty(all);
+  for (auto& [r, w] : realms) if (!isVisitorRealm(r)) w->saveDirty(all);   // (a visiting ship is never this world's to keep)
+}
+
+void Level::closeRealm(int realm, bool wipe) {
+  auto it = realms.find(realm);
+  fs::path dir = folder / ("realm" + std::to_string(realm));
+  if (it != realms.end()) {
+    it->second->systems.clear();
+    it->second->unloadAll(false);
+    realms.erase(it);
+  }
+  for (auto& e : ents) if (!e->removed && !e->isPlayer() && e->realm == realm) e->removed = true;
+  if (wipe) { std::error_code ec; fs::remove_all(dir, ec); }
 }
 
 void Level::close() {

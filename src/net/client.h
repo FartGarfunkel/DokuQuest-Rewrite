@@ -8,9 +8,11 @@
 #include "net/tcp_relay.h"
 #include "sim/level.h"
 #include "sim/player.h"
+#include "sim/traveller.h"
 #include <unordered_map>
 #include <unordered_set>
 #include <deque>
+#include <set>
 
 namespace dq::net {
 
@@ -27,6 +29,7 @@ struct JoinOptions {
                              // UDP when both do: net/tcp_relay.h); <0 never
   bool tcpOnly = false;      // straight over TCP (tests)
   bool testUdpLost = false;  // tests: the UDP attempt goes nowhere (a network that drops UDP from outside)
+  json traveller;            // our traveller (sim/traveller.h), offered to the host: a world that takes travellers takes us as it
 };
 
 class NetClient : public LevelNet {
@@ -72,8 +75,18 @@ public:
   int viewDistance = 8;
   void close(const std::string& why = "");   // leave politely (sends our latest bags)
 
+  // Travellers (sim/traveller.h): what the host took of the one we offered (Off: none: the old way, the host keeps our
+  // body), and the trip once it's opened (client/netplay.cpp: the home marked away): from then on this game keeps the
+  // traveller's file, written whenever what we carry changes and before it can reach the host
+  TravelMask travelMask() const { return tvMask; }
+  const json& travellerOffered() const { return opts.traveller; }
+  void startTrip(const json& t);
+  bool onTrip() const { return tripOn; }
+  void keepTraveller(bool force);
+  void testCrash();   // tests: the game gone at once, no goodbye and nothing more written (as a crash)
+
   // for tests and the debug overlay
-  struct Stats { u64 movesIn = 0, msgsIn = 0, msgsOut = 0, records = 0, sumsIn = 0, sums = 0, needs = 0, mismatches = 0, blocksIn = 0, blocksOut = 0; } stats;   // needs: asked again (a mismatch, or a chunk the host changed before it loaded here)
+  struct Stats { u64 movesIn = 0, msgsIn = 0, msgsOut = 0, records = 0, sumsIn = 0, sums = 0, needs = 0, mismatches = 0, blocksIn = 0, blocksOut = 0, travellerWrites = 0; } stats;   // needs: asked again (a mismatch, or a chunk the host changed before it loaded here)
   size_t sumsWaiting() const { return sums.size(); }
   Player* localPlayer() const { return me; }
 
@@ -122,6 +135,16 @@ private:
   NetClient* subFor(const Player& p) const;
   void updateSub(Level& level, double dt);
 
+  // the trip (see startTrip)
+  TravelMask tvMask = TravelMask::Off;
+  bool tripOn = false, tripShipDirty = false;
+  json trip, tripCarried;
+  std::string tripSig; double tripAt = -1e9;
+  int tripRealm = -1;
+  std::set<std::string> tripConfirmed;   // our ship's chunks as the host has them (a record came, or its checksum agreed)
+  static std::string tripChunkKey(int dim, int cx, int cz);
+  bool tripInZone(int cx, int cz);
+  json tripChunksNow();
   void handle(u8 ty, json& m);
   void onWelcome(json& m);
   void applyEntities(const json& m);

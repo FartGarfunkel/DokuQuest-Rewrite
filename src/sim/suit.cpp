@@ -1,5 +1,6 @@
 // sim/suit.cpp — see suit.h
 #include "sim/ship_fly.h"
+#include "sim/visitor_ships.h"
 #include "gen/derelict_realm.h"
 #include "gen/asteroids.h"
 #include "sim/suit.h"
@@ -92,7 +93,7 @@ PlaceAir realmAir(int realm) {
   if (isDerelictRealm(realm)) return PlaceAir::None;   // (a derelict freighter: its life support long dead, sim/derelict.h)
   if (const BodyCard* body = bodyOfRealm(realm))
     return body->air == "thin" ? PlaceAir::Thin : body->air == "none" ? PlaceAir::None : body->air == "poison" ? PlaceAir::Poison : PlaceAir::Breathable;
-  if (realm == REALM_SHIP || isStationRealm(realm)) return PlaceAir::None;   // (open space, outside their sealed rooms)
+  if (realm == REALM_SHIP || isStationRealm(realm) || isVisitorRealm(realm)) return PlaceAir::None;   // (open space, outside their sealed rooms; a traveller's own ship's too: sim/visitor_ships.h)
   return PlaceAir::Breathable;   // (the home world and its side realms)
 }
 
@@ -110,17 +111,19 @@ PlaceAir placeAir(Level& lv, const Player& p) {
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
   if (inSealedRoom(w, head)) return PlaceAir::Breathable;
   if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) return realmAir(X.realm); }
+  if (isVisitorRealm(p.realm)) { ShipXform X; if (visitorXform(lv, visitorOwnerOf(lv, p.realm), X)) return realmAir(X.realm); }
   return PlaceAir::None;
 }
 
 float placeGravity(Level& lv, const Player& p) {
   if (const BodyCard* body = bodyOfRealm(p.realm)) return body->gravity;
-  if (p.realm != REALM_SHIP && !isStationRealm(p.realm)) return 1.f;
+  if (p.realm != REALM_SHIP && !isStationRealm(p.realm) && !isVisitorRealm(p.realm)) return 1.f;
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
   if (inSealedRoom(w, head)) return 1.f;
   // the ship standing on a world or flying in its air (sim/ship_fly.h): out on its ramp or its hull, that world's pull
   if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }
+  if (isVisitorRealm(p.realm)) { ShipXform X; if (visitorXform(lv, visitorOwnerOf(lv, p.realm), X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }
   return 0.f;
 }
 
@@ -130,7 +133,7 @@ PlaceClimate placeClimate(Level& lv, const Player& p) {
     static const float cold = spacePlacesData().value("derelict", json::object()).value("cold", -60.f);
     c.temp = cold; c.harmless = false; return c;
   }
-  if (p.realm == REALM_SHIP || isStationRealm(p.realm)) {   // the ship (the waystation): warm in its sealed rooms; open space round the home world cold
+  if (p.realm == REALM_SHIP || isStationRealm(p.realm) || isVisitorRealm(p.realm)) {   // the ship (the waystation): warm in its sealed rooms; open space round the home world cold
     if (placeGravity(lv, p) > 0) return c;
     c.temp = -20; c.harmless = false; return c;
   }

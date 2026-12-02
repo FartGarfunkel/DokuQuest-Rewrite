@@ -531,6 +531,14 @@ add_executable(test_ship_hold tools/test_ship_hold.cpp)
 target_link_libraries(test_ship_hold PRIVATE dqcore)
 add_test(NAME ship_hold COMMAND test_ship_hold)
 add_dependencies(test_ship_hold dq_runtime_data)
+# Travellers (sim/traveller.h, sim/visitor_ships.h): the file's round trip and masks, a home marked away and taken back,
+# crash safety (atomic writes, a check-in cut short), the host's side (sanitized, keeps nothing), and over the network a
+# guest coming with their ship: it lands beside the host's, flown by its owner alone, others kept from changing it, the
+# file written ahead of what's sent, a crash and a clean leave both bringing exactly everything home. Run: build/test_traveller
+add_executable(test_traveller tools/test_traveller.cpp)
+target_link_libraries(test_traveller PRIVATE dqcore)
+add_test(NAME traveller COMMAND test_traveller)
+add_dependencies(test_traveller dq_runtime_data)
 add_executable(test_ship_net tools/test_ship_net.cpp)
 target_link_libraries(test_ship_net PRIVATE dqcore)
 add_test(NAME ship_net COMMAND test_ship_net)

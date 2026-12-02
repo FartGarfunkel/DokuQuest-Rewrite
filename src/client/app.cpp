@@ -1,3 +1,4 @@
+#include "sim/traveller.h"
 #include "assets/char_lowpoly.h"
 #include "assets/pack_models.h"
 #include "assets/local_models.h"
@@ -297,6 +298,7 @@ void App::setScreen(std::unique_ptr<Screen> s) { while (!screens.empty()) popScr
 
 bool App::openWorld(const fs::path& folder) {
   leaveWorld(false);
+  travellerReturnHome(folder);   // (a trip a crash left open: what went comes back first, sim/traveller.h)
   auto lv = Level::open(folder, pool.get(), &events);
   if (!lv) { toast("That world couldn't be opened", "bad"); return false; }
   session = std::make_unique<GameSession>(*this, std::move(lv));

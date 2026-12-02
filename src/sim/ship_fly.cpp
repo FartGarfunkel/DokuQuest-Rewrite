@@ -613,11 +613,15 @@ ShipPose shipPoseDrawn(Level& lv, double now) {
 }
 
 ShipFootprint shipFootprint(Level& lv) {
-  ShipFootprint fp;
-  const ShipLayout& L = shipLayoutOf(lv);
-  float ground = -1.95f; bool legs = false;
   ShipAssembly A;
-  if (shipAssemblyOf(lv, A)) for (const PlacedModule& m : A.mounts) if (m.def && m.def->kind == "legs") { const float g = m.params.value("ground", -1.95f); ground = legs ? std::min(ground, g) : g; legs = true; }
+  const bool has = shipAssemblyOf(lv, A);
+  return shipFootprintOf(shipLayoutOf(lv), has ? &A : nullptr);
+}
+
+ShipFootprint shipFootprintOf(const ShipLayout& L, const ShipAssembly* A) {
+  ShipFootprint fp;
+  float ground = -1.95f; bool legs = false;
+  if (A) for (const PlacedModule& m : A->mounts) if (m.def && m.def->kind == "legs") { const float g = m.params.value("ground", -1.95f); ground = legs ? std::min(ground, g) : g; legs = true; }
   const double base = bandBase();
   fp.anchor = dvec3((L.lo.x + L.hi.x + 1) * 0.5, base + SHIP_DECK_Y + ground, (L.lo.z + L.hi.z + 1) * 0.5);
   fp.lo = vec3(dvec3(L.lo.x, base + L.lo.y, L.lo.z) - fp.anchor);
