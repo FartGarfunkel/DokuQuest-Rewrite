@@ -39,10 +39,10 @@ int main(int argc, char** argv) {
   GroundFn flat = [&](double x, double z) {
     GroundSample g; g.known = !(holeAhead && x > 40); g.top = 600 + std::tan(slope) * z; g.water = water; return g;
   };
-  auto run = [&](ShipPose& s, HelmIn in, float secs, FlyEvents* all = nullptr, int fuel = 10) {
+  auto run = [&](ShipPose& s, HelmIn in, float secs, FlyEvents* all = nullptr, float launch = 200) {
     for (int i = 0; i < (int)std::lround(secs / dt); i++) {
-      FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1.f, fuel, dt, ev);
-      if (all) { all->tookOff |= ev.tookOff; all->landed |= ev.landed; all->landingStarted |= ev.landingStarted; all->exited |= ev.exited; all->held |= ev.held; all->dry |= ev.dry; all->cells += ev.cells; if (!ev.say.empty()) all->say = ev.say; }
+      FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1.f, launch - (all ? all->launch : 0.f), dt, ev);
+      if (all) { all->tookOff |= ev.tookOff; all->landed |= ev.landed; all->landingStarted |= ev.landingStarted; all->exited |= ev.exited; all->held |= ev.held; all->dry |= ev.dry; all->cells += ev.cells; all->launch += ev.launch; if (!ev.say.empty()) all->say = ev.say; }
       in.aimYaw = in.aimPitch = 0;   // (a look's turn is one step's)
     }
   };
@@ -55,12 +55,16 @@ int main(int argc, char** argv) {
     check(s.mode == FlyMode::Landed && s.p.y == 600 && s.gear == 1, "landed and left alone it stands on its legs");
     in.up = 1; ev = FlyEvents();
     run(s, in, 1.f, &ev);
-    check(ev.tookOff && ev.cells == 1 && s.phase == FlyPhase::Takeoff && s.p.y > 605 && s.p.y < 620, "lift held: it rises on its hover thrusters (" + f2(s.p.y - 600) + " up after 1 s), a fuel cell spent");
+    check(ev.tookOff && ev.launch == N.launch.cost && ev.cells == 0 && s.phase == FlyPhase::Takeoff && s.p.y > 605 && s.p.y < 620, "lift held: it rises on its launch thrusters (" + f2(s.p.y - 600) + " up after 1 s), 50 of their 200 charge spent, no fuel cell");
     run(s, HelmIn(), 1.1f, &ev);
     check(s.phase == FlyPhase::Air && std::fabs(s.p.y - 624) < 0.01 && s.gear == 0, "in 2 s it hangs 24 blocks up, the gear stowed (the reference's hover to 90 m in about 2 s)");
     ShipPose d; d.mode = FlyMode::Landed; d.p = dvec3(0, 600, 0); FlyEvents e2;
     run(d, in, 1.f, &e2, 0);
-    check(d.mode == FlyMode::Landed && e2.dry && !e2.say.empty(), "with the tank dry it can't lift off, and says why");
+    check(d.mode == FlyMode::Landed && e2.dry && !e2.say.empty(), "with the launch thrusters drained it can't lift off, and says why");
+    ShipPose d2; d2.mode = FlyMode::Landed; d2.p = dvec3(0, 600, 0); FlyEvents e3;
+    run(d2, in, 1.f, &e3, 49);
+    check(d2.mode == FlyMode::Landed && e3.dry, "49 left of the charge: still not enough for a take-off (50)");
+    check(N.launch.charge == 200 && N.launch.regenSeconds == 1440 && N.launch.cellCharge == 400, "the launch charge's numbers: 200, refilling over 1,440 s, a fuel cell 400");
   }
 
   printf("[hover and the clearance]\n");
@@ -98,7 +102,7 @@ int main(int argc, char** argv) {
   {
     ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.p = dvec3(0, 650, 0); s.speed = 20;
     HelmIn in; in.aimYaw = 0.3f;
-    FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1, 10, dt, ev);
+    FlyEvents ev; flyAir(N, s, in, flat, fp, base, 1, 200, dt, ev);
     check(s.yaw > 0 && s.yaw < 0.05f && s.roll < 0, "the look turns it left at its own rate, banking into the turn");
     run(s, HelmIn(), 0.5f);
     check(std::fabs(s.yaw - 0.3f) < 0.01f, "the nose follows the look round: 0.3 rad turned (" + f2(s.yaw) + ")");
@@ -247,6 +251,7 @@ int main(int argc, char** argv) {
 // ---- the flight in a world (sim/ship_fly.cpp): the helm, take-off from home, the edge, the pulse to the Moon, landing ----
 #include "sim/ship_fly.h"
 #include "sim/ship.h"
+#include "core/itemstack.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/events.h"
@@ -347,7 +352,16 @@ int test_ship_fly_world(const std::string& ud) {
   simT = 0;
   const int fuel0 = shipFuel(lv);
   { PlayerInput j; j.jump = true; fly(j, 2.4); }
-  check(shipPoseOf(lv).mode == FlyMode::Air && shipPoseOf(lv).p.y > landed.p.y + 20 && shipFuel(lv) == fuel0 - 1, "lift held: it takes off, 24 blocks up in about 2 s, a fuel cell spent");
+  check(shipPoseOf(lv).mode == FlyMode::Air && shipPoseOf(lv).p.y > landed.p.y + 20 && shipFuel(lv) == fuel0 && shipFlightInfo(lv).launch < 151 && shipFlightInfo(lv).launch > 149,
+        "lift held: it takes off, 24 blocks up in about 2 s, 50 of the launch charge spent (" + f2(shipFlightInfo(lv).launch) + " left), the tank untouched");
+  {   // a fuel cell on the drive core fills the launch thrusters (the reference's launch fuel)
+    p->inv[(size_t)p->selected] = ItemStack("fuel_cell", 2);
+    const bool took = shipLaunchRefill(lv, *p);
+    check(took && shipLaunchCharge(lv) == shipFlightNums().launch.charge && p->held().n == 1, "a fuel cell used on the drive core fills the launch thrusters (" + f2(shipLaunchCharge(lv)) + "), one cell gone");
+    const float before = shipLaunchCharge(lv);
+    shipLaunchRefill(lv, *p);
+    check(p->held().n == 1 && shipLaunchCharge(lv) == before, "full, it takes no more");
+  }
   // up and out: nose up, thrust on, lift held
   const bool out = fly(PlayerInput(), 40, [&] { return shipPoseOf(lv).mode == FlyMode::Space; }, [&](PlayerInput& f) {
     f.jump = true; f.mz = -1; f.sprint = true; if (shipPoseOf(lv).pitch < 0.6f) f.lookY = -0.03f; });

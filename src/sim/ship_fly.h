@@ -58,8 +58,13 @@ struct ShipFlightInfo {
   float altitude = -1;      // over the land (air) or the body's surface (space), blocks; -1 unknown
   float gear = 1;           // 1 down .. 0 stowed
   bool piloted = false;     // someone at the helm
+  float launch = 0, launchMax = 200, launchCost = 50;   // the launch thrusters' charge, its most, a take-off's cost
 };
 ShipFlightInfo shipFlightInfo(Level& lv);
+// the launch thrusters' charge (200 full; a take-off 50; it fills again by itself over 1,440 s), and a fuel cell from that
+// player's hand into it (used on the drive core aboard: 400, so a cell fills them; a guest's goes to the host)
+float shipLaunchCharge(Level& lv);
+bool shipLaunchRefill(Level& lv, Player& p);
 
 // ---- walking between the ship and the world it stands in (the controller, after each move) ----
 // the ramp's floor under a player aboard (landed), the hull solid from outside, and the crossing either way

@@ -47,7 +47,9 @@ const ShipFlightNums& shipFlightNums() {
     f(p, "exitSpeed", N.pulse.exitSpeed); f(p, "cooldown", N.pulse.cooldown); f(p, "cellSeconds", N.pulse.cellSeconds);
     f(p, "alignDeg", N.pulse.alignDeg); f(p, "alignRate", N.pulse.alignRate);
     const json t = J.value("takeoff", json::object());
-    f(t, "height", N.takeoff.height); f(t, "time", N.takeoff.time); i(t, "cells", N.takeoff.cells);
+    f(t, "height", N.takeoff.height); f(t, "time", N.takeoff.time);
+    const json ln = J.value("launch", json::object());
+    f(ln, "charge", N.launch.charge); f(ln, "cost", N.launch.cost); f(ln, "regenSeconds", N.launch.regenSeconds); f(ln, "cellCharge", N.launch.cellCharge);
     const json l = J.value("landing", json::object());
     f(l, "reach", N.landing.reach); f(l, "maxSpeed", N.landing.maxSpeed); f(l, "maxAngle", N.landing.maxAngle); f(l, "maxSlope", N.landing.maxSlope);
     f(l, "hover", N.landing.hover); f(l, "time", N.landing.time); f(l, "press", N.landing.press); f(l, "lowFrac", N.landing.lowFrac);
@@ -165,17 +167,17 @@ dvec3 landingSpot(dvec3 at, float yaw, double footY, const ShipFootprint& fp) {
 
 // ---- in the air ----
 void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const GroundFn& ground, const ShipFootprint& fp,
-            int bandBase, float gravity, int fuel, float dt, FlyEvents& ev) {
+            int bandBase, float gravity, float launch, float dt, FlyEvents& ev) {
   const auto& A = N.air;
   if (dt <= 0) return;
   if (s.mode == FlyMode::Landed) {
     s.phase = FlyPhase::Landed; s.gear = 1; s.v = vec3(0); s.speed = s.climb = 0; s.aimY = s.aimP = 0; s.pitch = s.roll = 0;
-    if (in.up > 0.5f) {   // lift off: up on the hover thrusters, the gear stowed on the way
-      const int cells = gravity >= 0.3f ? N.takeoff.cells : 0;
-      if (fuel < cells) { ev.dry = true; ev.say = "The tank is dry: the lift thrusters need a fuel cell to take off"; return; }
+    if (in.up > 0.5f) {   // lift off: up on the launch thrusters, the gear stowed on the way
+      (void)gravity;
+      if (launch < N.launch.cost) { ev.dry = true; ev.say = "The launch thrusters are drained: they fill again by themselves, or use a fuel cell on the drive core"; return; }
       s.mode = FlyMode::Air; s.phase = FlyPhase::Takeoff; s.t = 0;
       s.from = s.p; s.to = s.p + dvec3(0, N.takeoff.height, 0);
-      ev.tookOff = true; ev.cells += cells;
+      ev.tookOff = true; ev.launch += N.launch.cost;
     }
     return;
   }

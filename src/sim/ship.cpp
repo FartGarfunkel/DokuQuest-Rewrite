@@ -826,6 +826,11 @@ bool shipUse(UseCtx& u) {
     openScreen(lv, p, "nav", table && !helm ? json{{"pos", {u.hit.x, u.hit.y, u.hit.z}}} : json::object());
     return true;
   }
+  // a fuel cell on the drive core: into the launch thrusters' charge (sim/ship_fly.h: the reference's launch fuel)
+  if (u.hasHit() && p.realm == REALM_SHIP && !p.held().empty() && p.held().id == "fuel_cell" && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).key.rfind("sk_drive_", 0) == 0) {
+    shipLaunchRefill(lv, p);
+    return true;
+  }
   // a jump coil booster (tools/port/galaxy.py) fitted by hand: used on the jump coil's panel or on the drive core, it's
   // the coil's for good (shipRec "boosters"), and the hyperdrive reaches further (shipJumpRange)
   if (u.hasHit() && !p.held().empty()) if (const ItemDef* bi = reg().item(p.held().id); bi && (bi->num("coilBooster", 0) > 0 || !bi->str("starDrive").empty())) {

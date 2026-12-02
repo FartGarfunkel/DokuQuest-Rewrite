@@ -5,6 +5,7 @@
 #include "sim/ship_modules.h"
 #include "sim/system_model.h"
 #include "sim/space_places.h"
+#include "sim/tool_bench.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/content.h"
@@ -69,7 +70,13 @@ struct ShipFly : LevelSystem {
     if (!lv.events) return;
     // a guest at the helm: their input (checked: they sit at the helm aboard)
     hAct = lv.events->on("netAction", [this](const json& a) {
-      if (!a.is_array() || a.size() < 3 || a[1] != "content" || !a[2].is_object() || a[2].value("k", std::string()) != "helm") return true;
+      if (!a.is_array() || a.size() < 3 || a[1] != "content" || !a[2].is_object()) return true;
+      const std::string kind = a[2].value("k", std::string());
+      if (kind == "launchFuel") {   // a guest's fuel cell on the drive core (checked: aboard, the cell in hand)
+        for (Player* q : levelPlayers(lv, true)) if (a[0].is_string() && q->name == a[0].get<std::string>()) { shipLaunchRefill(lv, *q); break; }
+        return true;
+      }
+      if (kind != "helm") return true;
       const std::string who = a[0].is_string() ? a[0].get<std::string>() : std::string();
       Player* p = nullptr;
       for (Player* q : levelPlayers(lv, true)) if (q->name == who) { p = q; if (!q->ghost) break; }
@@ -95,6 +102,7 @@ struct ShipFly : LevelSystem {
   double saveT = 0, sentAt = -10; std::string sentSig;
   std::string lastSay; double sayAt = -10;
   bool autoLand = false, pulseLatch = false;
+  float lift = -1;   // the launch thrusters' charge (-1: not read yet: a full one)
   double searchT = 0; int searchN = 0; glm::dvec3 searchAt{0};   // (/ship touchdown looking round for ground that will take the legs)
   // a guest's: the last two poses heard and when
   ShipPose netFrom, netTo; double netAt = -1, netGap = SEND_EVERY;
@@ -108,12 +116,13 @@ struct ShipFly : LevelSystem {
     if (j.contains("marks") && j["marks"].is_object())
       for (auto& [k, v] : j["marks"].items()) if (v.is_array() && v.size() >= 4) marks[std::atoi(k.c_str())] = GlobeMark{v[0].get<double>(), v[1].get<double>(), v[2].get<double>(), v[3].get<double>()};
     autoLand = j.value("autoLand", false);
+    lift = std::clamp(j.value("lift", shipFlightNums().launch.charge), 0.f, shipFlightNums().launch.charge);
     prev = pose; netFrom = netTo = pose;
   }
   void store() {
     json m = json::object();
     for (auto& [r, g] : marks) m[std::to_string(r)] = json::array({g.x, g.z, g.lam, g.phi});
-    lv.info.data["flight"] = {{"pose", pose.toJson()}, {"marks", m}, {"autoLand", autoLand}};
+    lv.info.data["flight"] = {{"pose", pose.toJson()}, {"marks", m}, {"autoLand", autoLand}, {"lift", lift}};
   }
   void save(Level&) override { if (loaded && !lv.isRemote()) store(); }
 
@@ -217,6 +226,8 @@ struct ShipFly : LevelSystem {
     const int fuel = shipFuel(lv);
     FlyEvents ev;
     const ShipFlightNums& N = shipFlightNums();
+    // the launch thrusters fill again by themselves (the ship's tech may hurry them: "launchRegen")
+    lift = std::min(N.launch.charge, lift + N.launch.charge / std::max(1.f, N.launch.regenSeconds) * (float)dt * shipTechStat(lv, "launchRegen", 1.f));
     if (pose.mode == FlyMode::Space) {
       const std::vector<SpaceBody> B = bodiesNear(pose.body);
       flySpace(N, pose, in, B, fuel, (float)dt, ev);
@@ -243,7 +254,8 @@ struct ShipFly : LevelSystem {
           pose.p.x = searchAt.x + std::cos(a) * r; pose.p.z = searchAt.z + std::sin(a) * r;
         }
       }
-      flyAir(N, pose, in, G, fp, bandBase(), gravityOf(pose.body), fuel, (float)dt, ev);
+      flyAir(N, pose, in, G, fp, bandBase(), gravityOf(pose.body), lift / std::max(0.1f, shipTechStat(lv, "launchCost", 1.f)), (float)dt, ev);
+      if (ev.launch > 0) lift = std::max(0.f, lift - ev.launch * shipTechStat(lv, "launchCost", 1.f));   // (efficient thrusters: less a take-off)
       if (ev.tookOff) { say("Lifting off", "rare"); sound("ship_liftoff", 60); sound("ship_gear_up", 30, 0.8f); }
       if (ev.landingStarted) { say("Coming in to land", ""); sound("ship_gear_down", 30, 0.8f); }
       if (ev.landed) { say("Touchdown on " + shipOrbitName(lv) + ". The ramp is down.", "rare"); sound("ship_touchdown", 60); sound("ship_ramp_down", 30, 0.8f); }
@@ -256,6 +268,7 @@ struct ShipFly : LevelSystem {
   }
   void finish(double dt) {
     shipRecOf(lv)["orbit"] = pose.body;   // (the teleporter, the beacon, the nav table: where the ship is)
+    shipRecOf(lv)["lift"] = (int)std::floor(lift);   // (the dash's and a guest's: whole points, so it changes now and then)
     if ((saveT += dt) >= 1.0) { saveT = 0; store(); }
   }
   // out of the air at the edge: over the globe
@@ -435,7 +448,28 @@ ShipFlightInfo shipFlightInfo(Level& lv) {
     if (ShipFly* f = flyOf(lv)) { const GroundSample g = f->groundFn(s.realm)(s.p.x, s.p.z); if (g.known) I.altitude = (float)(s.p.y - g.top); }
   }
   for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && atHelm(lv, *static_cast<Player*>(e.get()))) I.piloted = true;
+  I.launch = shipLaunchCharge(lv); I.launchMax = shipFlightNums().launch.charge; I.launchCost = shipFlightNums().launch.cost * shipTechStat(lv, "launchCost", 1.f);
   return I;
+}
+
+float shipLaunchCharge(Level& lv) {
+  if (lv.isRemote()) { const json& r = lv.info.data.value("ship", json::object()); return r.is_object() ? r.value("lift", shipFlightNums().launch.charge) : 0.f; }
+  ShipFly* f = flyOf(lv);
+  return f ? std::max(0.f, f->lift) : 0.f;
+}
+
+bool shipLaunchRefill(Level& lv, Player& p) {
+  if (lv.isRemote()) { contentAction(lv, p, "launchFuel", json::object()); return true; }
+  ShipFly* f = flyOf(lv);
+  if (!f || p.realm != REALM_SHIP || p.held().empty() || p.held().id != "fuel_cell") return false;
+  const ShipFlightNums& N = shipFlightNums();
+  if (f->lift >= N.launch.charge - 0.5f) { lv.fx->message(p.id, "The launch thrusters are full (" + std::to_string((int)N.launch.charge) + ")"); return true; }
+  f->lift = std::min(N.launch.charge, f->lift + N.launch.cellCharge);
+  useUpHeld(p, 1);
+  f->store(); shipRecOf(lv)["lift"] = (int)std::floor(f->lift);
+  lv.fx->message(p.id, "The launch thrusters take the cell: " + std::to_string((int)f->lift) + "/" + std::to_string((int)N.launch.charge), "good");
+  f->sound("ship_fuel_pour", 16, 0.8f);
+  return true;
 }
 
 void shipFlightToOrbit(Level& lv) {

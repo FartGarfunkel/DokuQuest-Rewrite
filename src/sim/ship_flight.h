@@ -43,7 +43,8 @@ struct ShipFlightNums {
     float stopRadii = 0.5f, stopMin = 400, exitSpeed = 60, cooldown = 2, cellSeconds = 20;   // drops out this far over a body
     float alignDeg = 10, alignRate = 0.6f;                                                     // a body near the nose draws it in
   } pulse;
-  struct Takeoff { float height = 24, time = 2; int cells = 1; } takeoff;
+  struct Takeoff { float height = 24, time = 2; } takeoff;
+  struct Launch { float charge = 200, cost = 50, regenSeconds = 1440, cellCharge = 400; } launch;   // the launch thrusters' charge
   struct Landing {
     float reach = 40, maxSpeed = 20, maxAngle = 45, maxSlope = 25, hover = 3, time = 2.2f, press = 0.5f;
     float lowFrac = 0.3f, obstacle = 2, sink = 1.5f;   // ground this far under the legs counts as low; the uphill legs sink at most this
@@ -110,6 +111,7 @@ struct FlyEvents {
   bool tookOff = false, landed = false, landingStarted = false, exited = false, entered = false;
   bool pulseStart = false, pulseEnd = false, dry = false, held = false;   // held: unloaded land ahead, it waited
   int cells = 0;                      // fuel cells spent this step
+  float launch = 0;                   // the launch thrusters' charge spent this step (a take-off)
   std::string say;                    // a word for the pilot ("no landing here: too steep")
 };
 
@@ -125,9 +127,10 @@ LandCheck landingCheck(const ShipFlightNums& N, glm::dvec3 at, float yaw, const 
 // where a landing settles: the anchor's place so the ship's cells lie on the world's (a quarter turn, whole blocks)
 glm::dvec3 landingSpot(glm::dvec3 at, float yaw, double footY, const ShipFootprint& fp);
 
-// one step in a world's air (or standing landed: the lift takes it off). bandBase: the world band's base (global y)
+// one step in a world's air (or standing landed: the lift takes it off, if the launch thrusters hold a take-off's charge).
+// bandBase: the world band's base (global y); launch: the launch thrusters' charge now
 void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const GroundFn& ground, const ShipFootprint& fp,
-            int bandBase, float gravity, int fuel, float dt, FlyEvents& ev);
+            int bandBase, float gravity, float launch, float dt, FlyEvents& ev);
 
 // a body near the ship in space, in the frame body's land frame (blocks)
 struct SpaceBody { std::string key; glm::dvec3 c{0}; double r = 1000; bool landable = false; };

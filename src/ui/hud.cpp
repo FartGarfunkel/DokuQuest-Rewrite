@@ -707,7 +707,10 @@ public:
       std::string t; ImU32 c = IM_COL32(140, 226, 255, 255);
       switch (I.phase) {
         case FlyPhase::Idle: t = shipFlyable(*s.level) ? "IN ORBIT \xC2\xB7 PUSH TO FLY" : "IN ORBIT"; break;
-        case FlyPhase::Landed: t = "LANDED \xC2\xB7 HOLD JUMP TO LIFT OFF"; break;
+        case FlyPhase::Landed:
+          t = strFormat("LANDED \xC2\xB7 LIFT %d/%d", (int)I.launch, (int)I.launchMax) + (I.launch >= I.launchCost ? " \xC2\xB7 HOLD JUMP TO LIFT OFF" : " \xC2\xB7 A FUEL CELL ON THE DRIVE CORE");
+          if (I.launch < I.launchCost) c = IM_COL32(255, 150, 120, 255);
+          break;
         case FlyPhase::Takeoff: t = "LIFTING OFF"; c = IM_COL32(255, 210, 120, 255); break;
         case FlyPhase::Landing: t = "LANDING"; c = IM_COL32(255, 210, 120, 255); break;
         case FlyPhase::Entry: case FlyPhase::Air:
