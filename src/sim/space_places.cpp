@@ -130,7 +130,9 @@ std::vector<SpacePlace> systemSpacePlaces(const std::string& systemKey, i32 worl
 const SpacePlace* spacePlace(const std::string& key, i32 worldSeed) {
   SpacePlaceKey pk;
   if (!parseSpacePlace(key, pk)) return nullptr;
-  systemSpacePlaces(pk.system, worldSeed);
+  bool made;
+  { std::lock_guard<std::mutex> lk(g_mu); made = g_places.count({worldSeed, pk.system}) > 0; }
+  if (!made) systemSpacePlaces(pk.system, worldSeed);
   std::lock_guard<std::mutex> lk(g_mu);
   auto it = g_places.find({worldSeed, pk.system});
   if (it == g_places.end()) return nullptr;
@@ -310,6 +312,7 @@ struct SpacePlacesSystem : LevelSystem {
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer() || e->realm != REALM_SHIP) continue;
       Player& p = *static_cast<Player*>(e.get());
+      if (p.ghost) continue;   // (a guest moves its own: its game keeps it out)
       const vec3 c0 = p.pos + vec3(0, p.h * 0.5f, 0);
       if (glm::distance(c0, mid) > 400) continue;
       for (size_t i = 0; i < R.size(); i++) {
