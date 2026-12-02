@@ -135,7 +135,7 @@ bool shipKeelUse(UseCtx& u) {
   if (armed == g_armed.end() || armed->second.second != u.hit || now - armed->second.first > 10 || now < armed->second.first) {
     g_armed[p.id] = {now, u.hit};
     lv.fx->message(p.id, "The hull: " + std::to_string(S.cells.size()) + " blocks, every system in it, the cabin sealed. Use the keel again to commission it: your old ship will be broken down for scrap.", "rare");
-    lv.fx->sound("click", p.pos, 10, 0.6f, 1.2f);
+    lv.fx->sound("ship_ui_confirm", p.pos, 10, 0.8f);
     return true;
   }
   g_armed.erase(p.id);
@@ -168,7 +168,7 @@ bool shipKeelUse(UseCtx& u) {
   rec["commission"] = {{"cells", cells}, {"layout", customLayoutToJson(L)}, {"orbit", body ? body->key : std::string("home")}, {"by", p.id}};
   lv.fx->message(p.id, "The keel takes hold: your hull lifts away into orbit, and your old ship is broken down for scrap. Beam aboard with the ship's beacon.", "rare");
   for (int k = 0; k < 6; k++) lv.fx->particles("end_mote", vec3(u.hit) + vec3(0.5f, 0.5f + k, 0.5f), 12);
-  lv.fx->sound("portal", p.pos, 30, 0.8f, 0.6f);
+  lv.fx->sound("ship_liftoff", vec3(u.hit) + vec3(0.5f), 64, 1);   // (the hull lifting away into orbit)
   return true;
 }
 
