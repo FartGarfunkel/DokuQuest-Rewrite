@@ -254,6 +254,11 @@
     "item": "ship_keel",
     "n": 1,
     "price": 120
+   },
+   {
+    "item": "coil_booster_1",
+    "n": 1,
+    "price": 90
    }
   ],
   "buys": [

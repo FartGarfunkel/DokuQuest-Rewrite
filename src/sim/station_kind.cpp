@@ -1,4 +1,5 @@
 // sim/station_kind.cpp — see station_kind.h
+#include "gen/galaxy.h"
 #include "sim/station_kind.h"
 #include "sim/system_model.h"
 #include "sim/level.h"
@@ -79,6 +80,11 @@ const StationKind* stationKind(const std::string& key, i32 worldSeed) {
 
 std::string stationKeyOfRealm(int realm) {
   if (realm == REALM_STATION) return "waystation";
+  if (isGalaxyStationRealm(realm)) {   // (an open star's: the last of its realms, gen/galaxy.h)
+    const std::string star = galaxyStarOfRealm(realm);
+    const StarSystem* st = star.empty() ? nullptr : starSystem(star);
+    return st && st->station ? st->stationKey() : std::string();
+  }
   const int i = realm - REALM_FAR_STATION0;
   const auto& SS = starSystems();
   if (isStationRealm(realm) && i >= 0 && i < (int)SS.size() && SS[i].station) return SS[i].stationKey();
@@ -86,7 +92,7 @@ std::string stationKeyOfRealm(int realm) {
 }
 int stationRealmOfKey(const std::string& key) {
   if (key == "waystation") return REALM_STATION;
-  if (const StarSystem* st = systemOfStation(key)) return REALM_FAR_STATION0 + st->index;
+  if (const StarSystem* st = systemOfStation(key)) return starStationRealm(*st);
   return -1;
 }
 std::vector<std::string> stationsOfSystem(const std::string& systemKey) {

@@ -5,7 +5,10 @@
 // waystation's deals and jobs (sim/station.h); a breaker's or a panel's own button is the block's use (the world's).
 //   Computer   the tube monitor by a ship computer: RUN (its program's picture; keys typed go to it), PROG (its program,
 //              typed at the keyboard: Run, Stop, Example), SHIP, POWER, LOG
-//   HelmNav    the helm's big middle screen: NAV (the system map; the places, the chosen one's card, Set off)
+//   HelmNav    the helm's big middle screen: NAV (the system map; the places, the chosen one's card, Set off), STARS
+//   StarMap    the star table's top (the nav table, a star table: the galaxy's holo stands over it, render/holo_layer.cpp):
+//              STARS (the galaxy round the ship from above: every star by its colour, the drive's reach, the stars been
+//              to, the way to the Centre; a star touched, its card and JUMP), NAV
 //   HelmStatus the helm's left screen: SHIP;  HelmPower the right one: POWER
 //   Kiosk      the status kiosk: SHIP, REPAIRS, LOG;  Terminal the wall terminal: LOG, REPAIRS, SHIP
 //   PowerBoard the power board: POWER;  Breaker the breaker panel: its main breaker (thrown by the block's use)
@@ -24,8 +27,8 @@ namespace dq {
 
 class GameSession;
 
-enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, Count };
-enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug };
+enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, StarMap, Count };
+enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug, Stars };
 const std::vector<SApp>& siteApps(SiteKind k);
 const char* siteKindName(SiteKind k);
 const char* appName(SApp a);
@@ -42,6 +45,7 @@ struct ScreenState {
   bool typing = false;        // the keys go to the screen (PROG: the program; RUN: the computer's keyboard)
   std::string note; double noteAt = -10;   // a word on the screen after a press ("COURSE SET")
   bool wantType = false;      // set by a pass: the PROG app's Type button (a pad's on-screen keyboard)
+  int zoom = 0;               // STARS: how far out the map shows (0 the reach, 1 wider, 2 the widest)
 };
 SApp currentApp(const ScreenState& st);
 void screenAppStep(ScreenState& st, int dir);   // LB / RB

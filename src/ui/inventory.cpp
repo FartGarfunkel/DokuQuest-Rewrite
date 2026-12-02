@@ -1446,6 +1446,15 @@ public:
 };
 
 std::unique_ptr<Screen> makeInventoryScreen(const InvOpen& o) { return std::make_unique<InventoryScreen>(o); }
+// a shift-click on the open inventory page's slot (playtests: client/test_script.cpp "invQuick"): grp "main" or "cont"
+bool inventoryQuickMove(App& a, const std::string& grp, int slot) {
+  auto* s = dynamic_cast<InventoryScreen*>(a.topScreen());
+  if (!s || !s->sess) return false;
+  const Grp g = grp == "cont" ? Grp::Cont : Grp::Main;
+  if (slot < 0 || slot >= s->sess->groupSize(g)) return false;
+  s->sess->slotClick(g, slot, false, true);   // (the page's own shift-click: moved, then stored)
+  return true;
+}
 // the crafting guide's "Lay it out" with no table near: the recipe set out in the open inventory's grid (as the recipe book does)
 void inventoryBookPick(App& a, int recipe) {
   if (auto* s = dynamic_cast<InventoryScreen*>(a.topScreen())) { if (!s->sessReady(a)) return; s->pickRecipe(recipe); }

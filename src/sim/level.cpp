@@ -1,8 +1,10 @@
 #include "sim/level.h"
+#include "sim/ship_hold.h"
 #include "sim/ship_modules.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
 #include "gen/far_life.h"
+#include "gen/galaxy.h"
 #include "sim/celestial.h"
 #include "sim/moving.h"
 #include "sim/attack_moves.h"
@@ -70,6 +72,18 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   setFarLifeSeed(info.seed);                       // (and the far worlds' creatures: gen/far_life.h)
   info.data["farLand"] = farLandFor(info, folder);  // (far worlds set foot on before the planet records keep their land)
   setFarLandVersions(info.data["farLand"]);
+  {   // the open galaxy's realms handed out so far (gen/galaxy.h); an older save's stars been to: the near worlds set foot
+      // on, and where the ship is
+    json& g = info.data["galaxy"];
+    if (!g.is_object()) g = json::object();
+    if (!g.contains("visited") && !info.remote) {
+      galaxyMarkVisited(g, "home", info.day);
+      for (auto& [k, v] : info.data["farLand"].items()) galaxyMarkVisited(g, galaxySystemKeyOf(k), info.day);
+      if (info.data.contains("ship") && info.data["ship"].is_object())
+        if (const std::string o = galaxySystemKeyOf(info.data["ship"].value("orbit", std::string("home"))); !o.empty()) galaxyMarkVisited(g, o, info.day);
+    }
+    setGalaxyRealms(g);
+  }
   WorldGenOptions o; o.seed = info.seed; o.genVersion = info.genVersion; o.worldType = info.worldType;
   if (const char* gv = std::getenv("DQ_FORCE_GENVER")) o.genVersion = std::atoi(gv);   // (tests: compare terrain versions)
   o.looseGround = info.rules.is_object() && info.rules.value("immersive", false);
@@ -130,6 +144,11 @@ World& Level::world(int realm) {
   if (it != realms.end()) return *it->second;
   // side realms get their own generator set (their worldType is chosen by the realm's system)
   WorldGenOptions o; o.seed = (i32)((u32)info.seed + (u32)realm * 1013u); o.genVersion = info.genVersion;   // (wrapping, not overflowing: realm ids are 32 bits wide; the same seeds as before for every realm that fitted)
+  if (realm >= REALM_GALAXY0) {   // an open star's (gen/galaxy.h): seeded by its address, not by the realm it was handed (the same land whatever order its stars are visited in)
+    const std::string star = galaxyStarOfRealm(realm);
+    u32 packed;
+    if (!star.empty() && galaxyPackedOf(star, packed)) o.seed = (i32)((u32)info.seed + hash32((i32)packed, realm - galaxyRealmBase(star), 0x5EED, 1));
+  }
   o.worldType = realm == REALM_POCKET ? "pocket" : realm == REALM_HIS ? "realm" : realm == REALM_DRIFT ? "drift" : realm == REALM_SHIP ? "ship" : info.worldType;
   if (realm == REALM_SHIP) o.extra = json{{"shipDesign", shipDesignOf(*this)}};   // (the ship's design: gen/ship_designs.cpp)
   if (isStationRealm(realm)) o.worldType = "station";   // (the waystation, or a far star's station: gen/station_realm.cpp)
@@ -201,6 +220,8 @@ void Level::tick(double dt) {
   { const bool im = rule(*this, "immersive"); for (auto& [r, w] : realms) w->immersive = im; recipeGate().immersive = im; }
   { const int sl = info.data.is_object() && info.data.contains("ship") && info.data["ship"].is_object() ? info.data["ship"].value("level", 0) : 0;
     for (auto& [r, w] : realms) w->shipLevel = sl;
+    const int hs = info.rules.is_object() && info.rules.value("shipStart", false) ? shipHoldSlots(*this) : 0;   // (sim/ship_hold.h)
+    for (auto& [r, w] : realms) w->holdSlots = hs;
     recipeGate().shipLevel = sl; recipeGate().fabricator = false; }   // (the gate: sim/crafting.h, for every recipe and smelt this tick)
   if (prof) {
     for (auto& [r, w] : realms) for (auto& s : w->systems) { FxRealmScope in(*this, r); double t = nowSeconds(); s->tick(*w, dt); t = nowSeconds() - t; pms[std::string("world.") + s->name()] += t; hitch(std::string("world.") + s->name(), t); }

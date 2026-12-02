@@ -251,6 +251,12 @@ add_executable(test_procgen tools/test_procgen.cpp)
 target_link_libraries(test_procgen PRIVATE dqcore)
 add_test(NAME procgen COMMAND test_procgen)
 add_dependencies(test_procgen dq_runtime_data)
+# The endless galaxy (tools/test_galaxy.cpp, gen/galaxy.h): the near stars as they were, the same address the same system,
+# density and colours, neighbours in a base jump, the bands toward the centre, the jump range, the realm allocator.
+add_executable(test_galaxy tools/test_galaxy.cpp)
+target_link_libraries(test_galaxy PRIVATE dqcore)
+add_test(NAME galaxy COMMAND test_galaxy)
+add_dependencies(test_galaxy dq_runtime_data)
 add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)
@@ -481,6 +487,12 @@ add_test(NAME beds COMMAND test_beds)
 add_dependencies(test_beds dq_runtime_data)
 # The ship's assembly with a guest aboard (sim/ship_builder.h shipBuilderAct): a guest at the station's workshop fits and
 # takes off a part, done on the host; the record back to them. Run: build/test_ship_net
+# The ship's hold and wreck salvage by the reference's tables (sim/ship_hold.h, sim/ship_salvage.h): sizes, stow and take,
+# save and reload, an old locker emptied in, a guest's change; 10,000 rolls of each table. Run: build/test_ship_hold
+add_executable(test_ship_hold tools/test_ship_hold.cpp)
+target_link_libraries(test_ship_hold PRIVATE dqcore)
+add_test(NAME ship_hold COMMAND test_ship_hold)
+add_dependencies(test_ship_hold dq_runtime_data)
 add_executable(test_ship_net tools/test_ship_net.cpp)
 target_link_libraries(test_ship_net PRIVATE dqcore)
 add_test(NAME ship_net COMMAND test_ship_net)

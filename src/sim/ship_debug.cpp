@@ -4,7 +4,9 @@
 //   /ship repair [n]       every repair done (or up to repair n), as if each were fitted by hand; the tank filled
 //   /ship fuel <n>         the tank to n cells
 //   /ship goto <place>     set off for a world or station (home, waystation, moon, rust, thane, brimstone, a far star's
-//                          world or station; "nextstar": the first other star's first world) and arrive at once
+//                          world or station; "nextstar": the first other star's first world; "outward": the star in
+//                          the drive's reach farthest from home; "inward": the one nearest the galaxy's core) and arrive
+//                          at once
 //   /ship land <place>     go there, then beam down (the landing itself will come with landing)
 //   /ship list             where it can go from here, and what stops it
 //   /ship status           the repairs, the fuel, where it is
@@ -13,6 +15,7 @@
 #include "sim/player.h"
 #include "sim/commands.h"
 #include "gen/space_bodies.h"
+#include "gen/galaxy.h"
 #include "world/dims.h"
 #include <algorithm>
 
@@ -25,9 +28,19 @@ bool allowed(Level& lv, Player& p) {
   return commands || p.creative();
 }
 
-std::string placeKey(const std::string& w) {
-  if (w != "nextstar") return w;
-  for (const StarSystem& S : starSystems()) if (!S.worlds.empty()) return S.worlds[0];
+std::string placeKey(Level& lv, const std::string& w) {
+  if (w == "nextstar") { for (const StarSystem& S : starSystems()) if (!S.worlds.empty()) return S.worlds[0]; return w; }
+  if (w == "outward" || w == "inward") {   // (a jump open now: the farthest from home, or the nearest the core)
+    std::string best; double bv = 0;
+    GalaxyStar hs; galaxyStar((i32)lv.info.seed, shipStarKey(lv), hs);
+    for (const GalaxyStar& g : galaxyStarsNear((i32)lv.info.seed, hs.pos, shipJumpRange(lv))) {
+      if (g.home || g.key == hs.key) continue;
+      const double v = w == "outward" ? glm::distance(g.pos, galaxyHomePos()) : -g.coreLy();
+      NavDest d;
+      if ((best.empty() || v > bv) && shipJumpDest(lv, g.key, d) && d.can) { best = d.key; bv = v; }
+    }
+    return best.empty() ? w : best;
+  }
   return w;
 }
 
@@ -37,6 +50,7 @@ std::string go(Level& lv, Player& p, const std::string& to, bool land) {
   if (shipOrbitKey(lv) != to) {
     std::string why;
     for (const NavDest& d : navDestinations(lv)) if (d.key == to && !d.can) why = d.why.empty() ? "it can't go there" : d.why;
+    { NavDest j; const std::string star = galaxySystemKeyOf(to); if (why.empty() && !star.empty() && to == star + "p0" && shipJumpDest(lv, star, j) && !j.can) why = j.why; }
     if (!why.empty()) return "The ship can't go to " + to + ": " + why;
     if (!shipTravel(lv, p, to)) return "The ship didn't set off for " + to;
     shipDebugArriveNow(lv);
@@ -63,13 +77,18 @@ void registerShipDebug() {
       shipDebugFuel(lv, std::atoi(a[1].c_str()));
       return "The tank holds " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv));
     }
-    if (op == "goto" || op == "land") return go(lv, p, placeKey(a.size() >= 2 ? a[1] : std::string()), op == "land");
+    if (op == "goto" || op == "land") return go(lv, p, placeKey(lv, a.size() >= 2 ? a[1] : std::string()), op == "land");
     if (op == "list") {
       std::string out = "From " + shipOrbitName(lv) + ":";
       for (const NavDest& d : navDestinations(lv)) out += "\n " + d.key + (d.jump ? " (jump)" : "") + (d.here ? " (here)" : d.can ? "" : " - " + d.why);
       return out;
     }
-    if (op == "status") return "Repairs " + std::to_string(shipRepairsDone(lv)) + "/8, fuel " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv)) + ", over " + shipOrbitName(lv) + (shipInTransit(lv) ? " (under way)" : "");
+    if (op == "status") {
+      GalaxyStar g; galaxyStar((i32)lv.info.seed, shipStarKey(lv), g);
+      return "Repairs " + std::to_string(shipRepairsDone(lv)) + "/8, fuel " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv)) + ", over " + shipOrbitName(lv) + (shipInTransit(lv) ? " (under way)" : "") +
+             ", jump range " + std::to_string((int)std::lround(shipJumpRange(lv))) + " ly, star " + shipStarKey(lv) + " " + std::to_string((int)std::lround(glm::distance(g.pos, galaxyHomePos()))) + " ly from home, " +
+             std::to_string((int)std::lround(g.coreLy())) + " ly from the core";
+    }
     return "Usage: /ship repair [n] | fuel <n> | goto <place> | land <place> | list | status";
   }, false, "repair [n] | fuel <n> | goto <place> | land <place> | list | status");
 }

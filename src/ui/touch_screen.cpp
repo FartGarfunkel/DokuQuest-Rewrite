@@ -173,6 +173,15 @@ bool TouchUi::button(int id, vec2 lo, vec2 hi, const char* label, bool enabled, 
   return pressed;
 }
 
+bool TouchUi::spot(int id, vec2 lo, vec2 hi, bool enabled) {
+  buttons.push_back({id, lo, hi, enabled});
+  const bool under = enabled && on(lo, hi);
+  if (under) hot = id;
+  const bool pressed = under && tap && tapped < 0;
+  if (pressed) { tapped = id; flashId = id; flashAt = time; }
+  return pressed;
+}
+
 void TouchUi::finger() {
   if (!dl || ptr.x < 0 || ptr.y < 0 || ptr.x > size.x || ptr.y > size.y) return;
   // a fingertip's mark: a soft ring with a bright middle (where it touches), pressed flat for a moment after a tap

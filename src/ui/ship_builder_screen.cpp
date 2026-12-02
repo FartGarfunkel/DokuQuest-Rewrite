@@ -3,6 +3,8 @@
 // under it; on the right the parts in your bags and the blueprints you know. A part from your bags: left and right go
 // through the places it fits (the ship on the pad shows it fitted there), A fits it. A module of the ship: X takes it off
 // (back into your bags). A blueprint: A makes its part from the materials in your bags. Up and down choose; E or B closes.
+#include "gen/galaxy.h"
+#include "sim/ship.h"
 #include "ui/ui.h"
 #include "ui/book.h"
 #include "client/app.h"
@@ -79,6 +81,11 @@ public:
       const auto st = shipAssemblyStats(A);
       std::string line;
       for (auto& [k, v] : st) line += (line.empty() ? "" : "  \xC2\xB7  ") + k + " " + std::to_string((int)std::lround(v));
+      {   // the hyperdrive's reach with this build (gen/galaxy.h: the modules' jump points; the coil's boosters as fitted)
+        auto all = st;
+        if (a.session && a.session->level) for (auto& [k, v] : shipStats(*a.session->level)) if (k == "jumpLy" || k == "jumpPct") all[k] += v;
+        line += std::string(line.empty() ? "" : "  \xC2\xB7  ") + "jump range " + std::to_string((int)std::lround(galaxyJumpRange(all))) + " ly";
+      }
       ImGui::TextDisabled("%d parts  \xC2\xB7  %s", (int)(A.spine.size() + A.mounts.size()), line.c_str());
     }
     ImGui::BeginChild("##shiplist", ImVec2(0, std::max(120.f * z, ImGui::GetContentRegionAvail().y - 8 * z)), false);

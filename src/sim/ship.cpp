@@ -14,6 +14,7 @@
 #include "sim/world_spawn.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
+#include "gen/galaxy.h"
 #include "sim/ship.h"
 #include "sim/suit.h"
 #include "sim/station.h"
@@ -106,16 +107,32 @@ int repairNo(const char* key) { for (const Repair& r : repairs()) if (r.key == k
 // charts' seconds); a ship of the older designs, with no assembly, keeps the scout's
 // (and the ship upgrades fitted at a bench aboard: sim/tool_bench.h, more cells, a quicker cruise)
 int tankCells(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? shipTankCells(A) : SHIP_FUEL_MAX) + (int)std::lround(shipTechStat(lv, "cells", 0)); }
+}   // namespace
+float shipStat(Level& lv, const std::string& key) { ShipAssembly A; if (!shipAssemblyOf(lv, A)) return 0; const auto s = shipAssemblyStats(A); auto it = s.find(key); return it == s.end() ? 0.f : it->second; }
+float shipScanScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipScanScale(A) : 1.f; }
+float shipAgilityScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipAgilityScale(A) : 1.f; }
+float shipJumpScale(Level& lv) { ShipAssembly A; return shipAssemblyOf(lv, A) ? shipJumpScale(A) : 1.f; }
+namespace {
 float cruiseScale(Level& lv) { ShipAssembly A; return (shipAssemblyOf(lv, A) ? shipCruiseScale(A) : 1.f) / std::max(0.5f, shipTechStat(lv, "cruise", 1)); }
 int fuelCap(Level& lv) { return shipLevel(lv) >= repairNo("tank") ? tankCells(lv) : SHIP_FUEL_RESERVE; }
 
 // where the ship is: in orbit over the home world ("home") or one of the others; under way between them
 std::string orbitKey(Level& lv) { return shipRec(lv).value("orbit", std::string("home")); }
+// an open star's realms (gen/galaxy.h), handed out the first time the ship sets off for it (the host's; a friend's game is
+// told with the ship's record)
+json& galaxyRec(Level& lv) { json& g = lv.info.data["galaxy"]; if (!g.is_object()) g = json::object(); return g; }
+void ensureRealms(Level& lv, const std::string& placeKey) {
+  if (lv.isRemote()) return;
+  const std::string star = galaxySystemKeyOf(placeKey);
+  u32 p;
+  if (galaxyPackedOf(star, p) && galaxyRealmBase(star) < 0) galaxyAllocate(galaxyRec(lv), star);
+}
 int orbitRealm(Level& lv) {
   const std::string k = orbitKey(lv);
   if (k == "waystation") return REALM_STATION;
-  if (const StarSystem* st = systemOfStation(k)) return REALM_FAR_STATION0 + st->index;
-  const BodyCard* b = bodyCard(k); return b ? b->realm : REALM_MAIN;
+  ensureRealms(lv, k);   // (a save whose ship is over an open star's world: its realms are there)
+  if (const StarSystem* st = systemOfStation(k)) { const int r = starStationRealm(*st); return r >= 0 ? r : REALM_SHIP; }
+  const BodyCard* b = bodyCard(k); return b ? (b->realm >= 0 ? b->realm : REALM_SHIP) : REALM_MAIN;
 }
 std::string placeName(const std::string& key) {
   if (key == "waystation") return "the waystation";
@@ -609,6 +626,7 @@ struct ShipSystem : LevelSystem {
     if (t >= 3 + cruise) {
       const bool jumped = T.value("jump", false);   // (read before the trip's record goes)
       rec["orbit"] = to; rec.erase("travel");
+      galaxyMarkVisited(galaxyRec(lv), galaxySystemKeyOf(to), lv.info.day);   // (the galaxy map marks it)
       shipSound(lv, jumped ? "ship_jump_out" : "ship_arrive", drivePos(lv), 80);
       writeStatus(lv);
       if (const StarSystem* S = systemOfWorld(to); S && jumped)
@@ -779,12 +797,24 @@ bool shipUse(UseCtx& u) {
   bool helm = false;
   if (p.riding) if (Entity* se = lv.entity(p.riding)) if (se->type == "seat" && se->data.is_object())
     helm = reg().block(reg().blockId(se->data.value("block", std::string()))).has("helm");
-  if (helm || (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("navTable"))) {
+  const bool table = u.hasHit() && (reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("navTable") || reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).str("holo") == "globe");
+  if (helm || table) {   // (a star table of the kit's too: the galaxy over it)
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It shows no ship to steer"); return true; }
     if (shipLevel(lv) < repairNo("cargo")) { lv.fx->message(p.id, "The ship can't cruise yet: the hull and the cargo beam come first"); return true; }
-    openScreen(lv, p, "nav", json::object());
+    openScreen(lv, p, "nav", table && !helm ? json{{"pos", {u.hit.x, u.hit.y, u.hit.z}}} : json::object());
     return true;
+  }
+  // a jump coil booster (tools/port/galaxy.py) fitted by hand: used on the jump coil's panel or on the drive core, it's
+  // the coil's for good (shipRec "boosters"), and the hyperdrive reaches further (shipJumpRange)
+  if (u.hasHit() && !p.held().empty()) if (const ItemDef* bi = reg().item(p.held().id); bi && bi->num("coilBooster", 0) > 0) {
+    const BlockDef& hb = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));
+    const Repair* at = p.realm == REALM_SHIP ? repairAt(lv, u.hit) : nullptr;
+    if ((at && at->key == "jump") || hb.key.rfind("sk_drive_", 0) == 0) {
+      if (lv.isRemote()) { contentAction(lv, p, "coilBooster", json{{"x", u.hit.x}, {"y", u.hit.y}, {"z", u.hit.z}}); return true; }
+      shipFitBooster(lv, p);
+      return true;
+    }
   }
   // a burnt-out panel: a repair fitted
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("shipFault")) {
@@ -954,32 +984,99 @@ std::vector<NavDest> navDestinations(Level& lv) {
       out.push_back(d);
     }
   }
-  // jumps: to each other star (arriving over its first world), or home from one (the jump coil, repair 8)
-  auto jump = [&](NavDest d, int cost, float seconds) {
-    d.jump = true; d.cost = cost; d.costBack = cost; d.seconds = seconds;
-    judge(d, 8, "The jump coil must be mended (it needs the Star Chart)");
-    out.push_back(d);
-  };
-  if (hereSys) {
-    NavDest d; d.key = "home"; d.name = "the home world"; d.kind = "a jump home"; d.notes = "Back to the home system, over the home world.";
-    jump(d, hereSys->jumpCost, hereSys->jumpSeconds);
-  }
-  for (const StarSystem& S : starSystems()) {
-    if (&S == hereSys || S.worlds.empty()) continue;
-    NavDest d; d.key = S.worlds[0];
-    if (const BodyCard* b = bodyCard(d.key)) card(d, b);
-    d.star = S.name + ", " + S.star;
-    d.kind = "a jump to " + S.star + " in the " + std::string(S.ring == 1 ? "near" : S.ring == 2 ? "middle" : "far") + " ring: " + std::to_string(S.worlds.size()) + " worlds";
-    jump(d, std::max(S.jumpCost, hereSys ? hereSys->jumpCost : 0), S.jumpSeconds);
+  // jumps: to the stars in the hyperdrive's reach (gen/galaxy.h), nearest first, arriving over a star's first world (home a
+  // star like the others: over the home world); the list keeps the nearest few (and home when it's in reach): every star in
+  // reach can be jumped to from the galaxy map (shipJumpDest). Till the coil is mended, the stars a base jump would reach,
+  // shown and not yet open
+  const i32 seed = (i32)lv.info.seed;
+  GalaxyStar hs;
+  if (!galaxyStar(seed, shipStarKey(lv), hs)) return out;
+  const double range = shipJumpRange(lv), baseLy = galaxyData().value("hyperdrive", json::object()).value("baseLy", 100.0);
+  const size_t most = (size_t)galaxyData().value("map", json::object()).value("navJumps", 40);
+  size_t listed = 0;
+  for (const GalaxyStar& g : galaxyStarsNear(seed, hs.pos, range > 0 ? range : baseLy)) {
+    if (g.key == hs.key || (listed >= most && !g.home)) continue;
+    NavDest d;
+    if (!shipJumpDest(lv, g.key, d)) continue;
+    out.push_back(d); listed++;
   }
   return out;
 }
+static ShipTechStatsFn g_techStats;   // (the rolled ship tech's, when it's there: setShipTechStats)
+bool shipJumpDest(Level& lv, const std::string& starKey, NavDest& d) {
+  const i32 seed = (i32)lv.info.seed;
+  GalaxyStar hs, g;
+  if (!galaxyStar(seed, shipStarKey(lv), hs) || !galaxyStar(seed, starKey, g) || g.key == hs.key) return false;
+  const double range = shipJumpRange(lv);
+  const json grec = lv.info.data.is_object() ? lv.info.data.value("galaxy", json::object()) : json::object();
+  d = NavDest();
+  d.ly = glm::distance(g.pos, hs.pos); d.starKey = g.key; d.cls = g.cls; d.coreLy = g.coreLy(); d.visited = galaxyVisited(grec, g.key);
+  const std::string ly = std::to_string((int)std::lround(d.ly)) + " light-years";
+  if (g.home) { d.key = "home"; d.name = "the home world"; d.star = "the home system"; d.kind = "a jump home, " + ly; d.notes = "Back to the home system, over the home world."; }
+  else {
+    const StarSystem* S = starSystem(g.key);
+    if (!S || S->worlds.empty()) return false;
+    d.key = S->worlds[0];
+    if (const BodyCard* b = bodyCard(d.key)) { d.name = b->name; d.notes = b->notes; d.tier = b->tier; d.gravity = b->gravity; d.air = b->air; d.tempDay = b->tempDay; d.tempNight = b->tempNight; d.rad = b->rad; }
+    d.star = S->name + ", " + S->star;
+    d.kind = "a jump to " + S->star + ", " + ly + ": " + std::to_string(S->worlds.size()) + " worlds" + (S->station ? " and a station" : "");
+  }
+  d.jump = true; d.cost = d.costBack = galaxyJumpFuel(d.ly); d.seconds = galaxyJumpSeconds(d.ly);
+  const int fuel = shipFuel(lv);
+  if (underWay(lv)) d.why = "Under way already";
+  else if (shipLevel(lv) < repairNo("jump")) d.why = "The jump coil must be mended (it needs the Star Chart)";
+  else if (range <= 0) d.why = "The ship has no jump drive: its engine carries the jump coil";
+  else if (d.ly > range + 1e-9) d.why = std::to_string((int)std::lround(d.ly - range)) + " light-years past the drive's reach";
+  else {
+    std::string below;
+    for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm != REALM_SHIP && !static_cast<Player*>(e.get())->dead) { below = static_cast<Player*>(e.get())->name; break; }
+    if (!below.empty()) d.why = below + " is still down on the world below";
+    else if (fuel < d.cost) d.why = "Not enough fuel: " + std::to_string(d.cost) + " cells needed, the tank holds " + std::to_string(fuel);
+    else { d.can = true; if (fuel - d.cost < d.costBack) d.why = "One way: you'll need fuel there to come back"; }
+  }
+  return true;
+}
+std::map<std::string, float> shipStats(Level& lv) {
+  ShipAssembly A;
+  std::map<std::string, float> s = shipAssemblyOf(lv, A) ? shipAssemblyStats(A) : std::map<std::string, float>{{"jump", 1.f}};   // (an older design: the scout's coil)
+  const json& rec = shipRec(lv);
+  if (rec.contains("boosters") && rec["boosters"].is_array())
+    for (const json& b : rec["boosters"]) if (b.is_string()) if (const ItemDef* d = reg().item(b.get<std::string>())) s["jumpLy"] += (float)d->num("coilBooster", 0);
+  if (rec.contains("tech") && rec["tech"].is_array()) {
+    std::vector<std::string> ids;   // (the rolled upgrades fitted at a bench: "template#seed", core/tech_modules.h)
+    for (const json& t : rec["tech"]) {
+      if (g_techStats) { g_techStats(t, s); continue; }
+      if (t.is_string()) ids.push_back(t.get<std::string>());
+      else if (t.is_object() && t.contains("stats") && t["stats"].is_object()) for (auto& [k, v] : t["stats"].items()) if (v.is_number()) s[k] += v.get<float>();
+    }
+    if (!ids.empty()) for (auto& [k, v] : techSums(ids, "ship")) if (k == "jumpLy" || k == "jumpPct") s[k] += v;   // (a jump upgrade's light-years and share)
+  }
+  return s;
+}
+void setShipTechStats(ShipTechStatsFn f) { g_techStats = std::move(f); }
+double shipJumpRange(Level& lv) { return shipLevel(lv) >= repairNo("jump") ? galaxyJumpRange(shipStats(lv)) : 0.0; }
+std::string shipStarKey(Level& lv) {
+  const json& rec = shipRec(lv);
+  if (underWay(lv) && rec["travel"].is_object() && rec["travel"].contains("from")) return rec["travel"].value("from", std::string("home"));
+  const std::string s = galaxySystemKeyOf(orbitKey(lv));
+  return s.empty() ? std::string("home") : s;
+}
 bool shipTravel(Level& lv, Player& p, const std::string& to) {
-  for (const NavDest& d : navDestinations(lv)) if (d.key == to) {
+  std::vector<NavDest> D = navDestinations(lv);
+  {   // a star in reach that the list doesn't keep (the galaxy map's): its own jump
+    bool listed = false; for (const NavDest& d : D) listed |= d.key == to;
+    const std::string star = to == "home" ? std::string("home") : galaxySystemKeyOf(to);
+    NavDest j;
+    if (!listed && !star.empty() && (to == "home" || to == star + "p0") && shipJumpDest(lv, star, j) && j.key == to) D.push_back(j);
+  }
+  for (const NavDest& d : D) if (d.key == to) {
     if (!d.can) { lv.fx->message(p.id, d.why.empty() ? "The ship can't go there" : d.why); return false; }
     json& rec = shipRec(lv);
+    if (d.jump) ensureRealms(lv, to);   // (an open star's realms, handed out as the ship sets off for it)
+    const std::string from = shipStarKey(lv);
     if (!d.crawl) rec["fuel"] = shipFuel(lv) - d.cost;
-    rec["travel"] = {{"to", to}, {"t", 0.0}, {"cruise", d.seconds}, {"crawl", d.crawl}, {"jump", d.jump}};
+    rec["travel"] = {{"to", to}, {"t", 0.0}, {"cruise", d.seconds}, {"crawl", d.crawl}, {"jump", d.jump}, {"from", from}};
+    if (d.jump) rec["travel"]["ly"] = std::round(d.ly * 10) / 10;
     {
       const u32 h = hash32((i32)lv.info.seed, (int)lv.info.day, (int)(lv.info.time * 10), 0xFA017);
       const double chance = lv.info.rules.is_object() && lv.info.rules.contains("shipFaults") ? lv.info.rules.value("shipFaults", 0.0) : d.jump ? 0.5 : 0.25;
@@ -996,6 +1093,24 @@ bool shipTravel(Level& lv, Player& p, const std::string& to) {
   }
   lv.fx->message(p.id, "No such place on the charts");
   return false;
+}
+
+bool shipFitBooster(Level& lv, Player& p) {
+  const ItemDef* bi = !p.held().empty() ? reg().item(p.held().id) : nullptr;
+  if (!bi || bi->num("coilBooster", 0) <= 0) return false;
+  if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It fits only your own ship's jump coil"); return false; }
+  if (shipLevel(lv) < repairNo("jump")) { lv.fx->message(p.id, "The jump coil must be mended before a booster can go on it"); return false; }
+  json& B = shipRec(lv)["boosters"];
+  if (!B.is_array()) B = json::array();
+  for (const json& k : B) if (k == bi->key) { lv.fx->message(p.id, "The coil already carries a " + bi->name + ": one of each Mk"); return false; }
+  const double was = shipJumpRange(lv);
+  B.push_back(bi->key);
+  if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
+  writeStatus(lv);
+  lv.fx->message(p.id, "The " + bi->name + " is fitted to the jump coil: the jump range is " + std::to_string((int)std::lround(shipJumpRange(lv))) +
+                 " light-years (it was " + std::to_string((int)std::lround(was)) + ")", "rare");
+  shipSound(lv, "ship_repair_done", drivePos(lv), 24);
+  return true;
 }
 
 std::string shipFaultKind(Level& lv) { return faultKind(lv); }
@@ -1065,6 +1180,7 @@ void shipDebugArriveNow(Level& lv) {   // (the trip under way over at once: in o
   if (!r.contains("travel") || !r["travel"].is_object()) return;
   const std::string to = r["travel"].value("to", std::string("home"));
   r["orbit"] = to; r.erase("travel");
+  galaxyMarkVisited(galaxyRec(lv), galaxySystemKeyOf(to), lv.info.day);
   writeStatus(lv);
 }
 void shipDebugBeamDown(Level& lv, Player& p) { beamDown(lv, p); }
