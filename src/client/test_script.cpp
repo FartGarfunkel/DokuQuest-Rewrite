@@ -566,6 +566,9 @@ void runStep(App& a, const json& st) {
   } else if (op == "rule" && s) {   // rule{key, value}: set a world rule (shipStart, realSky...) on the open world
     if (!s->level->info.rules.is_object()) s->level->info.rules = json::object();
     s->level->info.rules[st.value("key", std::string())] = st.contains("value") ? st["value"] : json(true);
+  } else if (op == "shipLevel" && s) {   // shipLevel{n}: the ship's repairs done set straight (shots of a mended ship: sim/ship.cpp)
+    json& d = s->level->info.data["ship"]; if (!d.is_object()) d = json::object();
+    d["level"] = st.value("n", 0);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));

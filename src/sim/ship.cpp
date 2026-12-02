@@ -832,6 +832,7 @@ std::string shipOrbitName(Level& lv) { return placeName(orbitKey(lv)); }
 int shipOrbitRealm(Level& lv) { return orbitRealm(lv); }
 int shipFuel(Level& lv) { return shipRec(lv).value("fuel", 0); }
 bool shipInTransit(Level& lv) { return underWay(lv); }
+bool shipDriveMended(Level& lv) { return shipLevel(lv) >= repairNo("drive"); }
 int shipFuelCap(Level& lv) { return fuelCap(lv); }
 float shipTransitLeft(Level& lv) {
   if (!underWay(lv)) return 0;
