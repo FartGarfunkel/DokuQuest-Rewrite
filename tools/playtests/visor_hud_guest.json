@@ -1,0 +1,11 @@
+{
+ "_comment": "The guest's half of visor_hud_host.json: in at the spawn, it waits for the host to stand three blocks off with its back to it, steps in behind the host (behind{dist}) and takes the shot of the light bar on the host's helmet.",
+ "steps": [
+  {"wait": 60, "secs": 62, "do": "behind", "dist": 2.2},
+  {"wait": 30, "secs": 1, "do": "behind", "dist": 2.2},
+  {"wait": 2, "do": "expect", "othersAirBelow": 50},
+  {"wait": 5, "do": "shot", "path": "vh_guest_sees_host.png"},
+  {"wait": 30, "secs": 0.6, "do": "shot", "path": "vh_guest_sees_host_b.png"},
+  {"wait": 5, "do": "quit"}
+ ]
+}
