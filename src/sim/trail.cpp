@@ -623,14 +623,19 @@ void registerTrail() {
       }
       return "Skipped to " + trailStepName(to) + "'s way in (" + star + "); fragments " + std::to_string(jnum(R, "frags"));
     }
-    if (op == "slay") {   // the awake guardian (or its step's) beaten where it stands
+    if (op == "slay") {   // the awake guardian dealt its last blow by you, where it stands (its death as a fight's: drops, the fall)
       if (!p) return "";
       for (auto& e : lv.entities()) if (e && !e->removed && e->data.is_object() && e->data.contains("trailStep") && e->realm == p->realm) {
-        e->hp = 0;
         const int s = e->data.value("trailStep", 0);
-        trailGuardianFell(lv, s, e->realm, e->pos);
-        e->removed = true;
-        return trailGuardianName(s) + " is beaten";
+        for (const char* k : {"gIntro", "gPhaseT", "gExposed"}) e->data[k] = 0.f;   // (out of its coming, its roar, the ground)
+        e->data.erase("gMove"); e->data["inBlock"] = false;
+        e->data["gPhase"] = 3;
+        if (auto* c = dynamic_cast<Creature*>(e.get())) {
+          if (const float fl = e->data.value("gFloor", e->pos.y); e->pos.y < fl) { e->pos.y = fl + 0.05f; e->prevPos = e->pos; }
+          c->hp = 1;
+          DamageSrc ds; ds.knock = 0; damageEntity(lv, *c, 50.f, p, "mob", ds);
+        }
+        return trailGuardianName(s) + (e->hp <= 0 || !static_cast<Creature*>(e.get())->alive() ? " is beaten" : " still stands");
       }
       return "No guardian awake here";
     }
