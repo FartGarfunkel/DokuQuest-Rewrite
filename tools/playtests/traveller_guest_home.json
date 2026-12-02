@@ -1,0 +1,22 @@
+{
+ "_comment": "Travellers, part 1 of 3 (sim/traveller.h): the guest's own home world. A ship world whose ship is the scout with the c9 nose, mended and fuelled; the character given diamonds, iron and a multitool's worth of gear, the patchwork suit worn; gold and diamonds stowed in the ship's hold. Saved and closed: this is what travels. Start with --rule shipDesign=scout_c9 and a settings.json whose playerName is Guestie. Then traveller_host.json and traveller_guest.json.",
+ "steps": [
+  {"wait": 30, "do": "rule", "key": "shipFaults", "value": 0},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "secs": 4, "do": "expect", "realm": 4},
+  {"do": "cmd", "text": "/ship repair"},
+  {"do": "cmd", "text": "/ship fuel 30"},
+  {"do": "give", "item": "diamond", "n": 12},
+  {"do": "give", "item": "iron_ingot", "n": 20},
+  {"do": "give", "item": "emerald", "n": 6},
+  {"do": "wear", "item": "patchwork_helmet"},
+  {"do": "wear", "item": "patchwork_suit"},
+  {"do": "wear", "item": "patchwork_boots"},
+  {"do": "holdPut", "item": "gold_ingot", "n": 4},
+  {"do": "holdPut", "item": "diamond", "n": 7},
+  {"wait": 10, "do": "save"},
+  {"wait": 10, "do": "leave", "toTitle": true},
+  {"wait": 20, "do": "travelExpect", "homeItem": "diamond", "homeCount": 19, "away": false},
+  {"wait": 10, "do": "quit"}
+ ]
+}
