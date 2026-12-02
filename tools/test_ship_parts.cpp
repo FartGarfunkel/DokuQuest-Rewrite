@@ -227,8 +227,7 @@ int main(int argc, char** argv) {
         auto key = [](const Quad& q) { char b[160]; snprintf(b, sizeof b, "%.3f %.3f %.3f %.3f %.3f %.3f %d", q.p[0].x, q.p[0].y, q.p[0].z, q.p[2].x, q.p[2].y, q.p[2].z, (int)q.mat); return std::string(b); };
         std::multiset<std::string> hostQ; for (const Quad& q : MA->quads) hostQ.insert(key(q));
         Section sec; sec.z0 = 0.f; sec.z1 = (float)h.def->length; sec.o = outlineOf(h.params); sec.def = h.def;
-        vec3 moff(0); if (d->params.contains("offset") && d->params["offset"].size() >= 3) moff = vec3(d->params["offset"][0].get<float>(), d->params["offset"][1].get<float>(), d->params["offset"][2].get<float>());
-        const mat4 inv = glm::inverse(measuredMountFrame(sec, face) * glm::translate(mat4(1), moff));
+        const mat4 inv = glm::inverse(measuredMountFrame(sec, face) * measuredCutLocal(d->params, G));
         const vec3 off(0.5f, (float)SHIP_DECK_Y, 0.f);
         std::vector<Tri> T; int plumes = 0;
         for (const Quad& q : MB->quads) {

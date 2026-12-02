@@ -21189,6 +21189,192 @@
     "side": "iron_block",
     "end": "iron_block"
    }
+  ],
+  "sk_medi_pod_box": [
+   {
+    "b": [
+     1,
+     0,
+     0,
+     15,
+     8,
+     16
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     0,
+     8,
+     0,
+     16,
+     16,
+     4
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_waste_unit_box": [
+   {
+    "b": [
+     3,
+     0,
+     2,
+     13,
+     7,
+     12
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     3,
+     0,
+     0,
+     13,
+     14,
+     3
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_living_wall_box": [
+   {
+    "b": [
+     0,
+     0,
+     0,
+     16,
+     6,
+     6
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     0,
+     6,
+     0,
+     16,
+     16,
+     1
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_cargo_rack_box": [
+   {
+    "b": [
+     0,
+     0,
+     1,
+     16,
+     16,
+     14
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_maint_bench_box": [
+   {
+    "b": [
+     0,
+     0,
+     1,
+     16,
+     8.6,
+     15
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     0,
+     8.6,
+     0,
+     16,
+     16,
+     1
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_nutrition_unit_box": [
+   {
+    "b": [
+     0,
+     0,
+     1,
+     16,
+     8.5,
+     15
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   },
+   {
+    "b": [
+     0,
+     8.5,
+     0,
+     16,
+     16,
+     4
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_refiner_unit_box": [
+   {
+    "b": [
+     2,
+     0,
+     2,
+     14,
+     13,
+     14
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
+  ],
+  "sk_mission_radar_box": [
+   {
+    "b": [
+     2,
+     4,
+     0,
+     14,
+     14,
+     2
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
+  ],
+  "sk_mini_portal_box": [
+   {
+    "b": [
+     0,
+     0,
+     0,
+     16,
+     1.6,
+     16
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   }
   ]
  }
 }

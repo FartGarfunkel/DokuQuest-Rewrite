@@ -67,6 +67,16 @@ const std::map<std::string, Builder>& builders() {
       {"kit_locker", {prop::kitLocker, 600}},
       {"wall_lantern", {prop::wallLantern, 600, vec3(-0.5f), vec3(0.5f), true}},
       {"tool_rack", {prop::toolRackP, 800, vec3(-0.5f), vec3(0.5f), true}},
+      // the ship's other interior fittings (assets/prop_ship_fittings.cpp)
+      {"medi_pod", {prop::mediPodP, 1200, vec3(-0.5f), vec3(0.5f, 0.82f, 0.5f)}},
+      {"waste_unit", {prop::wasteUnitP, 1000}},
+      {"living_wall", {prop::livingWallP, 1000, vec3(-0.5f), vec3(0.5f, 0.98f, 0.5f)}},
+      {"cargo_rack", {prop::cargoRackP, 1400, vec3(-0.5f), vec3(0.5f, 0.92f, 0.5f)}},
+      {"maint_bench", {prop::maintBenchP, 1600, vec3(-0.5f), vec3(0.5f, 0.88f, 0.5f)}},
+      {"nutrition_unit", {prop::nutritionUnitP, 1200, vec3(-0.5f), vec3(0.5f, 0.84f, 0.5f)}},
+      {"refiner_unit", {prop::refinerUnitP, 1200}},
+      {"mission_radar", {prop::missionRadarP, 1200, vec3(-0.5f), vec3(0.5f), true}},
+      {"mini_portal", {prop::miniPortalP, 1200, vec3(-0.5f), vec3(0.5f, 1.1f, 0.5f)}},
       {"menu_tablet", {prop::menuTablet, 1400, vec3(-0.5f), vec3(0.5f), true}},   // (held in the hands, never placed: render/item_layers.cpp; "wall": its foot on no floor)
       {"tablet_clip", {prop::tabletClip, 600, vec3(-0.5f), vec3(0.5f), true}},     // (at the hip: render/char_layer.cpp)
       {"tablet_strap", {prop::tabletStrap, 100, vec3(-0.5f, -1.f, -0.5f), vec3(0.5f), true}},
