@@ -6,6 +6,10 @@
 #include <string_view>
 #include "ui/screen.h"
 #include "ui/theme.h"
+#include "assets/font_files.h"
+#include "ui/layout_check.h"
+#include <cstdio>
+#include <map>
 #include "ui/osk.h"
 #include "ui/ui.h"
 #include "ui/book.h"
@@ -207,6 +211,17 @@ bool bookUiStationOn(App& a) {
   return t && std::string(t->id()).rfind("cinematic", 0) == 0 && a.frame <= g_stationAsked + 2;
 }
 
+namespace { bool g_layoutAsked = false, g_layoutDone = false; std::vector<std::string> g_layoutIssues; std::string g_layoutScale; }
+void bookUiLayoutAsk() { g_layoutAsked = true; g_layoutDone = false; }
+namespace { std::map<std::pair<std::string, int>, std::pair<ImVec2, ImVec2>> g_noted; }
+void bookUiNoteRect(const char* kind, int i, ImVec2 a, ImVec2 b) { if (g_drawing) g_noted[{kind, i}] = {a, b}; }
+bool bookUiRectOnWindow(const std::string& kind, int i, ImVec2& c) {
+  auto it = g_noted.find({kind, i});
+  if (it == g_noted.end()) return false;
+  c = ImVec2((it->second.first.x + it->second.second.x) * 0.5f, (it->second.first.y + it->second.second.y) * 0.5f);
+  return bookUiPicToWindow(c);
+}
+bool bookUiLayoutFound(std::vector<std::string>& issues, std::string& scale) { if (!g_layoutDone) return false; issues = g_layoutIssues; scale = g_layoutScale; return true; }
 bool bookUiDark(App& a) { return ui::tabletMenus() || a.settings.extra.value("bookDark", true); }   // (the tablet's glass: light writing)
 unsigned bookUiTexture() { return g_tex; }
 bool bookUiDrawing() { return g_drawing; }
@@ -414,18 +429,19 @@ void bookUiRender(App& a, bool station) {
   io.AddMouseWheelEvent(wheelH, wheel);
   for (int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_GamepadStart; k++) io.AddKeyEvent((ImGuiKey)k, keyDown[k] != 0);
   if (!typed.empty()) io.AddInputCharactersUTF8(typed.c_str());
+  const float guiRel = ui::guiScaleRelative(a);   // (Options → GUI Scale against Auto, for the window: before the picture's size stands in for it)
   const int sw = a.width, sh = a.height; const float su = a.uiScale;
   a.width = W; a.height = H;
   // the interface's size on the pages: on the tablet it grows with the glass (the window), never under a readable
   // minimum; the paper book keeps the screen's own size at most
   const bool glassPics = ui::tabletMenus() && !station;
-  const float k = glassPics ? clampv(std::min(W / 720.f, H / 470.f), 1.05f, 2.6f) / std::max(0.1f, ui::baseZoom())
+  const float k = glassPics ? ui::tabletZoom((float)W, (float)H, guiRel, textScale(a.settings.extra)) / std::max(0.1f, ui::baseZoom())
                             : clampv(std::min(W / 900.f, H / 600.f) / std::max(0.1f, ui::baseZoom()), 0.35f, ui::tabletMenus() ? 1.3f : 1.f);   // (the tablet at a station: its writing a little larger than the paper's)
   ui::localZoom(k); a.uiScale = ui::Z();
   ui::feedNav(a);
   ImGui::NewFrame();
   ImGui::PushFont(a.fontUi);
-  g_drawing = true; g_spread = false; g_ribs.clear();
+  g_drawing = true; g_spread = false; g_ribs.clear(); g_noted.clear();   // (the tabs and bookmarks noted afresh: this picture's)
   ui::setGlassTextShadow(ui::tabletMenus());   // (light writing on the glass: a soft shadow under it)
   if (station) drawStationBag(a, g_stationPad);   // (the scene's own UI is drawn over the world as ever)
   else {
@@ -470,6 +486,13 @@ void bookUiRender(App& a, bool station) {
   ImGui::PopFont();
   ImGui::Render();
   ImDrawData* dd = ImGui::GetDrawData();
+  if (g_layoutAsked && !station) {   // (the layout check, asked for by a playtest: what this picture's writing gets wrong)
+    g_layoutAsked = false; g_layoutDone = true; g_layoutIssues.clear();
+    const ImVec2 la = g_spread ? g_spA : ImVec2(0, 0), lb = g_spread ? g_spB : ImVec2((float)W, (float)H);
+    for (const LayoutIssue& i : layoutIssues(g_ctx, dd, la, lb)) g_layoutIssues.push_back(layoutIssueLine(i));
+    char sc[160]; std::snprintf(sc, sizeof sc, "picture %dx%d zoom %.2f text %.0f%% gui x%.2f", W, H, ui::Z(), textScale(a.settings.extra) * 100.f, guiRel);
+    g_layoutScale = sc;
+  }
   if (!bookUiDark(a)) inkOnPaper(dd, ImGui::GetIO().Fonts->TexUvWhitePixel);
   if (ui::tabletMenus()) glassOnTablet(dd, ImGui::GetIO().Fonts->TexUvWhitePixel, ui::Z());   // (the rule: all of it glass, held up or at a station)
   ui::localZoom(1);

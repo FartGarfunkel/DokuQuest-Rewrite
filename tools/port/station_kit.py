@@ -80,7 +80,7 @@ TALK = {
     'greet': ["Welcome aboard {station}.", "Mind the pads: ships come in fast round here.", "You came in on the scout? Neat little ship.", "Good to see a new face."],
     'keeper': {
         'depot': ["Fuel cells, canisters, refined to order. What'll it be?", "Crude and frost brought in, cells handed out. That's the trade."],
-        'shipyard': ["Hull parts, keel kits, the tools to fit them. All paid from your account.", "Bring me ship scrap and I'll make it worth your while."],
+        'shipyard': ["Hull parts, fuel tanks, the tools to fit them. All paid from your account.", "Bring me ship scrap and I'll make it worth your while."],
         'suit': ["A good suit keeps you breathing. I've modules for heat, cold and worse.", "Canisters, packs, suits. Try the boots, they fit everyone."],
         'blueprints': ["Every part a builder can fit, drawn up and ready. Buy the plans, build it at the workshop by the pad.", "Want a better ship? It starts with a blueprint."],
         'tools': ["Scanners, welders, wrenches. The things that keep you alive out there.", "I'll take your ship scrap, too."],

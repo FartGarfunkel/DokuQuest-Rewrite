@@ -39,9 +39,9 @@ def main(d):
     rj = json.loads((d / 'recipes.json').read_text()); rs = rj['recipes']
     rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('keel'))]
     idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
-    for r in [{'out': 'keel_kit_mk2', 'n': 1, 'shape': ['MSM', 'SIS', 'MSM'], 'key': {'M': 'moonsilver_ingot', 'S': 'steel_ingot', 'I': 'iron_block'}, 'h': 3, 'w': 3, 'shipLevel': 3},
-              {'out': 'keel_kit_mk3', 'n': 1, 'shape': ['BMB', 'MKM', 'BMB'], 'key': {'B': 'sunbrass_ingot', 'M': 'moonsilver_ingot', 'K': 'keel_kit_mk2'}, 'h': 3, 'w': 3, 'shipLevel': 5},
-              {'out': 'ship_wrench', 'n': 1, 'shape': [' C ', ' IC', 'I  '], 'key': {'C': 'copper_ingot', 'I': 'iron_ingot'}, 'h': 3, 'w': 3, 'shipLevel': 0},
+    # (the keel kits retired with the keel's growth: a ship grows by its modules at a station's ship workshop now,
+    # sim/ship_builder.h; the kits stay as items, a kit already held saying why it won't)
+    for r in [{'out': 'ship_wrench', 'n': 1, 'shape': [' C ', ' IC', 'I  '], 'key': {'C': 'copper_ingot', 'I': 'iron_ingot'}, 'h': 3, 'w': 3, 'shipLevel': 0},
               {'out': 'ore_scanner', 'n': 1, 'shape': ['GAG', 'CRC', 'CIC'], 'key': {'G': 'glass_pane', 'A': 'amethyst_shard', 'C': 'copper_ingot', 'R': 'redstone', 'I': 'iron_ingot'}, 'h': 3, 'w': 3, 'shipLevel': 1},
               {'out': 'ship_keel', 'n': 1, 'shape': ['SSS', 'SBS', 'SSS'], 'key': {'S': 'steel_ingot', 'B': 'iron_block'}, 'h': 3, 'w': 3, 'shipLevel': 7},
               {'out': 'hull_welder', 'n': 1, 'shape': ['  M', 'IC ', 'II '], 'key': {'M': 'magma_cream', 'I': 'iron_ingot', 'C': 'copper_ingot'}, 'h': 3, 'w': 3, 'shipLevel': 3}]:
