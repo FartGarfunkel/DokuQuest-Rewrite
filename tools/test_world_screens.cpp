@@ -48,6 +48,20 @@ int main(int argc, char** argv) {
     check(touchNearest(B, vec2(65, 30), vec2(-1, 0)) == 1, "and back left");
     check(touchNearest(B, vec2(65, 30), vec2(0, -1)) == -1 || touchNearest(B, vec2(65, 30), vec2(0, -1)) == 1, "up: only a button above");
   }
+  // ---- text always fits its screen (the owner, 2026-12-02: "some text still runs off screens") ----
+  {
+    TouchUi ui; ui.size = vec2(120, 60); ui.begin();
+    ui.text(vec2(6, 6), "A VERY LONG LINE OF SHIP TEXT THAT WOULD RUN OFF", 0xffffff, 2);
+    ui.text(vec2(6, 50), "BELOW THE FOOT", 0xffffff);
+    bool ok = !ui.texts.empty(); for (const auto& t : ui.texts) ok = ok && t.lo.x >= 0 && t.hi.x <= ui.size.x - ui.edge + 0.01f && t.hi.y <= ui.size.y;
+    check(ok && ui.texts.size() == 1, "a big line too wide shrinks and is cut inside the edge; one past the foot isn't drawn");
+    const auto L = ui.wrapLines("NEEDS FOCUS LENS (FROM THE WRECK 398 BLOCKS SOUTH-EAST OF WHERE YOU FIRST CAME DOWN)", 100);
+    bool fits = L.size() >= 4; for (const auto& l : L) fits = fits && ui.textWidth(l) <= 100;
+    check(fits, "a long line wraps at its words into lines that each fit (" + std::to_string(L.size()) + " lines)");
+    const auto W = ui.wrapLines("SUPERCALIFRAGILISTICEXPIALIDOCIOUS", 70);
+    bool fitsW = W.size() >= 2; for (const auto& l : W) fitsW = fitsW && ui.textWidth(l) <= 70;
+    check(fitsW, "a word longer than the line is broken");
+  }
   // ---- the props' screens in their cells (the registry's blocks and the kit's models) ----
   CoreOptions co; co.server = true; co.userDirOverride = "build/scratch/dq-test-wscreens";
   for (int i = 1; i < argc; i++) if (std::string(argv[i]) == "--userdir" && i + 1 < argc) co.userDirOverride = argv[++i];

@@ -7,6 +7,7 @@
 #include "sim/shipcomp.h"
 #include "sim/shipcomp_font.h"
 #include "sim/station.h"
+#include "sim/fabricator.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/crafting.h"
@@ -257,7 +258,7 @@ void appNav(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   if (!n) { ui.text(vec2(cx, y), "NO CHARTS", ui.th.dim); return; }
   const NavDest& d = D[(size_t)st.sel];
   float yy = y;
-  auto line = [&](const std::string& s, u32 col) { if (yy + 14 > ui.size.y - 30) return; ui.text(vec2(cx, yy), fit(ui, s, cw), col); yy += 14; };
+  auto line = [&](const std::string& s, u32 col) { if (yy + 14 > ui.size.y - 30) return; yy += 14.f * ui.wrap(vec2(cx, yy), cw, s, col, 1, std::max(1, (int)((ui.size.y - 30 - yy) / 14))); };   // (a long one wraps)
   line(upper(d.name), ui.th.hot);
   if (!d.star.empty()) line((d.jump ? "JUMP TO " : "AT ") + upper(d.star), ui.th.dim);
   line(upper(d.kind), ui.th.ink);
@@ -356,25 +357,41 @@ void appProg(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   const int errs = std::min(2, (int)cs.errors.size());
   const float textBot = by - 4 - errs * 14;
   const float lh = 14;
+  const float gx = M + ui.textWidth("000 "), cw = std::max(7.f, ui.textWidth("0")), width = ui.size.x - gx - M - 4;
+  const int perRow = std::max(4, (int)(width / cw));   // (the code's font is fixed-width: a long line wraps at this many)
+  struct VRow { int line, col; };   // each screen row: which line of the program, from which column
+  std::vector<VRow> V;
+  int cursorRow = -1;
+  for (int i = 0; i < (int)L.size(); i++) {
+    const int n = (int)L[(size_t)i].size();
+    for (int c0 = 0; c0 == 0 || c0 < n; c0 += perRow) {
+      if (i == cl && cc >= c0 && (cc < c0 + perRow || c0 + perRow >= n)) cursorRow = (int)V.size();
+      V.push_back({i, c0});
+    }
+  }
   const int shown = std::max(1, (int)((textBot - y) / lh));
-  if (cl >= 0 && st.typing) {   // (the cursor kept in view)
-    if (cl < (int)st.scroll) st.scroll = (float)cl;
-    if (cl >= (int)st.scroll + shown) st.scroll = (float)(cl - shown + 1);
+  if (cursorRow >= 0 && st.typing) {   // (the cursor kept in view)
+    if (cursorRow < (int)st.scroll) st.scroll = (float)cursorRow;
+    if (cursorRow >= (int)st.scroll + shown) st.scroll = (float)(cursorRow - shown + 1);
   }
-  const Rows r = rows(ui, st, vec2(M, y), vec2(ui.size.x - M, textBot), (int)L.size(), lh);
-  const float gx = M + ui.textWidth("000 ");
-  for (int i = r.first; i < (int)L.size() && i < r.first + r.shown; i++) {
-    const float yy = y + (i - r.first) * lh;
-    char num[8]; std::snprintf(num, sizeof num, "%3d", i + 1);
-    bool bad = false; for (const auto& er : cs.errors) if (er.line == i + 1) bad = true;
-    ui.text(vec2(M, yy), num, bad ? ui.th.warn : ui.th.dim);
+  const Rows r = rows(ui, st, vec2(M, y), vec2(ui.size.x - M, textBot), (int)V.size(), lh);
+  for (int k = r.first; k < (int)V.size() && k < r.first + r.shown; k++) {
+    const float yy = y + (k - r.first) * lh;
+    const int i = V[(size_t)k].line, c0 = V[(size_t)k].col;
     const std::string& s = L[(size_t)i];
+    if (c0 == 0) {   // the line's number on its first row; a wrapped line's rows go on under it
+      char num[8]; std::snprintf(num, sizeof num, "%3d", i + 1);
+      bool bad = false; for (const auto& er : cs.errors) if (er.line == i + 1) bad = true;
+      ui.text(vec2(M, yy), num, bad ? ui.th.warn : ui.th.dim);
+    }
+    const std::string part = s.substr((size_t)std::min(c0, (int)s.size()), (size_t)perRow);
     const size_t semi = s.find(';');
-    const float w0 = ui.text(vec2(gx, yy), fit(ui, s.substr(0, semi), ui.size.x - gx - M), ui.th.ink);
-    if (semi != std::string::npos) ui.text(vec2(gx + w0, yy), fit(ui, s.substr(semi), ui.size.x - gx - M - w0), ui.th.dim);   // (its remarks dimmer)
-    if (i == cl && st.typing && std::fmod(ui.time, 1.0) < 0.6) { const float cx = gx + ui.textWidth(s.substr(0, (size_t)std::clamp(cc, 0, (int)s.size()))); ui.rect(vec2(cx, yy), vec2(cx + 2, yy + 13), ui.th.hot); }
+    const int split = semi == std::string::npos ? (int)part.size() : std::clamp((int)semi - c0, 0, (int)part.size());
+    const float w0 = ui.text(vec2(gx, yy), part.substr(0, (size_t)split), ui.th.ink);
+    if (split < (int)part.size()) ui.text(vec2(gx + (split ? w0 : 0.f), yy), part.substr((size_t)split), ui.th.dim);   // (its remarks dimmer)
+    if (k == cursorRow && st.typing && std::fmod(ui.time, 1.0) < 0.6) { const float cx = gx + ui.textWidth(s.substr((size_t)c0, (size_t)std::clamp(cc - c0, 0, perRow))); ui.rect(vec2(cx, yy), vec2(cx + 2, yy + 13), ui.th.hot); }
   }
-  for (int i = 0; i < errs; i++) ui.text(vec2(M, textBot + 2 + i * 14), fit(ui, "LINE " + std::to_string(cs.errors[(size_t)i].line) + ": " + upper(cs.errors[(size_t)i].what), ui.size.x - 2 * M), ui.th.warn);
+  for (int i = 0; i < errs; i++) ui.text(vec2(M, textBot + 2 + i * 14), "LINE " + std::to_string(cs.errors[(size_t)i].line) + ": " + upper(cs.errors[(size_t)i].what), ui.th.warn);
   if (!c.remote && !st.typing && ui.dl) ui.text(vec2(ui.size.x - M - ui.textWidth(c.usingPad ? "TYPE: Y" : "TYPE AWAY"), by + 3), c.usingPad ? "TYPE: Y" : "TYPE AWAY", ui.th.dim);
 }
 
@@ -445,21 +462,54 @@ void appScan(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
   line(moving ? "UNDER WAY" : "NO READING", ui.th.dim);
 }
 
-// ---- the fabricator's holo: its power, the part the next repair wants; RECIPES opens its page on your tablet (its use) ----
-void appFab(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
+// ---- the fabricator's holo (sim/fabricator.h): what it makes, the chosen part's materials against your bag, PRINT; while it
+// prints, how far; done, the part waits on the bed for your hand (using the fabricator takes it) ----
+void appFab(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   Level* lv = levelOf(c); Player* p = playerOf(c);
-  header(ui, y, "FABRICATOR");
+  if (!lv || !p) { header(ui, y, "FABRICATOR"); noSignal(ui, y + 20, "OFFLINE"); return; }
+  World& w = lv->world(p->realm);
+  const FabState fs = fabState(*lv, w, c.pos);
+  const bool power = fabPowered(*lv, *p);
+  header(ui, y, power ? "FABRICATOR" : "FABRICATOR  NO POWER");
   y += 20;
-  if (!lv) { noSignal(ui, y, "OFFLINE"); return; }
-  const bool power = shipOf(*lv).value("power", false) && shipRepairsDone(*lv) >= 1;
-  const float w = ui.size.x - 2 * M;
-  ui.text(vec2(M, y), power ? "ONLINE" : "DARK: MEND THE COUPLINGS", power ? ui.th.good : ui.th.warn); y += 16;
-  for (const RepairLine& r : shipRepairs(*lv, c.remote ? nullptr : p)) if (r.next) {
-    ui.text(vec2(M, y), fit(ui, "NEXT: " + upper(r.name), w), ui.th.hot); y += 14;
-    if (!r.needs.empty() && y + 14 < ui.size.y - 30) { ui.text(vec2(M, y), fit(ui, "WANTS " + upper(r.needs), w), ui.th.accent); y += 14; }
+  const float W = ui.size.x - 2 * M;
+  auto nameOf = [](const std::string& k) { const ItemDef* d = reg().item(k); return upper(d ? d->name : k); };
+  if (fs.printing || fs.ready) {   // the print on the bed
+    ui.wrap(vec2(M, y), W, (fs.ready ? "READY: " : "PRINTING ") + nameOf(fs.out) + (fs.n > 1 ? " X" + std::to_string(fs.n) : ""), fs.ready ? ui.th.good : ui.th.hot, 1, 2);
+    y += 32;
+    ui.bar(vec2(M, y), vec2(ui.size.x - M, y + 14), fs.progress, ui.th.ink); y += 22;
+    if (fs.ready) ui.wrap(vec2(M, y), W, "TAKE IT OFF THE BED: REACH IN (USE THE FABRICATOR)", ui.th.accent, 1, 3);
+    else ui.text(vec2(M, y), std::to_string((int)std::ceil(fs.left)) + "S LEFT", ui.th.dim);
+    return;
   }
-  if (ui.button(touchId("recipes"), vec2(M, ui.size.y - M - 22), vec2(ui.size.x - M, ui.size.y - M), "RECIPES", !c.remote && power))
-    ui.passUse = true;   // (the fabricator used: its making on your tablet, as ever)
+  if (!power) { ui.wrap(vec2(M, y), W, "DARK: IT RUNS ONCE THE POWER COUPLINGS ARE MENDED", ui.th.warn, 1, 3); return; }
+  const auto R = fabRecipes(*lv);
+  const int n = (int)R.size();
+  if (!n) { ui.text(vec2(M, y), "NOTHING TO MAKE YET", ui.th.dim); return; }
+  st.sel = std::clamp(st.sel, 0, n - 1);
+  Bags bags{&p->inv, nullptr};
+  const float colW = std::floor(ui.size.x * 0.48f), rh = 18;
+  const Rows r = rows(ui, st, vec2(M, y), vec2(colW, ui.size.y - M), n, rh);
+  for (int i = r.first; i < n && i < r.first + r.shown; i++) {
+    const Recipe& rc = reg().recipes[(size_t)R[(size_t)i]];
+    const float yy = y + (i - r.first) * rh;
+    const bool can = c.remote || p->creative() || canCraft(bags, rc);
+    if (ui.button(TAB_ID + 50 + i, vec2(M, yy), vec2(colW - 5, yy + rh - 2), fit(ui, (can ? "" : "- ") + nameOf(rc.out), colW - M - 12).c_str(), true, i == st.sel)) st.sel = i;
+  }
+  // the chosen part: what it takes against what you carry, PRINT
+  const Recipe& rc = reg().recipes[(size_t)R[(size_t)st.sel]];
+  const float cx = colW + 4, cw = ui.size.x - cx - M, foot = ui.size.y - M - 26;
+  float yy = y;
+  yy += 14.f * ui.wrap(vec2(cx, yy), cw, nameOf(rc.out) + (rc.n > 1 ? " X" + std::to_string(rc.n) : ""), ui.th.hot, 1, 2);
+  for (auto& [k, need] : recipeIngredients(rc)) {
+    if (yy + 14 > foot) break;
+    const int have = k.size() && k[0] == '#' ? bags.countTag(k) : bags.count(k);
+    yy += 14.f * ui.wrap(vec2(cx, yy), cw, std::to_string(std::min(have, need)) + "/" + std::to_string(need) + " " + upper(ingredientLabel(k)), have >= need ? ui.th.ink : ui.th.warn, 1, 2);
+  }
+  const bool can = p->creative() || canCraft(bags, rc);
+  if (ui.button(touchId("print"), vec2(cx, ui.size.y - M - 22), vec2(ui.size.x - M, ui.size.y - M), "PRINT", !c.remote && can) && !c.remote) {
+    fabStartOrSend(*lv, *p, c.pos, R[(size_t)st.sel]); note(st, ui, "PRINTING");   // (paid from your bag: the host's)
+  }
 }
 
 // ---- the waystation's stalls ----

@@ -5,6 +5,7 @@
 #include "sim/tech.h"
 #include "sim/suit.h"
 #include "sim/crafting.h"
+#include "sim/fabricator.h"
 #include "sim/attach_play.h"
 #include "sim/item_uses.h"
 #include "sim/deeds.h"
@@ -1301,11 +1302,12 @@ void PlayerController::use(bool repeat, const PlayerInput& in, bool fromOff) {
         if (b.has("remains")) fallenOpened(lv, p, w, boxAt.x, boxAt.y, boxAt.z);   // (sim/fallen.h: now and then a trap)
         openScreen(lv, p, "container", {{"pos", pos}}); return;
       }
-      if (b.has("table") && worktableUse(lv, p, w, *hit, held)) { swingArm(); return; }   // sim/worktable.h: the top worked in the world
+      if (b.has("table") && !b.has("fabricator") && worktableUse(lv, p, w, *hit, held)) { swingArm(); return; }   // sim/worktable.h: the top worked in the world
       if (b.has("trough") && troughUse(lv, p, w, *hit, held)) { swingArm(); return; }   // sim/trough.h: food in, or back out
       if (b.has("fabricator")) {   // the ship's fabricator (sim/ship.cpp): dark till the power couplings are mended
         if (p.realm == REALM_SHIP && w.shipLevel < 1) { toastMsg("The fabricator's screen is blank: it needs full power (mend the power couplings)"); return; }
-        swingArm(); openScreen(lv, p, "table", {{"pos", pos}, {"classic", true}}); return;
+        if (fabState(lv, w, hit->block).ready) { swingArm(); fabTakeOrSend(lv, p, hit->block); return; }   // the part printed, taken off its bed by hand (sim/fabricator.h)
+        swingArm(); openScreen(lv, p, "fabricator", {{"pos", pos}}); return;   // its holo taken where it stands (ui/world_screens.h); the old table screen with the screens off
       }
       if (b.has("table")) { swingArm(); openScreen(lv, p, "table", {{"pos", pos}}); return; }   // (where: the crafting table scene leans over it, ui/cinematic_table.cpp)
       if (bhas(hit->id, BF::Furnace)) {

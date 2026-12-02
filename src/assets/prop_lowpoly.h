@@ -33,7 +33,7 @@ u64 propModelsStamp(const TileSet& ts);                // a hash of every prop a
 // space) to `angle` radians when fully open. Its body without them is the model "prop:<name>@base" (with its dark inside,
 // so the open box isn't hollow), part i "prop:<name>@part<i>" (its underside or back painted dark).
 struct PropHinge { vec3 pivot{0}, axis{1, 0, 0}; float angle = 0; };
-struct PropOpening { int parts = 1; PropHinge hinge[2]; float splitY = 0; bool doors = false; };
+struct PropOpening { int parts = 1; PropHinge hinge[2]; float splitY = 0; bool doors = false; bool printer = false; };   // printer: the fabricator (part 0 its print head, sliding along its gantry; its body without the head or the half-made part: sim/fabricator.h prints the real one)
 const PropOpening* propOpening(const std::string& name);
 mat4 propPartMatrix(const PropOpening& o, int part, float open);   // model space: part `part` turned `open` (0..1) of the way
 void registerPropLayer();                              // render/prop_layer.cpp

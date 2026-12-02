@@ -57,7 +57,7 @@ static void onScreenOpen(App& a, const json& args) {
   std::function<std::unique_ptr<Screen>()> make;
   // the ship's computer and its keyboard, the helm's charts, the waystation's stalls and board: used on their own screens
   // where they stand (ui/world_screens.h); the old menus when there's no screen there (or Options says so)
-  if (kind == "computer" || kind == "keys" || kind == "nav" || kind == "trade" || kind == "jobs") {
+  if (kind == "computer" || kind == "keys" || kind == "nav" || kind == "trade" || kind == "jobs" || kind == "fabricator") {
     const std::string stall = kind == "trade" ? o.value("stall", std::string("terminal")) : std::string();
     if (worldScreenOpen(a, kind, io.hasPos ? &io.pos : nullptr, stall)) return;
   }
@@ -73,6 +73,7 @@ static void onScreenOpen(App& a, const json& args) {
       io.entTitle = "Party Chest";   // (its pos kept: the lid lifts)
     }
   }
+  else if (kind == "fabricator") { io.mode = "table"; }   // (the screens off: the fabricator's making as the old table screen)
   else if (kind == "table") {
     io.mode = "table";
     if (io.hasPos && a.settings.extra.value("cinematicStations", true) && !o.value("classic", false)) { ivec3 p = io.pos; make = [p] { return makeCinematicTableScreen(p); }; }   // ui/cinematic_table.cpp
