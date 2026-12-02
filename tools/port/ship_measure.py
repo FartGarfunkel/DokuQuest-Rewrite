@@ -43,10 +43,10 @@ def inset(half, t, floor):
         out.append([round(x, 3), round(y, 3)])
     return out
 
-def measured(stations, floor, plate=PLATE_T, roof=ROOF_T, rise=False):
+def measured(stations, floor, plate=PLATE_T, roof=ROOF_T, rise=False, clamp=False):
     """each station's room section: measured where given, else ('derive') the outer moved in by the wall's thickness
     (thin round its glass, the floor flat at the deck; rise: where the keel comes up over the deck, as under a glass nose,
-    the floor up with it a plate's thickness over it)"""
+    the floor up with it a plate's thickness over it; clamp: each room point held inside its outer one)"""
     out = []
     for i, s in enumerate(stations):
         s = dict(s)
@@ -57,6 +57,10 @@ def measured(stations, floor, plate=PLATE_T, roof=ROOF_T, rise=False):
             t[0] = plate if up else floor - s['out'][0][1]; t[n] = roof if n not in s['glass'] + prev else GLASS_T
             s['in'] = inset(s['out'], t, floor)
             s['in'][0][1] = round(s['out'][0][1] + plate, 3) if up else floor
+            if clamp:   # (a section too small for its walls, at a nose's tip: the room held inside it, never out through it)
+                ylo, yhi = min(q[1] for q in s['out']), max(q[1] for q in s['out'])
+                s['in'] = [[round(min(q[0], o[0] - 0.02), 3), round(min(max(q[1], ylo + 0.02), yhi - 0.02), 3)] for q, o in zip(s['in'], s['out'])]
+                for k in range(1, len(s['in'])): s['in'][k][1] = max(s['in'][k][1], s['in'][k - 1][1])
         out.append(s)
     return out
 
@@ -83,12 +87,23 @@ ROOM_IN = [[1.90, 0.13], [2.50, 0.90], [2.62, 1.45], [2.62, 2.15], [1.76, 2.90]]
 ROOM_FLOOR = 0.13
 FLANKS = [[-1, 2, 3, 4], [1, 2, 3, 4]]   # (the flanks and the roof's chamfers on both sides: the kit's plate columns and shoulders fill them)
 
-def room_stations(zs, door=None):
+# the reference's four room styles inside the same core (its walls, floor and ceiling in each style, sliced across a 1x1
+# room; the width of the plain walls' inner faces at each height, the median along it, read as the room's five points):
+# a an octagon flaring to its waist, b near boxy, c widening upward to a high shoulder, d a deep octagon
+# (each held within our ring's 2.62 m, the depth its timber ribs and frames take; the reference's walls are thinner)
+ROOM_STYLES = {k: [[min(x, ROOM_IN[2][0]), y] for x, y in v] for k, v in {
+               'a': [[1.78, 0.13], [2.16, 0.76], [2.70, 1.20], [2.50, 1.68], [1.86, 2.40]],
+               'b': [[2.13, 0.15], [2.55, 0.50], [2.70, 0.90], [2.60, 1.70], [2.30, 2.45]],
+               'c': [[2.13, 0.13], [2.25, 0.60], [2.46, 1.06], [2.88, 1.75], [2.60, 2.60]],
+               'd': [[1.71, 0.13], [2.18, 0.44], [2.60, 1.06], [2.62, 1.69], [2.04, 2.62]]}.items()}
+
+def room_stations(zs, door=None, inner=None):
     """the core's stations at zs (metres from its back), its flanks and chamfers left for the kit's columns; door: [z0, z1]
-    on the port side, the room's wall there left open for the doorway's bay"""
+    on the port side, the room's wall there left open for the doorway's bay; inner: the room's section (default ours, the
+    scout's cabin)"""
     out = []
     for z in zs:
-        st = {'z': z, 'out': ROOM_OUT, 'in': ROOM_IN, 'glass': [], 'gaps': FLANKS}
+        st = {'z': z, 'out': ROOM_OUT, 'in': inner or ROOM_IN, 'glass': [], 'gaps': FLANKS}
         if door and abs(z - door[0]) < 1e-6: st['igaps'] = [[-1, 1, 2, 3, 4]]
         out.append(st)
     return out

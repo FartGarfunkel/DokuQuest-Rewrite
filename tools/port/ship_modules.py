@@ -15,7 +15,8 @@ thrusters on its sides, legs under it, a scanner or turret on top).
               A family file may also define PICTURES(P) -> {tile name: 32x32 image}, P the hull's paint helpers
               (tools/port/ship_hull_paint.py: the Base pack's hand), for materials its builders register (registerHullMaterial).
               A mount family may say where its kinds fit on other families' modules, FITS = {module: {face: [kinds]}}
-              (added to their snaps), and add SHOWCASES = {name: assembly} (its parts fitted to a ship, for the test pad).
+              (added to their snaps), and add SHOWCASES = {name: assembly} (its parts fitted to a ship, for the test pad);
+              a family may add cuts to another's module, FITS_CUTS = {module: [variants]}.
   assemblies  here: each design's starting assembly: its spine (modules nose first, each at its fore cell's z) and its
               mounts (module, the spine module it's on, the face, its own params over the module's); the scout is the
               owner's example ship
@@ -148,6 +149,13 @@ def modules():
             if k not in mods: raise SystemExit('ship_modules: %s fits its kinds on %s, no such module' % (name, k))
             snaps = mods[k]['snaps'] = {f: list(ks) for f, ks in mods[k].get('snaps', {}).items()}
             for f, kinds in faces.items(): snaps.setdefault(f, []).extend(x for x in kinds if x not in snaps.get(f, []))
+    for name, m in families():   # a family's FITS_CUTS = {module: [variants]}: more cuts of another family's module (its parts
+        for k, vs in getattr(m, 'FITS_CUTS', {}).items():   # measured on the same head, say)
+            if k not in mods: raise SystemExit('ship_modules: %s adds cuts to %s, no such module' % (name, k))
+            ids = {v.get('id') for v in mods[k].get('variants', [])}
+            for v in vs:
+                if v.get('id') in ids: raise SystemExit('ship_modules: %s cut %s twice' % (k, v.get('id')))
+                mods[k]['variants'] = list(mods[k].get('variants', [])) + [v]
     return mods
 
 def showcases():   # the families' SHOWCASES = {name: assembly}: their parts fitted to a ship, to see them on the test pad
