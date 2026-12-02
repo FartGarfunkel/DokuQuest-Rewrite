@@ -203,14 +203,15 @@ int main(int argc, char** argv) {
     const bool rayOk = fieldRayRock(*lv, P.pos + vec3(0, P.eye, 0), way, 8.f, rk, hit);
     check(rayOk && rk == target, "the beam aimed at the nearest rock meets it (rock " + std::to_string(rk) + ")");
     auto count = [&](const std::string& k) { int n = 0; for (const ItemStack& s : P.inv) if (!s.empty() && s.id == k) n += s.n; return n; };
-    const int goldBefore = count("gold_nugget");
+    const RockYield y = rockYield(R[target]);
+    const std::string mainItem = y.items.empty() ? std::string("gold_nugget") : y.items[0].first;
+    const int goldBefore = count(mainItem);
     float secs = 0; bool broke = false;
     for (int i = 0; i < 20 * 20 && !broke; i++) { spaceRockBeamHost(*lv, P, F->key, target, 0.05f); secs += 0.05f; broke = rockMined(lv->info, F->key, target); }
     const float want2 = rockBeamSeconds(R[target].kind, multitoolStats(multitoolSpec(P.held())).speed);
     check(broke && std::fabs(secs - want2) < 0.11f, "held on it " + f2(secs) + " s (" + f2(want2) + "): it breaks");
-    const RockYield y = rockYield(R[target]);
-    int want3 = 0; for (auto& [k, n] : y.items) if (k == "gold_nugget") want3 += n;
-    check(count("gold_nugget") == goldBefore + want3 && rocksMined(lv->info, F->key) == 1, "its things in the bag (" + std::to_string(want3) + " gold), the rock gone");
+    int want3 = 0; for (auto& [k, n] : y.items) if (k == mainItem) want3 += n;
+    check(want3 > 0 && count(mainItem) == goldBefore + want3 && rocksMined(lv->info, F->key) == 1, "its things in the bag (" + std::to_string(want3) + " " + mainItem + "), the rock gone");
     check(!fieldRayRock(*lv, P.pos + vec3(0, P.eye, 0), way, 8.f, rk, hit) || rk != target, "the beam passes where it was");
     // a spacewalker drifting into a rock is kept to its surface
     int other = target + 1; while (other < (int)R.size() && !rockMineable(R[(size_t)other].kind)) other++;
