@@ -1,4 +1,5 @@
 #include "sim/level.h"
+#include "sim/ship_hold.h"
 #include "sim/ship_modules.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
@@ -217,6 +218,8 @@ void Level::tick(double dt) {
   { const bool im = rule(*this, "immersive"); for (auto& [r, w] : realms) w->immersive = im; recipeGate().immersive = im; }
   { const int sl = info.data.is_object() && info.data.contains("ship") && info.data["ship"].is_object() ? info.data["ship"].value("level", 0) : 0;
     for (auto& [r, w] : realms) w->shipLevel = sl;
+    const int hs = info.rules.is_object() && info.rules.value("shipStart", false) ? shipHoldSlots(*this) : 0;   // (sim/ship_hold.h)
+    for (auto& [r, w] : realms) w->holdSlots = hs;
     recipeGate().shipLevel = sl; recipeGate().fabricator = false; }   // (the gate: sim/crafting.h, for every recipe and smelt this tick)
   if (prof) {
     for (auto& [r, w] : realms) for (auto& s : w->systems) { FxRealmScope in(*this, r); double t = nowSeconds(); s->tick(*w, dt); t = nowSeconds() - t; pms[std::string("world.") + s->name()] += t; hitch(std::string("world.") + s->name(), t); }
