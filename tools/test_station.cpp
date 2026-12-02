@@ -248,7 +248,7 @@ int main(int argc, char** argv) {
     std::set<std::pair<int, int>> phases; std::set<std::string> looks;
     int samples = 0, ships = 0;
     for (int s = 0; s < (int)(TRAFFIC_ROUND * 3); s++) {
-      li.time = s;
+      li.data["stationClock"] = (double)s;
       const auto T = stationTraffic(li, "waystation");
       std::set<int> pads;
       samples++; ships += (int)T.size();
@@ -276,7 +276,7 @@ int main(int argc, char** argv) {
     check(lanes, "ships meeting in the tube pass in their own lanes");
     check(looks.size() >= 3, "they differ (" + std::to_string(looks.size()) + " looks over three rounds)");
     check(ships > samples / 2, "the hangar's busy: " + std::to_string(ships * 100 / std::max(1, samples)) + " ships a hundred moments");
-    li.time = 40; const auto A = stationTraffic(li, "waystation"); const auto B = stationTraffic(li, "waystation");
+    li.data["stationClock"] = 40.0; const auto A = stationTraffic(li, "waystation"); const auto B = stationTraffic(li, "waystation");
     check(A.size() == B.size() && (A.empty() || glm::distance(A[0].pose.origin, B[0].pose.origin) < 1e-4f), "the same moment, the same ships in the same places (for everyone)");
   }
 

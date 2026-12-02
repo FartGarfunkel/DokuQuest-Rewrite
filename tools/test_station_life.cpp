@@ -2,6 +2,7 @@
 // its folk (sim/station_folk.h) come when someone's aboard, a keeper at every stall facing the walkway, travellers walking
 // their walks, all of them talking and none hurt; they go when everyone's left. The stalls they keep have stock.
 #include "sim/station_folk.h"
+#include "sim/station_traffic.h"
 #include "sim/station.h"
 #include "sim/market.h"
 #include "sim/wallet.h"
@@ -24,7 +25,10 @@
 using namespace dq;
 static int passes = 0, fails = 0;
 static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
-struct NoFx : LevelFx {};
+struct NoFx : LevelFx {   // (it keeps the sounds raised, for the traffic's)
+  std::vector<std::pair<std::string, vec3>> heard;
+  void sound(const std::string& name, vec3 pos, float, float, float) override { heard.push_back({name, pos}); }
+};
 
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-station-life").string();
@@ -162,6 +166,31 @@ int main(int argc, char** argv) {
       check(differ > 5, st.stationKey() + " (" + economyName(k->economy) + ", " + wealthName(k->wealth) + "): its own prices (" + std::to_string(differ) + " differ)");
       break;
     }
+  }
+
+  // ---- the traffic heard (sim/station_traffic.h): a touchdown as each ship settles, a lift-off as it goes, thrusters inside
+  {
+    P->realm = REALM_STATION;
+    fx.heard.clear();
+    tick(2 * TRAFFIC_ROUND);   // (a ship's stay varies round to round: two rounds see every pad's arrive and go)
+    int down = 0, up = 0, puffs = 0, atPad = 0;
+    for (auto& [name, at] : fx.heard) {
+      if (name == "ship_touchdown") {
+        down++;
+        for (int pad = 0; pad < 4; pad++)
+          if (pad != STATION_BUILD_PAD && std::fabs(at.x - stationPadCentre(pad).x) < 1.5f && std::fabs(at.z - stationPadCentre(pad).z) < 1.5f) atPad++;
+      }
+      if (name == "ship_liftoff") up++;
+      if (name == "ship_thruster_puff") puffs++;
+    }
+    check(down >= 3 && atPad == down, "a touchdown heard as each ship settles, on its pad (" + std::to_string(down) + " in two rounds)");
+    check(up >= 3, "a lift-off as each goes (" + std::to_string(up) + ")");
+    check(puffs > 10, "their thrusters inside as they steer (" + std::to_string(puffs) + ")");
+    fx.heard.clear();
+    P->realm = REALM_MAIN;
+    tick(30);
+    int played = 0; for (auto& h : fx.heard) if (h.first.rfind("ship_", 0) == 0) played++;
+    check(played == 0, "nobody aboard: nothing played");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);
