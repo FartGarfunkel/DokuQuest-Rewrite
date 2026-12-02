@@ -106,6 +106,7 @@ static std::vector<std::string> deadEndItems() {
     "charges", "calendar", "label", "propick", "tongs", "shield", "mixedTool", "mixedArmor", "warHorn",
     "shipPart", "suit", "shipBeacon", "pack", "keelKit", "suitModule", "shipWrench", "airCanister", "oreScanner", "hullWelder",
     "ventTap", "surveyScanner", "terrainShaper",   // (the other worlds' gadgets: sim/planet_tools.cpp)
+    "farLocator",                                  // (a far world's site locator: sim/far_sites.cpp)
     "shipModule",   // (a ship part: fitted at a station's ship workshop, sim/ship_builder.h)
     "techModule",   // (a rolled tech upgrade: fitted at an upgrade bench, sim/tool_bench.h)
     "packTech",     // (pack tech: fitted in the pack's sockets in the tablet's Tech tab, sim/jetpack.h)

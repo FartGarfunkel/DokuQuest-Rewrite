@@ -98,7 +98,7 @@ FAM_NAME = {'green': 'Green', 'olive': 'Olive', 'teal': 'Teal', 'blue': 'Blue', 
 def ground_block(key, like, name, tex, **more):
     b = copy.deepcopy(like)
     for k in ('id', 'tint', 'planetLife', OWN, 'aliases'): b.pop(k, None)
-    b.update({'key': key, 'name': name, 'tex': tex, 'natural': True, 'terrain': True, OWN: True, 'farGround': True})
+    b.update({'key': key, 'name': name, 'tex': tex, 'natural': True, 'terrain': True, OWN: True, 'farGround': True, 'landTurn': True})
     b.update(more)
     return b
 
@@ -145,14 +145,25 @@ def grounds(P, R, bk):
             made['block/' + key] = paint(sand, r)
             blocks.append(ground_block(key, bk['sand'], '%s Sand' % s['name'].replace('_', ' ').title().replace('Concrete Powder', 'Dust'), key, drop=key))
             sands.append({'block': key, 'tags': s['tags'], 'from': s['name']})
-    # ash: where the home soul soil stood, the pack's coarse dirt in the dark rocks' ramps
+    # a volcanic world's flats: the pack's smooth basalt (its fine grain, not the basalt top's big scales); a toxic world's
+    # mire: the pack's finer-grained grounds (its cracked packed mud, its clay, its moss) along the mud ramps, never the
+    # mud's own fist-sized cobbles, three to a block, that read as great scales over a plain
+    made['block/far_basalt'] = P.pic('block/smooth_basalt')
+    blocks.append(ground_block('far_basalt', bk['smooth_basalt'] if 'smooth_basalt' in bk else bk['basalt'], 'Basalt Flats', 'far_basalt', drop='smooth_basalt' if 'smooth_basalt' in bk else 'basalt'))
+    mires = []
+    for i, (pic, name) in enumerate((('packed_mud', 'mud'), ('clay', 'packed_mud'), ('moss_block', 'muddy_mangrove_roots_top'))):
+        key = 'far_mire_%d' % i
+        made['block/' + key] = paint(P.pic('block/' + pic), R.get('mud', name), lift=0.05)
+        blocks.append(ground_block(key, bk['mud'], 'Mire', key, drop='mud'))
+        mires.append(key)
+    # ash: where the home soul soil stood, the pack's gravel (fine cinders) in the dark rocks' ramps
     ash = []
     for name in ('basalt_side', 'tuff'):
         key = 'far_ash_%d' % len(ash)
-        made['block/' + key] = paint(P.pic('block/coarse_dirt'), R.get('rock_dark', name))
+        made['block/' + key] = paint(P.pic('block/gravel'), R.get('rock_dark', name))
         blocks.append(ground_block(key, bk['coarse_dirt'], 'Ash Soil', key, drop=key))
         ash.append(key)
-    return made, blocks, fam_out, sands, ash
+    return made, blocks, fam_out, sands, ash, mires
 
 # ------------------------------------------------------------------ blocks: plants, trees, crystals
 def plant_block(key, shape, tex, name, drop, plant, solid=False, count=(1, 1), chance=None, **more):
@@ -336,31 +347,31 @@ ROCK_OF = {'stone': 'stone', 'slate': 'slate', 'terracotta': 'terracotta', 'gran
 # bodies by role: [key, weight, surface (its palette kind), size class]
 BODIES = {
     'grazer':   [['gazelle', 3, 'hide', 'medium'], ['deer', 2, 'fur', 'medium'], ['goat', 2, 'fur', 'medium'], ['moose', 1.5, 'fur', 'large'], ['bison', 1.5, 'fur', 'large'],
-                 ['camel', 1.2, 'hide', 'large'], ['cow', 1.5, 'hide', 'large'], ['sheep', 1, 'fur', 'medium'], ['llama', 1, 'fur', 'medium'], ['boar', 1.2, 'fur', 'medium'],
-                 ['pig', 1, 'hide', 'small'], ['donkey', 1, 'fur', 'medium'], ['kangaroo', 1, 'fur', 'medium']],
+                 ['camel', 1.2, 'hide', 'large'], ['cow', 0.6, 'hide', 'large'], ['sheep', 0.4, 'fur', 'medium'], ['llama', 1, 'fur', 'medium'], ['boar', 1.2, 'fur', 'medium'],
+                 ['pig', 0.4, 'hide', 'small'], ['donkey', 1, 'fur', 'medium'], ['kangaroo', 1, 'fur', 'medium']],
     'small':    [['rabbit', 3, 'fur', 'tiny'], ['armadillo', 2, 'shell', 'small'], ['raccoon', 1.5, 'fur', 'small'], ['mouse', 1, 'fur', 'tiny'], ['turtle', 1.5, 'shell', 'small'],
                  ['frog', 1.5, 'hide', 'tiny'], ['chicken', 1, 'feather', 'tiny'], ['duck', 1, 'feather', 'tiny']],
     'giant':    [['elephant', 2, 'hide', 'huge'], ['moose', 1, 'fur', 'huge'], ['bison', 1, 'fur', 'huge'], ['camel', 1, 'hide', 'huge']],
-    'hunter':   [['wolf', 3, 'fur', 'medium'], ['fox', 2, 'fur', 'small'], ['panther', 1.5, 'fur', 'medium'], ['tiger', 1.2, 'fur', 'large'], ['lion', 1, 'fur', 'large'],
+    'hunter':   [['wolf', 1, 'fur', 'medium'], ['fox', 2, 'fur', 'small'], ['panther', 1.5, 'fur', 'medium'], ['tiger', 1.2, 'fur', 'large'], ['lion', 1, 'fur', 'large'],
                  ['snow_leopard', 1, 'fur', 'medium'], ['brown_bear', 1, 'fur', 'large'], ['polar_bear', 0.8, 'fur', 'large'], ['crocodile', 1, 'scale', 'large']],
     'crawler':  [['spider', 3, 'chitin', 'medium'], ['scorpion', 2, 'chitin', 'medium'], ['lobster', 1.2, 'shell', 'small'], ['cave_spider', 1, 'chitin', 'small']],
     'flyer':    [['bat', 2, 'membrane', 'small'], ['silk_moth', 2, 'membrane', 'small'], ['dragonfly', 1.5, 'chitin', 'small'], ['crow', 1.5, 'feather', 'small'],
                  ['seagull', 1.2, 'feather', 'small'], ['bald_eagle', 1, 'feather', 'medium'], ['toucan', 1, 'feather', 'small'], ['dune_skimmer', 1, 'membrane', 'small'],
                  ['storm_ray', 0.6, 'hide', 'large']],
     'swimmer':  [['cod', 3, 'scale', 'tiny'], ['salmon', 2, 'scale', 'small'], ['shark', 1, 'scale', 'large'], ['dolphin', 1, 'hide', 'medium'], ['squid', 1.5, 'membrane', 'small'],
-                 ['pufferfish', 1, 'scale', 'tiny']],
+                 ['pufferfish', 1, 'scale', 'tiny'], ['cubozoa', 1, 'membrane', 'small'], ['glow_squid', 1, 'membrane', 'small']],
     'cave':     [['cave_spider', 2, 'chitin', 'small'], ['stone_mite', 2, 'chitin', 'small'], ['green_snake', 1.5, 'scale', 'small'], ['bat', 1.5, 'membrane', 'small'], ['frog', 1, 'hide', 'tiny']],
-    'drifter':  [['hydrogen_jellyfish', 2, 'slime', 'small'], ['slime', 2, 'slime', 'small']],
+    'drifter':  [['hydrogen_jellyfish', 2, 'slime', 'small'], ['slime', 1.5, 'slime', 'small'], ['gasbag_drifter', 2, 'membrane', 'medium'], ['aerwhale', 0.8, 'hide', 'large']],
     'rooted':   [['aechor_plant', 1, 'leaf', 'small']],
 }
 # a world's roster by its kind's ecosystem (the reference's archetypes: role tables and how many of each), and the parts the
 # kit puts on its creatures there (weights)
 ROSTERS = {
-    'default':  {'grazer': [2, 3], 'small': [1, 2], 'hunter': [1, 1], 'flyer': [1, 1], 'cave': [1, 1]},
+    'default':  {'grazer': [2, 3], 'small': [1, 2], 'hunter': [1, 1], 'flyer': [1, 1], 'cave': [1, 1], 'drifter': [0, 1]},
     'herd':     {'grazer': [2, 3], 'giant': [0, 1], 'hunter': [1, 2], 'flyer': [1, 1], 'cave': [1, 1]},
     'dangerous':{'grazer': [1, 2], 'hunter': [2, 2], 'crawler': [1, 1], 'flyer': [1, 1], 'cave': [1, 1], 'rooted': [0, 1]},
     'sparse':   {'small': [1, 2], 'crawler': [1, 1], 'cave': [1, 1], 'flyer': [0, 1]},
-    'alien':    {'drifter': [1, 2], 'crawler': [1, 2], 'grazer': [1, 1], 'flyer': [1, 1], 'rooted': [0, 1], 'cave': [1, 1]},
+    'alien':    {'drifter': [1, 2], 'crawler': [1, 2], 'grazer': [1, 2], 'flyer': [1, 1], 'rooted': [0, 1], 'cave': [1, 1]},
     'giant':    {'giant': [1, 2], 'grazer': [1, 2], 'hunter': [1, 1], 'flyer': [1, 1], 'cave': [1, 1]},
 }
 ARCHETYPE_WEIGHTS = {
@@ -370,7 +381,18 @@ ARCHETYPE_WEIGHTS = {
     'crystal': {'alien': 1.5, 'sparse': 1}, 'fungal': {'alien': 1, 'default': 1, 'dangerous': 0.6}, 'barren': {'sparse': 1}, 'dead': {'sparse': 1},
     'exotic': {'alien': 2, 'giant': 0.5},
 }
-PARTS = {'back': {'none': 3, 'plates': 2, 'spines': 2, 'crystals': 1.2, 'sail': 0.6}, 'crest': {'none': 3, 'horns': 2, 'frill': 0.8, 'feelers': 0.8}}
+PARTS = {'back': {'none': 2, 'plates': 2, 'spines': 2, 'crystals': 1.2, 'sail': 1, 'shell': 1},
+         'crest': {'none': 2, 'horns': 2, 'frill': 1.2, 'feelers': 0.8, 'eyestalks': 1, 'fin': 0.8},
+         'face': {'none': 3, 'tusks': 1.2, 'mandibles': 0.8},
+         'tail': {'none': 2.5, 'spikes': 1.5}}   # (a club at a tail's end drags mid-stride)
+# recombining (the reference's: one body plan's parts on another's): the four-legged bodies whose heads and tails swap
+# between them (each one's pictures the game's own, shaped by the body's own shaper), how often, and the stilt-walkers
+RECOMBINE = {'bodies': ['gazelle', 'deer', 'moose', 'goat', 'camel', 'bison', 'elephant', 'boar', 'kangaroo', 'donkey', 'rabbit', 'armadillo', 'raccoon',
+                        'mouse', 'panther', 'tiger', 'snow_leopard', 'brown_bear', 'polar_bear', 'crocodile', 'fox'],
+             'groups': {'hoofed': ['gazelle', 'deer', 'moose', 'goat', 'camel', 'bison', 'elephant', 'donkey', 'boar'], 'cat': ['panther', 'tiger', 'snow_leopard', 'fox'],
+                        'bear': ['brown_bear', 'polar_bear'], 'small': ['rabbit', 'armadillo', 'raccoon', 'mouse', 'kangaroo'], 'reptile': ['crocodile']},
+             'head': 0.85, 'tail': 0.5, 'stilts': ['gazelle', 'deer', 'camel', 'goat', 'donkey', 'moose'], 'stilt': 0.35,
+             'noHead': ['elephant'], 'noTail': ['crocodile', 'kangaroo', 'elephant']}   # (a trunk or a heavy tail drags on a smaller body)
 # the size classes' numbers (health and bite at the first danger tier, xp) and the tier multipliers (notes 5.1)
 SIZES = {'tiny': [4, 1, 1], 'small': [10, 2, 3], 'medium': [22, 3, 6], 'large': [45, 5, 12], 'huge': [90, 7, 25]}
 TIER_HP = [1, 1, 1.5, 2.2, 3.2, 4.5, 6]
@@ -404,6 +426,90 @@ HAZARDS = {
     'anomalies':       {'every': [80, 200], 'tell': 2.0, 'radius': 4, 'damage': 0, 'count': [1, 2], 'near': [4, 20], 'levitate': 3},
     'bugs':            {},
 }
+
+# ------------------------------------------------------------------ places to find (stream 8)
+# Sites on a grid round the landing ground (gen/far_sites.cpp), a site to a cell at the world's chance (the reference raises its
+# buildings with the flora level: [level 0..3]); the kinds weighted by its building densities (shelters 9, beacons 7, depots and
+# terminals 5, plaques 5 (3 on a dead world), dig sites 3, little wrecks 3, drop pods 2, crashed ships 1-2); the first site
+# always a beacon in sight of where you come down, the second always within a few minutes' walk. Each site its name, why it is
+# there, and the tables its crates are filled from when first opened (data/space/salvage.json's, or these below).
+SITES = {
+    'cell': 168, 'margin': 30, 'chance': [0.5, 0.62, 0.7, 0.75], 'found': 12,
+    'kinds': {'outpost': 9, 'beacon': 7, 'depot': 5, 'monolith': 5, 'cave': 3, 'wreck': 3, 'pod': 2, 'crash': 1.5},
+    'deadKinds': {'monolith': 3},
+    'first': {'kind': 'beacon', 'dist': [46, 76]},
+    'second': {'dist': [120, 230]},
+    'kindsInfo': {
+        'outpost':  {'name': 'Abandoned Outpost', 'loot': ['far_abandoned_crate'],
+                     'why': ['A survey shelter, left in a hurry. Its locker is still shut.', 'Someone lived here once. The door was never closed.']},
+        'beacon':   {'name': 'Signal Beacon', 'loot': [],
+                     'why': ['A relay mast, still calling. Its console reads the signals it hears.', 'An old mast, its lamp still turning. Its console can find what else is out here.']},
+        'depot':    {'name': 'Supply Depot', 'loot': ['crash_container_m', 'crash_container_s', 'crash_container_s'],
+                     'why': ['Cargo set down for a camp that never came.', 'A drop of supplies, sealed and waiting.']},
+        'monolith': {'name': 'Monolith', 'loot': ['far_abandoned_lootbox'],
+                     'why': ['A slab older than any map, its marks still lit. Something was left at its foot.', 'Ruins round a standing stone. Whoever raised it left an offering.']},
+        'cave':     {'name': 'Hidden Cache', 'loot': ['far_abandoned_lootbox', 'crash_container_s'],
+                     'why': ['Someone dug in here to wait out the storms, and left their stores.', 'A hollow in the ground, lamps still lit below.']},
+        'wreck':    {'name': 'Probe Wreck', 'loot': ['far_little_wreck'],
+                     'why': ['A survey probe broke up on landing. Its nav data may still read.', 'A little lander, burnt and broken. Its locker held.']},
+        'pod':      {'name': 'Drop Pod', 'loot': ['far_drop_pod'],
+                     'why': ['A supply pod, dropped for someone who never came for it.', 'A pod came down here. Its hatch is open, its locker shut.']},
+        'crash':    {'name': 'Crash Site', 'loot': ['crash_container_s', 'crash_container_s', 'crash_container_m'],
+                     'why': ['A ship came down hard here. Its cargo pods are still sealed.', 'Burnt furrows lead to a broken hull: its crew got out, its cargo did not.']},
+    },
+}
+# the crates' own tables (one pick, weighted by the numbers, as the reference's): the abandoned building's crate, its large
+# lootbox, the little wreck (whose locator half the time leads on to the next site) and the drop pod (a suit slot each);
+# its slot tokens ours: a better rolled module for the suit or the multitool, a slot in the ship's hold
+def line(chance, give, ref, **more):
+    d = {'give': give, 'chance': chance, 'ref': ref}; d.update(more); return d
+TABLES = {
+    'far_abandoned_crate': {'mode': 'one', 'lines': [
+        line(50, 'item', 'a piece of tech to break down', item='logic_core', min=1, max=1),
+        line(50, 'item', 'salvaged data', item='circuit_board', min=1, max=3),
+        line(50, 'tech', 'a rolled tech module', target='suit'),
+        line(15, 'tech', 'a suit slot token (ours: a better suit module)', target='suit', **{'class': 'B'}),
+        line(15, 'tech', 'a weapon slot token (ours: a better multitool module)', target='tool', **{'class': 'B'}),
+        line(10, 'holdSlot', 'a ship slot token: the hold gains a slot', min=1, max=1),
+        line(10, 'item', 'a locator to the next site', item='far_locator', min=1, max=1)]},
+    'far_abandoned_lootbox': {'mode': 'one', 'lines': [
+        line(50, 'tech', 'a rolled tech module', target='tool'),
+        line(15, 'tech', 'a suit slot token (ours: a better suit module)', target='suit', **{'class': 'B'}),
+        line(10, 'tech', 'a weapon slot token (ours: a better multitool module)', target='tool', **{'class': 'B'}),
+        line(10, 'holdSlot', 'a ship slot token: the hold gains a slot', min=1, max=1),
+        line(10, 'item', 'a locator to the next site', item='far_locator', min=1, max=1)]},
+    'far_little_wreck': {'mode': 'one', 'lines': [
+        line(100, 'item', 'a piece of tech to break down', item='logic_core', min=1, max=1),
+        line(100, 'item', 'scrap goods', item='ship_scrap', min=2, max=2),
+        line(100, 'item', 'scrap tech', item='circuit_board', min=1, max=1),
+        line(50, 'item', 'a locator to the next site', item='far_locator', min=1, max=1)]},
+    'far_drop_pod': {'mode': 'one', 'lines': [
+        line(100, 'tech', 'a suit slot token (ours: a better suit module)', target='suit', **{'class': 'B'})]},
+}
+
+def site_blocks(P, R, bk):
+    """the sites' low-poly shells (render/mesh_sites.cpp, each its pack pictures laid on a block to a picture), the invisible
+    shell cells that make them solid, the beacon's console, and the locator"""
+    made, blocks = {}, []
+    def shell(key, shape, tex, name, solid, light=0):
+        blocks.append({'key': key, 'render': 1 if solid else 3, 'solid': solid, 'opaque': False, 'replaceable': False, 'tool': None, 'sound': 'metal',
+                       'name': name, 'tex': tex, 'organic': True, 'organicShape': shape, 'drop': None, 'hardness': -1, 'needsSupport': False,
+                       'natural': True, 'farSite': True, 'light': light, 'lightAtt': 0, 'tier': 0, OWN: True})
+    shell('far_site_hull', 'site_hull', {'side': 'sk_hull_panel_c', 'top': 'sk_panel_cables', 'bottom': 'sk_framed_glass'}, 'Crashed Ship', True)
+    shell('far_site_dome', 'site_dome', {'side': 'sk_light_hull', 'top': 'sk_hull_panel', 'bottom': 'sk_framed_glass'}, 'Outpost Shelter', False, light=9)
+    shell('far_site_monolith', 'site_monolith', {'side': 'polished_blackstone', 'top': 'sk_lit_azure', 'bottom': 'smooth_basalt'}, 'Monolith', True, light=6)
+    shell('far_site_mast', 'site_mast', {'side': 'sk_hull_panel', 'top': 'sk_lit_amber', 'bottom': 'sk_hull_panel_b'}, 'Signal Mast', True, light=10)
+    shell('far_site_pod', 'site_pod', {'side': 'sk_light_hull', 'top': 'sk_hazard_panel', 'bottom': 'sk_panel_cables'}, 'Drop Pod', True)
+    blocks.append({'key': 'far_shell', 'render': 0, 'solid': True, 'opaque': False, 'replaceable': False, 'tool': None, 'sound': 'metal', 'name': 'Shell',
+                   'tex': 'sk_hull_panel', 'drop': None, 'hardness': -1, 'natural': True, 'farShell': True, 'light': 0, 'lightAtt': 0, 'tier': 0, OWN: True})
+    con = copy.deepcopy(bk['sk_status_screen'])
+    for k in ('id', 'shipHold', 'aliases'): con.pop(k, None)
+    con.update({'key': 'far_signal_booster', 'name': 'Signal Console', 'drop': None, 'hardness': -1, 'farSignal': True, 'light': 7, OWN: True})
+    blocks.append(con)
+    made['item/far_locator'] = paint(P.pic('item/compass_16'), R.get('eye', 'sea_lantern'))
+    item = {'key': 'far_locator', 'name': 'Site Locator', 'maxStack': 16, 'icon': 'far_locator', 'rarity': 'uncommon', 'farLocator': True,
+            'desc': "Navigation data from a lost survey. Use it on a far world: it points you to the nearest place there you haven't found.", OWN: True}
+    return made, blocks, item
 
 # ------------------------------------------------------------------ patching
 def put_blocks(bj, items, specs):
@@ -445,6 +551,9 @@ def put_tiles(d, made, bj, specs):
                 if v not in names: raise SystemExit('far_life.py: %s: no tile %s' % (b['key'], v))
             side = names[t.get('side', t.get('top'))]; top = names[t.get('top', t.get('side'))]; bottom = names[t.get('bottom', t.get('top', t.get('side')))]
             f = [side, side, top, bottom, side, side]
+            if 'front' in t:
+                if t['front'] not in names: raise SystemExit('far_life.py: %s: no tile %s' % (b['key'], t['front']))
+                f[4] = names[t['front']]
         faces[b['id']] = f
     (d / 'tiles.json').write_text(json.dumps(tj, separators=(',', ':'), ensure_ascii=False))
     (d / 'packmap.json').write_text(json.dumps(pm, separators=(',', ':'), ensure_ascii=False))
@@ -491,12 +600,16 @@ def main(d):
     bk = {b['key']: b for b in bj['blocks'] if isinstance(b, dict)}
     tnames = json.loads((d / 'tiles.json').read_text())['names']
     made, specs = {}, []
-    m, b, gfam, sands, ash = grounds(P, R, bk); made.update(m); specs += b
+    m, b, gfam, sands, ash, mires = grounds(P, R, bk); made.update(m); specs += b
     m, b, ffam = flora(P, R); made.update(m); specs += b
     b, rocks = decor_blocks(tnames); specs += b
+    m, b, locator = site_blocks(P, R, bk); made.update(m); specs += b
     part_trees(d, specs)
     put_blocks(bj, items, specs)
     put_tiles(d, made, bj, specs)
+    if items.get('far_locator') and not items['far_locator'].get(OWN): raise SystemExit("far_life.py: far_locator is someone else's item already")
+    items['far_locator'] = locator
+    for k in ('far_shell', 'far_site_hull', 'far_site_dome', 'far_site_monolith', 'far_site_mast', 'far_site_pod', 'far_signal_booster'): items[k]['hidden'] = True
     for k, im in made.items():
         p = d / 'textures' / (k + '.png'); p.parent.mkdir(parents=True, exist_ok=True)
         im.save(p)
@@ -514,10 +627,10 @@ def main(d):
                 "plants ([weight, plants a chunk at full growth]) and decor kind, the sub-types' leanings, how many plant kinds by flora level, the "
                 "rock kit's densities by decor kind, the decor rocks, the creature bodies by role ([model, weight, palette kind, size class]) and the "
                 "rosters by ecosystem, the parts, the size classes and danger tiers, the boss roll, the storm timings and the hazard events.",
-        'version': 1, 'families': fams, 'sands': sands, 'ash': ash, 'groundFor': GROUND_FOR, 'banned': BANNED, 'biomes': BIOMES, 'subTypes': SUBTYPES,
+        'version': 1, 'families': fams, 'sands': sands, 'ash': ash, 'mires': mires, 'flats': {'basalt': 'far_basalt'}, 'groundFor': GROUND_FOR, 'banned': BANNED, 'biomes': BIOMES, 'subTypes': SUBTYPES,
         'kindsByLevel': KINDS_BY_LEVEL, 'decor': DECOR, 'sharedDecor': SHARED_DECOR, 'rocks': rocks, 'rockOf': ROCK_OF,
         'bodies': BODIES, 'rosters': ROSTERS, 'archetypes': ARCHETYPE_WEIGHTS, 'parts': PARTS, 'sizes': SIZES, 'tierHp': TIER_HP, 'tierDamage': TIER_DMG,
-        'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS, 'moons': MOONS,
+        'boss': BOSS, 'weather': WEATHER, 'hazards': HAZARDS, 'moons': MOONS, 'recombine': RECOMBINE, 'sites': SITES, 'tables': TABLES,
     }
     (d / 'space' / 'far_life.json').write_text(json.dumps(table, indent=1, ensure_ascii=False) + '\n')
     (d / 'blocks.json').write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
