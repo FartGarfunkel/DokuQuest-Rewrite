@@ -282,11 +282,12 @@ struct Maker {
         if (w >= 0) put(at.x, F + H, at.y, B("sv_cobweb"), (u8)w);
       }
     }
-    // windows: on the side and back walls, every other cell, where nothing hangs on the wall inside and nothing tall stands
+    // windows: on the side and back walls, one cell in three, where nothing hangs on the wall inside and nothing tall
+    // stands (the rooms lit mostly by their own lamps, as the owner's reference rooms are)
     for (int r = 0; r < rm.d; r++) for (int c = 0; c < rm.w; c++) {
       const ivec2 at = cellXZ(f, c, r);
       const int w = wallBeside(f, at);
-      if (w < 0 || w == doorDir || (c + r) % 2 == 0) continue;
+      if (w < 0 || w == doorDir || (c + r) % 3 != 1) continue;
       if (r == 0 && (c == 0 || c == rm.w - 1)) continue;   // (beside a corner post)
       if ((c == 0 || c == rm.w - 1) && (r == 0 || r == rm.d - 1)) continue;
       const char fk = ch(fl, c, r), wk = ch(wl, c, r);
