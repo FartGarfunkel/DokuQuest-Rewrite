@@ -15,7 +15,7 @@
 #include "sim/mob_combat.h"
 #include "sim/physics.h"
 #include "sim/player.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "core/registry.h"
 
 namespace dq {
@@ -705,7 +705,6 @@ void Creature::breedWith(Level& lv, Creature& mate) {
     if (by.empty() && mate.data.is_object()) by = mate.data.value("fedBy", std::string());
     if (data.is_object()) data.erase("fedBy");
     if (mate.data.is_object()) mate.data.erase("fedBy");
-    if (!by.empty()) for (auto& en : lv.entities()) if (en->isPlayer() && !en->removed && static_cast<Player*>(en.get())->name == by) { onBred(lv, *static_cast<Player*>(en.get())); break; }
   }
   Creature* baby = spawnCreature(lv, realm, type, vec3((pos.x + mate.pos.x) / 2, std::max(pos.y, mate.pos.y) + 0.1f, (pos.z + mate.pos.z) / 2));
   if (!baby) return;
@@ -913,7 +912,6 @@ bool useOnCreature(Level& lv, Player& p, Creature& e, bool sneaking) {
   }
   if (mine && !held.empty() && tameFood(e.type, held.id) && e.hp < e.maxHp) {
     e.hp = std::min(e.maxHp, e.hp + 4); use1(p, held); lv.fx->soundUi(p.id, "eat"); hearts(lv, e.pos + vec3(0, e.h, 0), 2);
-    workXp(lv, p, "taming", workxp::CARE);   // a companion cared for (sim/deeds.h)
     return true;
   }
   if (e.owner.empty() && !held.empty() && held.id == "saddle" && mountable) {
@@ -925,12 +923,11 @@ bool useOnCreature(Level& lv, Player& p, Creature& e, bool sneaking) {
     if ((e.type == "slime" || e.type == "magma_slime") && e.size > 1) { toast("Only a little one can be tamed"); return true; }
     if (e.T->boss) return false;
     use1(p, held); lv.fx->soundUi(p.id, "eat");
-    float chance = p.creative() ? 1 : std::min(1.f, tameChanceOf(p, e.T->tameChance));   // (Beast Master: sim/skills.h)
+    float chance = p.creative() ? 1 : std::min(1.f, e.T->tameChance);
     if (frand() < chance) {
       e.owner = p.name; e.tamed = true; e.kept = true; e.angryT = 0; e.foe = 0; e.panicT = 0; e.quarrel = 0; e.petFoe = 0; e.stay = false; e.loveT = 0;
       hearts(lv, e.pos + vec3(0, e.h, 0), 7); lv.fx->sound("levelup", e.pos, 12);
       toast("Tamed! The " + name + " is yours" + (mountable ? " (a saddle lets you ride it)" : ""), "good");
-      workXp(lv, p, "taming", workxp::TAME);   // (sim/deeds.h)
     } else mobBurst(lv, e.pos + vec3(0, e.h, 0), "smoke", 6, 0.4f);
     return true;
   }
@@ -954,7 +951,6 @@ bool useOnCreature(Level& lv, Player& p, Creature& e, bool sneaking) {
     const bool imm = rule(lv, "immersive");   // sim/husbandry.h: once a day it gets to know you; only the familiar breed
     if (imm && !e.baby) {
       if (!husbandryFeed(lv, e)) { toast(name + " has eaten today \xC2\xB7 " + husbandryLabel(e)); return true; }
-      workXp(lv, p, "taming", workxp::CARE);   // its daily feed (sim/deeds.h)
       toast(name + " \xC2\xB7 " + husbandryLabel(e));
       if (familiarity(e) >= FAM_BREED && e.loveT <= 0 && e.breedCd <= 0) e.loveT = 30;
     } else if (e.baby) e.growT -= 60;

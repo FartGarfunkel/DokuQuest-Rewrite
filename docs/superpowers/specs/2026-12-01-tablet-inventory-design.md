@@ -43,3 +43,26 @@ the new system uses). The book's menus keep working until the tablet replaces th
 
 After the character creator merges (it adds the clothing slots the figure shows): the tablet model and its glass drawing,
 the menus moved onto it, the equipped figure, the stats panel with the progression change, active tech, pets.
+
+## As built (2026-12-01, branch tablet-inventory)
+
+- **The tablet**: `prop:menu_tablet` (assets/prop_tablet.cpp, assets/tablet_model.h), a light steel case with a dark lip,
+  thick grips, a cyan camera eye and an amber lamp, painted from the ship's skin pictures. Held in both hands at a menu
+  (render/item_layers.cpp), at the left hip otherwise and in others' hands (render/char_layer.cpp), in the off hand at a
+  station. Its glass (render/tablet_glass.h, assets/shaders/tablet_glass.glsl) shows the frame drawn so far behind it,
+  blurred and tinted, a scan line, a sheen and a lit edge, with the menus over it. Options > User Interface > Menus on the
+  Tablet (on by default) — off brings back the book.
+- **The pages as glass** (ui/book.cpp, ui/theme.cpp): light writing on blue, slots as rounded glass tiles, the menu tabs
+  as keys along the top of the glass (ui/ui_main.cpp glassTabs), a screen's sections as keys inside its right edge.
+- **Inventory** (ui/inventory.cpp): the bag, backpack and the 2x2 crafting on the left; on the right the figure of you in
+  what you wear with circles round it (armour, off hand, shield, quiver, suit, back, cape, charm, hook), the clothes row
+  and the three tech slots.
+- **Stats** (ui/tablet_screens.cpp, K): every number from sim/gear_stats.h with each source; **Tech**: fit and take off
+  chips; **Pets** (the stable): each companion's attack, armour, speed, gear and what it's doing.
+- **Progression by gear** (sim/gear_stats.h, sim/gear_level.h): the skills, perks, trees, paths, schools and the six
+  attributes are gone; their shares moved onto the gear's own levels (a blow +40% at level 50, a tool's work +50%, each
+  armour piece 5% more off a blow, burden halved by worn-in armour); creatures measure you by your gear (gearScore).
+  Older characters keep their gear and its levels; their old levels are set aside under stats "setAside".
+- **Active tech** (sim/tech.h, tools/port/tech_chips.py): Scanner (head, Y / d-pad right), Dash, Tumble, Jet Boost (body,
+  the dodge button), Double Jump (legs, jump in the air); made at the ship's fabricator, sold at the waystation.
+- **Clothes over the network**: playerInvJson "cl" and "te", the snapshot's "cl" (sent when they change).

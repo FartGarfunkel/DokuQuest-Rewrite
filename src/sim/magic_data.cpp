@@ -1,5 +1,4 @@
 #include "sim/magic_data.h"
-#include "sim/progression.h"
 #include <random>
 #include <fstream>
 
@@ -61,15 +60,11 @@ bool loadMagicData(const fs::path& file) {
   for (auto& [k, v] : G(j, "brew").items()) for (auto& [ing, to] : v.items()) d.brew[k][ing] = to;
   for (auto& i : G(j, "brewIngs")) d.brewIngs.insert(i.get<std::string>());
   d.brewTime = j.value("brewTime", 12.f);
-  for (auto& s : G(j, "skills")) d.skills.push_back({s[0], s[1], s[2]});
-  for (auto& x : G(j, "skillXp")) d.skillXp.push_back(x.get<double>());
-  for (auto& [k, v] : G(j, "perks").items()) for (auto& p : v) d.perks[k].push_back({p[0].get<int>(), p[1].get<std::string>(), p[2].get<std::string>()});
   for (auto& [k, v] : G(j, "oreXp").items()) d.oreXp[k] = v;
   for (auto& [k, v] : G(j, "alch").items()) d.alch[k] = v;
   auto plain = [&](const char* k) { return j.contains(k) ? json::parse(j[k].dump()) : json(); };
-  d.robes = plain("robes"); d.paths = plain("paths"); d.fragFoes = plain("fragFoes"); d.dimLabel = plain("dimLabel");
-  d.spiritWolf = plain("spiritWolf"); d.pathAt = j.value("pathAt", 20);
-  progressionExtend(d);   // our perks beside the original's (sim/progression.h)
+  d.robes = plain("robes"); d.fragFoes = plain("fragFoes"); d.dimLabel = plain("dimLabel");
+  d.spiritWolf = plain("spiritWolf");
   d.loaded = true;
   g_md = std::move(d);
   return true;

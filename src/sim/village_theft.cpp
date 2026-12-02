@@ -216,7 +216,7 @@ int theftFine(Player& p, const std::string& vid) {
   json& r = recOf(p, vid);
   if (r["owed"].empty() && !r.value("wanted", false)) return 0;
   const int fine = std::max(5, (int)std::ceil(r.value("value", 0.0) * 2));
-  return hasTal(p, "lightfingers") ? std::max(3, fine / 2) : fine;   // the Rogue's Light Fingers
+  return fine;
 }
 bool theftWanted(Player& p, const std::string& vid) { return hasRec(p, vid) && recOf(p, vid).value("wanted", false); }
 std::string theftWhat(Player& p, const std::string& vid) {

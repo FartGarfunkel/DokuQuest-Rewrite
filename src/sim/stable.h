@@ -22,6 +22,10 @@ struct StableEntry {
   float hp = 0, maxHp = 0, x = 0, z = 0;
   int dim = 0, rest = 0;                       // rest: seconds left
   std::string variant;
+  // the Pets panel (the tablet: ui/content_screens.cpp): its stats, its gear, what it's doing
+  float attack = 0, armour = 0, speed = 0;     // a bite or kick, the armour it wears (its barding), how fast it goes (the type's)
+  std::vector<std::string> gear;               // the item keys it wears and carries: saddle, horse armour, a chest or bags
+  std::string doing;                           // Following you, Staying, Sitting, Asleep, Riding... ("" for one not out)
 };
 std::vector<StableEntry> stableList(Level& lv, const std::string& owner);
 std::string stableSummon(Level& lv, Player& p, const std::string& uid);    // "" = done, else why not

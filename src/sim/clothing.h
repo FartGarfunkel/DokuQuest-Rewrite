@@ -99,4 +99,12 @@ std::array<Garment, CL_COUNT> garmentsOf(const std::vector<ItemStack>& clothes);
 // a hash of what's worn (to cache what is drawn from it)
 u64 garmentsHash(const std::array<Garment, CL_COUNT>& g);
 
+// ---- the clothes over the network (the others see what you wear): each slot a short string, "" for nothing, else the cut
+// and, when they aren't its own, its three colours ("tunic" or "tunic#7a6a4a#5a7a5a#4a4a3a"); a list of CL_COUNT of them
+std::string garmentNetString(const Garment& g);
+Garment garmentFromNetString(const std::string& s);
+json clothesNetJson(const std::vector<ItemStack>& clothes);
+// the list back onto a player's ten clothing slots (only garments that fit their slot); true if anything changed
+bool clothesFromNet(const json& j, std::vector<ItemStack>& clothes);
+
 } // namespace dq

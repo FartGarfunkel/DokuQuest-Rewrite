@@ -92,7 +92,7 @@ bool tickBrew(Level& lv, World& w, json& e, double dt, int x, int y, int z) {
   bool can = false;
   for (int i = 0; i < 3; i++) { ItemStack b = slot(e, i); outs[i] = !b.empty() && !ing.empty() ? brewResult(b.id, ing.id) : ""; can |= !outs[i].empty(); }
   can = can && !ing.empty();
-  bool changed = false, busy = e.value("t", 0.0) > 0;
+  bool changed = false;
   vec3 c(x + 0.5f, y + 0.5f, z + 0.5f);
   if (can && !(e.value("fuel", 0) > 0) && fuelS.id == "cinder_powder") { e["fuel"] = 20; fuelS.n--; if (fuelS.n <= 0) fuelS.clear(); setSlot(e, 4, fuelS); changed = true; }
   if (can && e.value("fuel", 0) > 0) {
@@ -100,12 +100,10 @@ bool tickBrew(Level& lv, World& w, json& e, double dt, int x, int y, int z) {
     e["t"] = e.value("t", 0.0) - dt;
     if (rnd() < dt * 0.8) lv.fx->sound("brew_bubble", c, 10);
     if (e.value("t", 0.0) <= 0) {
-      int made = 0; ItemStack sample;
-      for (int i = 0; i < 3; i++) if (!outs[i].empty()) { setSlot(e, i, ItemStack(outs[i], 1)); made++; if (sample.empty()) sample = ItemStack(outs[i], 1); }
+      for (int i = 0; i < 3; i++) if (!outs[i].empty()) setSlot(e, i, ItemStack(outs[i], 1));
       ing.n--; if (ing.n <= 0) ing.clear(); setSlot(e, 3, ing);
       e["fuel"] = e.value("fuel", 0) - 1; e["t"] = 0; e["ing"] = nullptr; changed = true;
       lv.fx->sound("brew_done", c, 14);
-      if (busy && made) onBrewDone(lv, w.realm, c, made, &sample);
     }
   } else if (e.value("t", 0.0) > 0) { e["t"] = 0; e["ing"] = nullptr; changed = true; }
   return changed;

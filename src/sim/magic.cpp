@@ -3,12 +3,12 @@
 // (game/magic.js, arcana.js, spellcraft.js, paths.js schools, brewing.js, monsters.js venom, stable.js spirits)
 #include "sim/gear_model.h"
 #include "sim/magic.h"
-#include "sim/progression.h"
+#include "sim/gear_stats.h"
+#include "sim/gear_level.h"
 #include "sim/balance.h"
 #include "world/shapes.h"
 #include "sim/blockfx.h"
 #include "sim/spell_items.h"
-#include "sim/skilltree.h"
 #include "sim/balance.h"
 #include "sim/magic_fx.h"
 #include "sim/magic_entities.h"
@@ -64,24 +64,16 @@ MagicState& magicState(Level& lv, const Player& p) {
 }
 
 // ---- mana ---------------------------------------------------------------------------------------------
-float manaMax(const Player& p) {
-  float m = 20 + std::floor(skillLv(p, "magic") / 2.f);
-  for (auto& s : p.armor) if (const ItemDef* d = s.def()) if (d->has("armor")) m += d->props["armor"].value("mana", 0.f);
-  m += (onPath(p, "mage") ? 20 : 0) + (hasTal(p, "well") ? 25 : 0);
-  return (m + treeAttr(p, "mana") * 0.5f) * (1 + treeAttrPct(p, "mana")) * manaFactor(p);   // (the skill tree: its mana on our smaller scale; Intelligence)
-}
+float manaMax(const Player& p) { return statMana(p).total; }   // (robes and gems: sim/gear_stats.h)
 float manaRegen(const Player& p) {
   float r = 0.5f;
   for (auto& s : p.armor) if (const ItemDef* d = s.def()) if (d->has("armor")) r += d->props["armor"].value("regen", 0.f);
   const ItemStack& h = const_cast<Player&>(p).held();
   if (const json* st = heldStaff(p)) r += st->value("regen", 0.f);
   r += 0.3f * enchLv(h, "flow");                                         // enchanting.js Mana Flow
-  if (p.sneaking && glm::length(vec2(p.vel.x, p.vel.z)) < 0.15f && hasPerk(p, "magic", prog::PERK_EARLY)) r *= bal::PERK_MEDITATION;   // Meditation: crouched and still
-  if (hasPerk(p, "magic", 30)) r *= 1.25f;                                // rpg.js Mana Flow perk
   if (hasEffect(p, "clarity")) r *= 1.8f + 0.4f * effectLevel(p, "clarity");   // arcana.js Clarity
-  if (hasTal(p, "flow")) r *= 1.5f;
   r *= burdenManaRegen(p);   // (armour weighs on the weave: sim/gear_model.h)
-  r *= (1 + treeAttrPct(p, "mana_regen") + treeAttr(p, "mana_regen") * 0.1f) * manaRegenFactor(p);   // paths.js Archmage's Flow; Intelligence
+  r *= 1 + gearAttrPct(p, "mana_regen") + gearAttr(p, "mana_regen") * 0.1f;   // (gems: sim/gear_stats.h)
   return r;
 }
 const json* heldStaff(const Player& p) {
@@ -104,12 +96,8 @@ float robeBoost(const Player& p, const std::string& spell) {
   return 1;
 }
 
-// ---- schools (paths.js) ------------------------------------------------------------------------------
+// ---- schools ------------------------------------------------------------------------------------------
 std::string schoolOfSpell(const std::string& k) { const SpellDef* S = magicData().spell(k); return S ? S->school : "arcane"; }
-int schoolLv(const Player& p, const std::string& s) {
-  const json& sc = p.stats.contains("schools") ? p.stats["schools"] : json();
-  return skillLevel(sc.is_object() && sc.contains(s) && sc[s].is_number() ? sc[s].get<double>() : 0);
-}
 
 // ---- spells known -------------------------------------------------------------------------------------
 const std::vector<std::string>& knownSpells(const Player& p) {
@@ -118,8 +106,8 @@ const std::vector<std::string>& knownSpells(const Player& p) {
   if (p.stats.contains("spells") && p.stats["spells"].is_array()) for (auto& k : p.stats["spells"]) if (k.is_string()) v.push_back(k);
   // a spellbook in the off hand: its spells too (cast at the rank written in it: docs/MAGIC_MERGE.md)
   if (!p.offhand.empty()) for (auto& [k, r] : bookSpells(p.offhand[0])) if (std::find(v.begin(), v.end(), k) == v.end()) v.push_back(k);
-  // the skill trees' granted spells (no tome, no Magic level: sim/skilltree.h)
-  for (const std::string& k : treeGrants(p, "grant_spell.")) if (magicData().spell(k) && std::find(v.begin(), v.end(), k) == v.end()) v.push_back(k);
+  // spells a blessing grants (stats "attrBonus" "grant_spell.<key>": sim/gear_stats.h)
+  for (const std::string& k : gearGrants(p, "grant_spell.")) if (magicData().spell(k) && std::find(v.begin(), v.end(), k) == v.end()) v.push_back(k);
   return v;
 }
 std::string activeSpell(Player& p) {
@@ -159,20 +147,6 @@ bool learnTome(Level& lv, Player& p, ItemStack& tome) {
   if (!S) return false;
   auto ks = knownSpells(p);
   if (std::find(ks.begin(), ks.end(), k) != ks.end()) { lv.fx->message(p.id, "You already know " + S->name, ""); return true; }
-  int lvl = skillLv(p, "magic");
-  if (lvl < S->lvl && !p.creative()) {
-    // too deep to learn yet, but not wasted: studying it the first time teaches you something (Magic XP, the tome kept)
-    json& st = p.stats["studied"];
-    if (!st.is_object()) st = json::object();
-    if (!st.value(k, false)) {
-      st[k] = true;
-      const double xp = 15.0 * S->lvl;
-      skillGain(lv, p, "magic", xp);
-      lv.fx->message(p.id, "Too deep to learn yet (Magic " + std::to_string(S->lvl) + "), but studying " + S->name + " taught you something: +" + std::to_string((int)xp) + " Magic XP", "good");
-      lv.fx->soundUi(p.id, "book_page");
-    } else lv.fx->message(p.id, "You need Magic " + std::to_string(S->lvl) + " to learn " + S->name + ". Cast your spells to grow your Magic", "warn");
-    return true;
-  }
   json& sp = p.stats["spells"];
   if (!sp.is_array()) sp = json::array();
   sp.push_back(k);
@@ -180,7 +154,6 @@ bool learnTome(Level& lv, Player& p, ItemStack& tome) {
   if (!p.creative() && --tome.n <= 0) tome.clear();
   lv.fx->message(p.id, "You have learned " + S->name + "! Ready it in a hand in your spellbook (B), then that hand's button casts it (a staff makes it stronger)", "epic");
   lv.fx->soundUi(p.id, "levelup");
-  skillGain(lv, p, "magic", 40.0 * S->lvl);
   sfx::spiral(lv, p.pos, S->fx, 70, json{{"r", 0.9}, {"h", 2.6}, {"turns", 4}, {"life", 1.3}});
   sfx::burst(lv, p.pos + vec3(0, 1.2f, 0), "mana_arcane", 30, 1.2f, json{{"life", 1.2}, {"size", 0.06}, {"flutter", 1}});
   return true;
@@ -206,18 +179,12 @@ float magicIncomingDamage(Level& lv, Player& p, float amount, json& src) {
   MagicState& m = magicState(lv, p);
   std::string t = src.value("type", ""), el = src.value("element", "");
   bool bypass = src.value("bypass", false), bypassArmor = src.value("bypassArmor", false);
-  // paths.js: Shield Wall, Iron Will, Mana Shield
+  // a mana shield
   if (!bypass) {
-    if (hasTal(p, "shieldwall") && !bypassArmor) amount *= 0.92f;
-    if (hasTal(p, "ironwill") && src.contains("attacker") && src.value("knock", 1.f) != 0) src["knock"] = src.value("knock", 5.f) * 0.5f;
-    // (the Mage's Mana Shield and the trees' mana_shield: that share of the harm is paid in mana while there is any)
-    if (const float share = std::min(0.6f, (hasTal(p, "shield") ? 1 / 3.f : 0.f) + talent(p, "mana_shield")); share > 0 && m.mana > 0) { float part = amount * share, cost = std::min(m.mana, part); m.mana -= cost; amount -= cost; }
+    // (gems' mana_shield: that share of the harm is paid in mana while there is any)
+    if (const float share = std::min(0.6f, talent(p, "mana_shield")); share > 0 && m.mana > 0) { float part = amount * share, cost = std::min(m.mana, part); m.mana -= cost; amount -= cost; }
   }
-  // rpg.js: Surefooted, Thick Skin
-  if (t == "fall" && amount <= bal::PERK_SURE_STEP && hasPerk(p, "exploring", prog::PERK_EARLY)) amount = 0;   // Sure Step
-  if (t == "fall") amount *= 1 - talent(p, "fall_soft");   // (the trees)
-  if (t == "fall" && hasPerk(p, "exploring", 60)) amount = std::floor(amount * 0.67f * 2) / 2;
-  if (amount > 0 && amount <= 2 && hasPerk(p, "defence", 30) && t != "fall" && t != "void") amount = std::max(0.5f, amount - 0.5f);
+  if (t == "fall") amount *= 1 - talent(p, "fall_soft");   // (gems)
   src["_raw"] = amount;   // fairplay.js: a fifth always gets through (of what the ward lets past)
   // magic.js: stoneskin, then the ward soaks it up
   if (m.stoneT > 0 && amount > 0 && !bypass && t != "starve" && t != "void") {
@@ -233,13 +200,9 @@ float magicIncomingDamage(Level& lv, Player& p, float amount, json& src) {
     if (m.ward <= 0) { m.ward = 0; lv.fx->message(p.id, "Your ward breaks", ""); }
     if (amount <= 0) return 0;
   }
-  // skills.js: Defence and well-worn armour
+  // armour worn in: each piece's own level takes a little more off (sim/gear_stats.h armourLevelShare)
   bool worn = false; for (auto& s : p.armor) worn |= !s.empty();
-  if (worn && t != "fall" && t != "void" && t != "drown" && t != "vacuum" && t != "starve") {
-    float k = 1 - skillBonus(p, "defence", 0.12f);
-    for (auto& s : p.armor) if (!s.empty()) k -= gearBonus(s, 0.02f);
-    amount *= k;
-  }
+  if (worn && t != "fall" && t != "void" && t != "drown" && t != "vacuum" && t != "starve") amount *= 1 - armourLevelShare(p);
   // brewing.js: fire resistance, leaping softens falls, resistance
   if (hasEffect(p, "fireres") && (t == "lava" || t == "burn" || el == "fire" || t == "fire")) return 0;
   if (t == "fall" && hasEffect(p, "jump")) { amount -= effectLevel(p, "jump") + 1; if (amount <= 0) return 0; }
@@ -254,27 +217,17 @@ void afterPlayerHurt(Level& lv, Player& p, float took, const json& src) {
   if (took <= 0) return;
   std::string t = src.value("type", "");
   bool worn = false; for (auto& s : p.armor) worn |= !s.empty();
-  if (worn && t != "fall" && t != "void" && t != "drown" && t != "vacuum" && t != "starve") {   // skills.js: only a blow that lands teaches
-    skillGain(lv, p, "defence", std::round(took * bal::DEFENCE_XP_PER_HARM));
+  if (worn && t != "fall" && t != "void" && t != "drown" && t != "vacuum" && t != "starve")   // only a blow that lands wears armour in
     for (auto& s : p.armor) if (!s.empty()) gearGain(lv, p, s, std::ceil(took));
-  }
   Entity* a = src.contains("attacker") && src["attacker"].is_number() ? lv.entity(src["attacker"].get<u32>()) : nullptr;
   enchThorns(lv, p, a, p.hp + took);
-  MagicState& m = magicState(lv, p);   // rpg.js Second Wind
-  if (!p.dead && p.hp > 0 && p.hp < p.maxHp * 0.25f && hasPerk(p, "defence", 60) && !(m.secondWindT > 0)) {
-    m.secondWindT = 300; combatHeal(lv, p, 6);
-    lv.fx->message(p.id, "Second wind!", "good"); lv.fx->soundUi(p.id, "heal");
-    sfx::blockBurst(lv, p.pos + vec3(0, 1, 0), "sparkle", 14, 1.2f);
-  }
 }
 
 float magicOutgoingDamage(Level& lv, Player& p, float amount, const json& src) {
   std::string t = src.value("type", "");
   if (amount <= 0 || (t != "magic" && t != "spell")) return amount;
   std::string el = src.value("element", "");
-  if (hasTal(p, "focus") && (el == "fire" || el == "frost")) amount *= 1.15f;
   if (const float sc = talent(p, "spell_crit"); sc > 0 && rnd() < sc) { amount *= bal::SPELL_CRIT_MUL; lv.fx->particles("text", p.pos + vec3(0, 2.1f, 0), 1, json{{"text", "Surge!"}, {"col", "#ffd070"}}); }
-  if (hasTal(p, "overload") && rnd() < 0.15) { amount *= 2; lv.fx->particles("text", p.pos + vec3(0, 2.1f, 0), 1, json{{"text", "Overload!"}, {"col", "#c8a0ff"}}); }
   return amount;
 }
 
@@ -533,14 +486,6 @@ void registerMagic() {
     h.tag["en"][a[0]] = a.size() > 1 ? clampv(std::stoi(a[1]), 1, 10) : 1;
     return "Enchanted: " + enchName(a[0], h.tag["en"][a[0]]);
   }, true, "<enchantment> [level]");
-  registerChatCommand("skillxp", "Add skill experience", [](CommandSource& src, const std::vector<std::string>& a) -> std::string {
-    if (!src.player || !src.level || a.size() < 2) return "Usage: /skillxp <skill> <xp>";
-    bool creative = src.player->mode == "creative";
-    if (creative) src.player->mode = "survival";
-    skillGain(*src.level, *src.player, a[0], std::stod(a[1]));
-    if (creative) src.player->mode = "creative";
-    return a[0] + " is level " + std::to_string(skillLv(*src.player, a[0]));
-  }, true, "<skill> <xp>");
 }
 
 } // namespace dq

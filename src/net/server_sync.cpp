@@ -9,6 +9,7 @@
 #include "sim/creature.h"
 #include "sim/commands.h"
 #include "sim/quiver.h"
+#include "sim/clothing.h"
 #include "sim/weather.h"
 #include "sim/portals.h"
 #include "world/region.h"
@@ -34,7 +35,7 @@ static std::string stacksSig(const std::vector<ItemStack>& v) {
 }
 std::string playerInvSig(const Player& p) {
   return stacksSig(p.inv) + "|" + stacksSig(p.armor) + "|" + stacksSig(p.offhand) + "|" + stacksSig(p.back) + stacksSig(p.hook) + stacksSig(p.charm) +
-         stacksSig(p.cape) + stacksSig(p.quiver) + stacksSig(p.shield) + stacksSig(p.suit) + "|" + std::to_string(p.xp) + "|" + std::to_string(p.level) +
+         stacksSig(p.cape) + stacksSig(p.quiver) + stacksSig(p.shield) + stacksSig(p.suit) + "|" + stacksSig(p.clothes) + stacksSig(p.tech) + "|" + std::to_string(p.xp) + "|" + std::to_string(p.level) +
          (p.carrying.is_object() ? "|ca" + std::to_string(std::hash<std::string>()(p.carrying.dump())) : "");   // (an animal or a chest in the arms)
 }
 static json stacksJson(const std::vector<ItemStack>& v) { json a = json::array(); for (auto& s : v) a.push_back(s.toJson()); return a; }
@@ -42,7 +43,7 @@ static void stacksFrom(const json& a, std::vector<ItemStack>& v) { if (!a.is_arr
 json playerInvJson(const Player& p) {
   // (the gear slots too: a guest's body handed back by the host puts the backpack, charm, cape... back where they were)
   return {{"inv", stacksJson(p.inv)}, {"ar", stacksJson(p.armor)}, {"of", stacksJson(p.offhand)}, {"bk", stacksJson(p.back)}, {"hk", stacksJson(p.hook)},
-          {"ch", stacksJson(p.charm)}, {"cp", stacksJson(p.cape)}, {"qv", stacksJson(p.quiver)}, {"sh", stacksJson(p.shield)}, {"su", stacksJson(p.suit)}, {"sel", p.selected}, {"xp", p.xp}, {"lv", p.level}};
+          {"ch", stacksJson(p.charm)}, {"cp", stacksJson(p.cape)}, {"qv", stacksJson(p.quiver)}, {"sh", stacksJson(p.shield)}, {"su", stacksJson(p.suit)}, {"cl", stacksJson(p.clothes)}, {"te", stacksJson(p.tech)}, {"sel", p.selected}, {"xp", p.xp}, {"lv", p.level}};
 }
 void applyPlayerInv(Player& p, const json& j) {
   if (j.contains("inv")) stacksFrom(j["inv"], p.inv);
@@ -55,6 +56,8 @@ void applyPlayerInv(Player& p, const json& j) {
   if (j.contains("cp")) stacksFrom(j["cp"], p.cape);
   if (j.contains("qv")) stacksFrom(j["qv"], p.quiver);
   if (j.contains("sh")) stacksFrom(j["sh"], p.shield);
+  if (j.contains("te") && j["te"].is_array()) { if (p.tech.size() < 3) p.tech.resize(3); stacksFrom(j["te"], p.tech); }   // (the suit's tech: sim/tech.h)
+  if (j.contains("cl") && j["cl"].is_array()) { if (p.clothes.size() < CL_COUNT) p.clothes.resize(CL_COUNT); stacksFrom(j["cl"], p.clothes); p.clothesSet = true; }   // (the clothing slots: sim/clothing.h)
   p.selected = clampv(j.value("sel", p.selected), 0, 8);
   p.xp = j.value("xp", p.xp); p.level = j.value("lv", p.level);
   if (j.contains("ca")) p.carrying = j["ca"].is_object() ? j["ca"] : json();   // (only the host sends it: what it lifted into a joined player's arms)
@@ -89,6 +92,18 @@ json entitySnapshot(const Entity& e) {
       if (p->ghost && p->netHands && p->netSuit.is_array()) { su = p->netSuit; for (auto& a : su) any |= a.is_string(); }
       else for (auto& a : p->suit) { su.push_back(a.empty() ? json() : json(a.id)); any |= !a.empty(); }
       if (any) s["su"] = su;
+    }
+    {   // their clothes under it (sim/clothing.h): sent for half a second after they change, and every few seconds for anyone
+        // who came in since (a short string a slot: the cut, and its colours when they aren't its own)
+      const json cl = p->ghost && p->netHands && p->netClothes.is_array() ? p->netClothes : clothesNetJson(p->clothes);
+      static std::unordered_map<u32, std::pair<size_t, double>> seen;   // (each player's last clothes and when they changed)
+      const size_t h = std::hash<std::string>()(cl.dump());
+      const double now = nowSeconds();
+      auto& sn = seen[p->id];
+      if (sn.first != h) { sn.first = h; sn.second = now; }
+      bool any = false; for (auto& c : cl) any |= c.is_string() && !c.get<std::string>().empty();
+      s["ch"] = (int)(h & 0xffff);
+      if (now - sn.second < 0.5 || std::fmod(now, 3.0) < 0.15) { if (any) s["cl"] = cl; else s["cl"] = json::array(); }
     }
     if (p->ghost && p->netHands) { if (!p->netOffItem.empty()) { s["of"] = p->netOffItem; if (!p->netOffItemModel.empty()) s["om"] = p->netOffItemModel; } }
     else if (!p->offhand.empty() && !p->offhand[0].empty()) { s["of"] = p->offhand[0].id; if (const std::string mk = partToolModelKey(p->offhand[0]); !mk.empty()) s["om"] = mk; if (json t = stackLookTag(p->offhand[0]); !t.is_null()) s["oft"] = std::move(t); }

@@ -8,7 +8,7 @@
 #include "sim/magic.h"
 #include "sim/magic_fx.h"
 #include "sim/player.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "core/registry.h"
 
 namespace dq {
@@ -216,8 +216,7 @@ bool castSpell(Level& lv, Player& p) {
   const bool ok = castLeft(lv, p, left, f.mul, 0.9f);
   m.castCd = std::max(cd1, m.castCd);
   if (ok) {
-    const float power = 1 + (skillLv(p, "magic") - 1) / 98.f * 0.6f;
-    fusionBurst(lv, p, f, power * (spellRankPower(p, right) + spellRankPower(p, left)) * 0.5f);
+    fusionBurst(lv, p, f, (spellRankPower(p, right) + spellRankPower(p, left)) * 0.5f);
   }
   return r;
 }

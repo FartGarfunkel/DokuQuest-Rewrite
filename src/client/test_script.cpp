@@ -569,6 +569,11 @@ void runStep(App& a, const json& st) {
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
     if (st.contains("sleeping") && p) result(p->sleeping == st.value("sleeping", false), std::string(st.value("sleeping", false) ? "asleep" : "awake") + (p->sleeping ? " (asleep)" : " (awake)"));
+    if (st.contains("techSlot") && p) {   // techSlot (0 head, 1 body, 2 legs) holds the chip "tech" ("" empty): sim/tech.h
+      const int sl = st.value("techSlot", 0); const std::string want = st.value("tech", std::string());
+      const std::string has = sl >= 0 && sl < (int)p->tech.size() ? p->tech[(size_t)sl].id : std::string();
+      result(has == want, "tech slot " + std::to_string(sl) + " holds " + (want.empty() ? std::string("nothing") : want) + " (" + (has.empty() ? std::string("empty") : has) + ")");
+    }
     if (st.contains("bedEye") && st["bedEye"].is_array() && st["bedEye"].size() == 2) {   // bedEye:[lo, hi]: lying down, your eyes this high (rel: over the anchor)
       vec3 be; float by = 0, br = 0;
       const bool lying = bedEyeWorld(be, by, br);
@@ -798,8 +803,8 @@ void runStep(App& a, const json& st) {
     else if (n == "guide") { while (a.topScreen()) a.popScreen(); a.pushScreen(makeGuideScreen(st.value("item", std::string()))); }
     else if (n == "options") a.pushScreen(makeOptionsScreen());
     else if (n == "board" && p) a.pushScreen(makeQuestBoardScreen(ivec3(ifloor(p->pos.x), ifloor(p->pos.y), ifloor(p->pos.z))));   // the village's quest board (stand in the village)
-    else if (n == "path") a.pushScreen(makePathScreen("knight"));
-    else if (n == "skilltree") a.pushScreen(makeSkillTreeScreen());
+    else if (n == "stats") a.pushScreen(makeStatsScreen());
+    else if (n == "tech") a.pushScreen(makeTechScreen());
     else if (n == "map") a.pushScreen(makeMapScreen(-1));
     else if (n == "spellbook") a.pushScreen(makeSpellbookScreen());
     else if (n == "sign") a.pushScreen(makeSignScreen(at(st)));   // writing on the sign at x,y,z ("rel": from the anchor)
@@ -810,6 +815,11 @@ void runStep(App& a, const json& st) {
     else if (n == "places") a.pushScreen(makePlacesScreen());
     else if (n == "travel_journal") a.pushScreen(makeTravelJournalScreen());
     else if (auto sc = makeScreenByName(a, n)) a.pushScreen(std::move(sc));
+  } else if (op == "tame" && s && p) {   // tame{entity}: the nearest creature of that type is yours (a companion for the tablet's Pets tab)
+    Creature* best = nullptr; float bd = 64.f;
+    for (auto& e : s->level->entities()) if (auto* c = dynamic_cast<Creature*>(e.get()); c && !c->removed && c->type == st.value("entity", "") && glm::distance(c->pos, p->pos) < bd) { bd = glm::distance(c->pos, p->pos); best = c; }
+    if (best) { best->owner = p->name; best->tamed = true; best->kept = true; if (st.contains("name")) best->petName = st.value("name", std::string()); }
+    result(best != nullptr, "tame: a " + st.value("entity", std::string()) + (best ? " is yours" : " near: none"));
   } else if (op == "mobdata" && s && p) {   // set data[key] = value on the nearest creature of a type
     std::string t = st.value("entity", ""); Entity* best = nullptr; float bd = st.value("near", 24.f);
     for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->type == t && glm::distance(e->pos, p->pos) < bd) { bd = glm::distance(e->pos, p->pos); best = e.get(); }

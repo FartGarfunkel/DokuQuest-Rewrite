@@ -7,7 +7,7 @@
 #include "sim/combat_rpg.h"
 #include "sim/maps.h"
 #include "sim/fishing.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/camping.h"
 #include "sim/rope_swing.h"
 #include "sim/mob_carry.h"
@@ -244,7 +244,7 @@ int main(int argc, char** argv) {
       use("fishing_rod");
       check(!fishingOf(*L, *P) && countEntities("item") == before + 1, "reel in quick: the catch flies out to you");
       check(fx.heard("You caught") || fx.heard("Treasure!") || fx.heard("Reeled in"), "  ...and you're told what it was");
-      check(skillXp(*P, "fishing") > 0, "  ...and Fishing grows (" + std::to_string((int)skillXp(*P, "fishing")) + " xp)");
+      check(P->held().tag.is_object() && P->held().tag.value("gx", 0.0) > 0, "  ...and the rod levels with it (" + std::to_string((int)(P->held().tag.is_object() ? P->held().tag.value("gx", 0.0) : 0.0)) + " gx)");
       check(P->held().d == 1, "the rod wears a little");
     }
   }
@@ -1059,9 +1059,9 @@ int main(int argc, char** argv) {
     P->stats.erase("warHornAt");
     check(warHornBlow(*L, *P, called, why) && called == 1, "blowing it: one companion answers (" + std::to_string(called) + ")");
     check(wolf && glm::distance(wolf->pos, P->pos) < 4 && rallied(*L, *wolf), "blowing it brings your tamed wolf to you, under its call");
-    float k = wolf ? pathPetFactor(*L, *wolf, nullptr) : 0;   // (a blow on it: not stronger)
+    float k = wolf ? companionHitFactor(*L, *wolf, nullptr) : 0;   // (a blow on it: not stronger)
     Entity* zz = spawnCreature(*L, "zombie", P->realm, P->pos + vec3(3, 0.5f, 0));
-    float out = zz && wolf ? pathPetFactor(*L, *static_cast<Creature*>(zz), wolf) : 0;
+    float out = zz && wolf ? companionHitFactor(*L, *static_cast<Creature*>(zz), wolf) : 0;
     check(k == 1.f && std::abs(out - RALLY_DAMAGE) < 1e-4f, "...and its blows are stronger while it lasts (x" + std::to_string(out) + ")");
     int n = 0;
     check(!warHornBlow(*L, *P, n, why) && why.find("breath") != std::string::npos, "a second blow at once waits for your breath (" + why + ")");

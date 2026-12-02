@@ -4,7 +4,7 @@
 #include "sim/combat_rpg.h"
 #include "sim/villagers_internal.h"
 #include "sim/talent_fx.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/rpg.h"
 #include "sim/balance.h"
 #include "sim/commands.h"
@@ -486,9 +486,8 @@ static bool hookBeforeHurt(Level& lv, Creature& c, float& amount, const DamageSr
     if (N && N->value("i", 0) == 300) return false;
   }
   // paths.js Beast Friend (a ranger's creatures take less, strike harder)
-  amount *= pathPetFactor(lv, c, lv.entity(src.attacker));
+  amount *= companionHitFactor(lv, c, lv.entity(src.attacker));
   // the Rogue's Backstab: a sneaking melee blow
-  if (Player* a = attackerPlayer(lv, src); a && src.weapon && src.tool != "arrow" && src.type != "cleave") amount *= pathBackstabFactor(*a);
   return true;
 }
 static void hookAfterHurt(Level& lv, Creature& c, float dealt, const DamageSrc& src) {
@@ -509,9 +508,7 @@ static void hookAfterHurt(Level& lv, Creature& c, float dealt, const DamageSrc& 
     if (!vid.empty()) npcOffend(lv, *who, vid, c, !c.alive());
   }
   // paths.js Cleaving Arc
-  if (who && src.weapon && src.type != "cleave" && src.tool != "arrow") pathCleave(lv, *who, c, dealt);
   // the Rogue's Envenomed Edge: what a melee blow lands on is poisoned
-  if (who && src.weapon && src.tool != "arrow" && dealt > 0 && c.alive() && hasTal(*who, "venom")) poisonCreature(c, bal::ROGUE_VENOM);
 }
 void villagerLost(Level& lv, Creature& c) {
   if (lv.isRemote()) return;
@@ -551,8 +548,7 @@ static void hookDied(Level& lv, Creature& c, const DamageSrc& src) {
     questKill(lv, *a, c.type);
     for (Player* o : levelPlayers(lv)) if (o != a && o->realm == a->realm && std::hypot(o->pos.x - c.pos.x, o->pos.z - c.pos.z) < 64) questKill(lv, *o, c.type, true);
     if (auto v = villageAtPos(lv, c.realm, c.pos, 24)) npcRep(lv, *a, v->id, 1, "defend");
-    if (hasTal(*a, "warlord")) a->hp = std::min(a->maxHp, a->hp + 2);
-    talentOnKill(lv, *a);   // (the trees: health, stamina and mana for a kill: sim/talent_fx.h)
+    talentOnKill(lv, *a);   // (gems: health, stamina and mana for a kill: sim/talent_fx.h)
   }
 }
 static bool hookUse(Level& lv, Player& p, Creature& e, bool sneaking) {
@@ -594,12 +590,6 @@ static bool onItemUse(Level& lv, const json& a) {
     if (!boardVillage(lv, p->realm, at)) { toast(lv, *p, "The notes are blank \xE2\x80\x94 this board belongs to no village"); return false; }
     p->swingT = 0.001f;
     openVillagerScreen(lv, *p, "board", {{"x", at.x}, {"y", at.y}, {"z", at.z}});
-    return false;
-  }
-  if (b.has("respecShrine") && !p->sneaking) {   // the Shrine of Renewal (sim/village_life.h): its price is the village's
-    VillageRef sv = villageAtPos(lv, p->realm, vec3(at), 8);
-    p->swingT = 0.001f;
-    openVillagerScreen(lv, *p, "shrine", {{"x", at.x}, {"y", at.y}, {"z", at.z}, {"vid", sv ? sv->id : std::string()}});
     return false;
   }
   // (a town gate's lever: the redstone side works the gate when the lever flips, sim/rsplace.cpp gateLever)

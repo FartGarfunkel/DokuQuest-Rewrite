@@ -17,10 +17,7 @@
 // Standing lost takes them back: below Hero the waystone costs again, below Honoured the statue comes down and the
 // watch has nothing for you, Distrusted (a known thief) and the house is the village's again.
 //
-// The Shrine of Renewal (block "respec_shrine", in every village square from terrain 25; the elder too): the talent
-// tree's nodes and the stat points you spent taken back for coins, more for more spent, less where you stand well.
-//
-// Records: Player::stats "pathLessons" {vid: n}, "homes" (sim/places.cpp); LevelInfo::data "statues"
+// Records: Player::stats "homes" (sim/places.cpp); LevelInfo::data "statues"
 // {vid:player: {at, f, blocks}}, "homeClaims" {vid:x0,z0: player}; the waystone's record in stats "ways" carries
 // "hero": vid; an escorted villager's Entity::data "escortQ" (their job's id; npc index 300, as the missing).
 #pragma once
@@ -33,12 +30,6 @@ std::string tradeSkill(const std::string& job);                                /
 json tradeRequestFor(Level& lv, const Village& v, int folkIndex, Player& p);    // today's, sized for p (null = none)
 json tradeRequests(Level& lv, const Village& v, Player& p);                    // the ones on the board (up to 4)
 
-// ---- a Friend's lessons ----
-int pathLessons(const Player& p);                                              // talent points from lessons (all villages)
-bool pathLessonOffered(Level& lv, Player& p, const Village& v, const std::string& job, int* price = nullptr);
-bool pathLessonTake(Level& lv, Player& p, const Village& v, const std::string& job, std::string& say);
-int pathForgetPrice(Level& lv, Player& p);                                     // 20, less for a Friend at a village's trainer
-
 // ---- an Honoured guest's house and the watch ----
 bool homeOffered(Player& p, const std::string& vid);                           // Honoured or more
 bool homeClaim(Level& lv, Player& p, const Village& v, HeroHouse& out);        // a house nobody lives in made yours
@@ -47,11 +38,6 @@ json watchJobs(Level& lv, Player& p, const Village& v);                        /
 
 // ---- a Hero's statue and waystone ----
 bool wayFreeFor(Level& lv, Player& p, const std::string& wayId);               // free travel there (a village's, for its Hero)
-
-// ---- the Shrine of Renewal ----
-int respecPoints(const Player& p);                                             // talents + stat points spent
-int respecCost(Player& p, const std::string& vid);                             // in gold coins ("" = no village)
-bool respecDo(Level& lv, Player& p, const std::string& vid, std::string& say);
 
 // each player, now and then (sim/villager_life.cpp playerLifeTick): statues, links, the watch's jobs, perks lost
 void villageLifeTick(Level& lv, Player& p, double dt);

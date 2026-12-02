@@ -1,12 +1,10 @@
 // sim/balance.cpp — see balance.h (all the numbers live there)
 #include "sim/balance.h"
 #include "sim/player.h"
-#include "sim/skilltree.h"
-#include "sim/skills.h"
-#include "sim/deeds.h"
-#include "sim/rpg.h"
-#include "sim/progression.h"
+#include "sim/gear_stats.h"
+#include "sim/gear_level.h"
 #include "sim/gear_model.h"
+#include "sim/tech.h"
 #include "sim/magic_data.h"
 #include "core/tool_parts.h"
 #include "core/registry.h"
@@ -25,49 +23,34 @@ const TalentRule* talentRule(const std::string& attr) {
 }
 float talent(const Player& p, const std::string& attr) {
   const TalentRule* r = talentRule(attr);
-  const float pct = treeAttrPct(p, attr);
+  const float pct = gearAttrPct(p, attr);
   if (!r) return pct;
-  float v = (r->flatScale != 0 ? treeAttr(p, attr) * r->flatScale : 0.f) + pct;
-  if (hasTal(p, "vanish") && attr == "stealth") v += 0.25f;
-  if (hasTal(p, "cutpurse") && attr == "loot_double") v += 0.20f;
+  const float v = (r->flatScale != 0 ? gearAttr(p, attr) * r->flatScale : 0.f) + pct;
   return std::clamp(v, r->lo, r->hi);
 }
 
-int statPointsFromTotal(int total) { return std::max(0, total - (int)magicData().skills.size()) / STAT_EVERY; }
-int statPointsEarned(const Player& p) { return statPointsFromTotal(totalLevel(p)) + deedStatPoints(p); }   // (+ the bosses beaten: sim/deeds.h)
-static int st(int v) { return std::clamp(v, 0, STAT_CAP); }
-
-float conStamina(const Player& p) { return st(p.statCon) * CON_STAMINA; }
-float conHealth(const Player& p) { return st(p.statCon) * CON_HEALTH; }
-float conReduction(const Player& p) { return std::min(CON_REDUCE_CAP, st(p.statCon) * CON_REDUCE); }
-float strDamageFactor(const Player& p) { return 1 + st(p.statStr) * STR_DAMAGE; }
-float critChance(const Player& p) { return std::min(CRIT_CHANCE_CAP, st(p.statLck) * LCK_CRIT + talent(p, "crit_chance") + (onPath(p, "rogue") ? ROGUE_CRIT : 0.f)); }
+float critChance(const Player& p) { return std::min(CRIT_CHANCE_CAP, talent(p, "crit_chance")); }
 float critMultiplier(const Player& p) { return CRIT_MUL + talent(p, "crit_damage"); }
-float moveFactor(const Player& p) {
-  return std::clamp(1 + st(p.statAgi) * AGI_MOVE + talent(p, "speed") - talent(p, "weight"), MOVE_FACTOR_MIN, MOVE_FACTOR_MAX) * exploringSpeedFactor(p);   // (Pathfinder, Wayfarer: past the cap)
-}
+float moveFactor(const Player& p) { return std::clamp(1 + talent(p, "speed") - talent(p, "weight"), MOVE_FACTOR_MIN, MOVE_FACTOR_MAX); }
 float stepBonus(const Player& p) { return talent(p, "step"); }
-float dodgeCost(const Player& p) { return DODGE_COST * (1 - st(p.statAgi) * AGI_DODGE_COST) * (1 + 2 * talent(p, "weight")) * (hasTal(p, "nimble") ? ROGUE_NIMBLE : 1.f) * (1 - talent(p, "roll_cost")) * burdenRollCost(p); }   // (armour: sim/gear_model.h)
-float dodgeTime(const Player& p) { return DODGE_TIME * (1 + st(p.statAgi) * AGI_DODGE_TIME); }
+float dodgeCost(const Player& p) { return DODGE_COST * (1 + 2 * talent(p, "weight")) * (1 - talent(p, "roll_cost")) * burdenRollCost(p); }   // (armour: sim/gear_model.h; the Tumble: sim/tech.h)
+float dodgeTime(const Player& p) { return DODGE_TIME * techRollTimeFactor(p); }
 float dodgeChance(const Player& p) { return talent(p, "dodge"); }
-float attackSpeedFactor(const Player& p) { return 1 + std::clamp(st(p.statAgi) * AGI_ATTACK + talent(p, "attack_speed"), -0.2f, ATTACK_SPEED_CAP); }
-float drawSpeedFactor(const Player& p) { return 1 + std::clamp(st(p.statAgi) * AGI_ATTACK + talent(p, "draw_speed") + (hasPerk(p, "archery", prog::PERK_EARLY) ? PERK_QUICK_NOCK : 0.f), DRAW_SPEED_MIN, DRAW_SPEED_MAX); }
+float attackSpeedFactor(const Player& p) { return 1 + std::clamp(talent(p, "attack_speed"), -0.2f, ATTACK_SPEED_CAP); }
+float drawSpeedFactor(const Player& p) { return 1 + std::clamp(talent(p, "draw_speed"), DRAW_SPEED_MIN, DRAW_SPEED_MAX); }
 float arrowDamageFactor(const Player& p) { return 1 + talent(p, "arrow_damage"); }
 float arrowSpeedFactor(const Player& p) { return 1 + talent(p, "arrow_speed"); }
 float armorPierce(const Player& p) { return talent(p, "armor_pierce"); }
-float postureFactor(const Player& p) { return 1 + st(p.statFoc) * FOC_POSTURE + talent(p, "posture_damage"); }
+float postureFactor(const Player& p) { return 1 + talent(p, "posture_damage"); }
 float staminaRegenFactor(const Player& p) { return (1 + talent(p, "stamina_regen")) * burdenStaminaRegen(p); }   // (armour: sim/gear_model.h)
 float knockbackFactor(const Player& p) { return 1 + talent(p, "knockback"); }
-float knockResist(const Player& p) { return std::min(0.8f, talent(p, "knock_resist") + (hasPerk(p, "defence", prog::PERK_EARLY) ? PERK_BRACED : 0.f)); }   // (Braced, past the talents' cap)
+float knockResist(const Player& p) { return std::min(0.8f, talent(p, "knock_resist")); }
 float stunResist(const Player& p) { return talent(p, "stun_armor"); }
-float spellPowerFactor(const Player& p) { return 1 + st(p.statInt) * INT_SPELL; }
-float manaFactor(const Player& p) { return 1 + st(p.statInt) * INT_MANA; }
-float manaRegenFactor(const Player& p) { return 1 + st(p.statInt) * INT_REGEN; }
 float cooldownFactor(const Player& p) { return 1 - talent(p, "cooldown"); }
 float castTimeFactor(const Player& p) { return 1 - talent(p, "cast_time"); }
 float overhealShare(const Player& p) { return talent(p, "overheal"); }
 float summonDamageFactor(const Player& p) { return 1 + talent(p, "summon_damage"); }
-float lootLuck(const Player& p) { return st(p.statLck) * LCK_LOOT + talent(p, "luck"); }
+float lootLuck(const Player& p) { return talent(p, "luck"); }
 float fishingLuck(const Player& p) { return talent(p, "fishing"); }
 float noticeRange(const Player& p, float range) {
   if (!p.sneaking) return range;
@@ -94,7 +77,7 @@ float meleeTechniqueFactor(const Player& p, const Entity& foe) {
 }
 float arrowTechniqueFactor(const Player& p, const Entity& foe, float dist) {
   float f = 1;
-  if (dist >= PERK_EAGLE_EYE_RANGE) f *= 1 + talent(p, "far_shot");
+  if (dist >= FAR_SHOT_RANGE) f *= 1 + talent(p, "far_shot");
   if (foe.hp >= foe.maxHp) f *= 1 + talent(p, "first_strike");
   if (p.sneaking) f *= 1 + talent(p, "backstab");
   return f;
@@ -106,7 +89,7 @@ float mobLevelHp(int lvl) { return 1.f + MOB_HP_PER_LEVEL * (mobEffLevel(lvl) - 
 float mobLevelDmg(int lvl) { return 1.f + MOB_DMG_PER_LEVEL * (mobEffLevel(lvl) - 1); }
 
 int progressTier(const Player& p) {
-  float score = totalLevel(p) / (float)TIER_SKILL_PER;
+  float score = gearScore(p) / (float)TIER_GEAR_PER;
   const json& D = p.data.contains("deeds") && p.data["deeds"].is_object() ? p.data["deeds"] : json::object();
   if (D.contains("got") && D["got"].is_object())
     for (auto it = D["got"].begin(); it != D["got"].end(); ++it) {

@@ -12,8 +12,7 @@
 #include "sim/village_theft.h"
 #include "sim/content.h"
 #include "sim/travel.h"
-#include "sim/skills.h"
-#include "sim/skilltree.h"
+#include "sim/gear_level.h"
 #include "sim/rpg.h"
 #include "gen/structures.h"
 #include "gen/structures_api.h"
@@ -38,9 +37,12 @@ static Creature* byJob(const std::string& vid, const std::string& job) {
 }
 static int count(const std::string& id) { int n = 0; for (auto& s : P->inv) if (s.id == id) n += s.n; return n; }
 static int optOf(const Talk& t, const std::string& act) { for (int i = 0; i < (int)t.opts.size(); i++) if (t.opts[i].act == act) return i; return -1; }
-static void setLevel(const std::string& skill, int lvl) { P->stats["skills"][skill] = skillXpFor(lvl); }
+// how well geared the player is (sim/gear_stats.h gearScore): an iron set at a level, or nothing
+static void setGear(int level) {
+  static const char* A[4] = {"iron_helmet", "iron_chestplate", "iron_leggings", "iron_boots"};
+  for (int i = 0; i < 4; i++) { P->armor[i] = level > 0 ? ItemStack(A[i], 1) : ItemStack(); if (level > 0) P->armor[i].tag = json{{"gx", gearXpFor(level)}}; }
+}
 static void setRep(const std::string& vid, double r) { npcRep(*L, *P, vid, r - repOf(*P, vid)); }
-static double teachOf(const json& R) { return R.is_object() && R.contains("skill") && R["skill"].is_array() && R["skill"].size() > 1 && R["skill"][1].is_number() ? R["skill"][1].get<double>() : 0; }
 
 int main(int argc, char** argv) {
   std::string ud = (fs::temp_directory_path() / "dq-test-village-life").string();
@@ -124,19 +126,13 @@ int main(int argc, char** argv) {
     const std::string item = q.is_object() ? q.value("item", std::string()) : "";
     check(q.is_object() && q.value("kind", "") == "fetch" && jflag(q, "trade") && q.value("giver", -1) == fi && (item == "cod" || item == "salmon" || item == "tropical_fish" || item == "pufferfish"),
           "it's for fish (" + item + ")");
-    check(R.contains("skill") && R["skill"].is_array() && R["skill"][0] == "fishing" && teachOf(R) > 0 && R.value("em", 0) > 0 && R.value("rep", 0) > 0,
-          "and pays coins, standing and Fishing experience (" + R.dump() + ")");
-    setLevel("fishing", 60);
+    check(!R.contains("skill") && R.value("em", 0) > 0 && R.value("rep", 0) > 0, "and pays coins and standing (" + R.dump() + ")");
+    setGear(50);
     json q3 = tradeRequestFor(*L, *v, fi, *P);
     if (!q3.is_object()) q3 = json::object();
-    check(q3.is_object() && teachOf(q3.value("reward", json::object())) > teachOf(R) && (q3.value("item", "") != item || q3.value("need", 0) > q.value("need", 0)),
-          strFormat("a better fisher is asked for more (or finer fish) and taught more (%d %s -> %d %s, xp %.0f -> %.0f)", q.value("need", 0), item.c_str(), q3.value("need", 0),
-                    q3.value("item", std::string()).c_str(), teachOf(R), teachOf(q3.value("reward", json::object()))));
-    setLevel("fishing", 1);
-    std::map<std::string, std::string> skillOf;
-    for (int i = 0; i < (int)v->folk.size(); i++) { json t = tradeRequestFor(*L, *v, i, *P); if (t.is_object()) skillOf[v->folk[i].job] = t["reward"]["skill"][0]; }
-    check(skillOf["farmer"] == "farming" && skillOf["armorer"] == "smithing" && skillOf["baker"] == "cooking" && skillOf["cleric"] == "alchemy" && skillOf["librarian"] == "magic" && skillOf["shepherd"] == "taming",
-          "the farmer's requests teach Farming, the armourer's Smithing, the baker's Cooking, the healer's Alchemy, the librarian's Magic, the shepherd's Taming");
+    check(q3.is_object() && (q3.value("item", "") != item || q3.value("need", 0) > q.value("need", 0) || q3.value("reward", json::object()).value("em", 0) > R.value("em", 0)),
+          strFormat("a well-geared player is asked for more, or finer fish (%d %s -> %d %s)", q.value("need", 0), item.c_str(), q3.value("need", 0), q3.value("item", std::string()).c_str()));
+    setGear(0);
     json b = boardQuests(*L, *v, P), b0 = boardQuests(*L, *v);
     int trades = 0, trades0 = 0; for (auto& x : b) trades += jflag(x, "trade"); for (auto& x : b0) trades0 += jflag(x, "trade");
     check(trades >= 1 && trades <= 4 && trades0 == 0, strFormat("the board posts the trades' requests for whoever reads it (%d of them)", trades));
@@ -154,32 +150,11 @@ int main(int argc, char** argv) {
       talkOpen(*L, *P, *fisher, t);
       int hi = -1; for (int i = 0; i < (int)t.opts.size(); i++) if (t.opts[i].act == "errand" && t.opts[i].arg == q["id"]) hi = i;
       check(hi >= 0 && t.opts[hi].label.find("Here's what you asked for") == 0, "\"Here's what you asked for\"");
-      const double fx0 = skillXp(*P, "fishing"); const int gc = count("gold_coin"); const double r0 = repOf(*P, vid);
+      const int gc = count("gold_coin"); const double r0 = repOf(*P, vid);
       if (hi >= 0) talkChoose(*L, *P, t, hi);
-      check(!findQuest(*P, q["id"]) && count(item) == 0 && skillXp(*P, "fishing") >= fx0 + teachOf(R) - 1 && count("gold_coin") == gc + R.value("em", 0) && repOf(*P, vid) > r0,
-            strFormat("handed in: the fish go, Fishing grows (%.0f -> %.0f), coins and standing", fx0, skillXp(*P, "fishing")));
+      check(!findQuest(*P, q["id"]) && count(item) == 0 && count("gold_coin") == gc + R.value("em", 0) && repOf(*P, vid) > r0,
+            "handed in: the fish go, coins and standing");
     }
-  }
-
-  // ------------------------------------------------------------ a Friend: the trainers' advanced lessons, cheaper forgetting
-  for (const char* s : {"melee", "defence", "magic"}) setLevel(s, 40);
-  P->stats["path"] = {{"k", "mage"}, {"t", json::object()}};
-  setRep(vid, 8);
-  {
-    P->pos = lib->pos + vec3(0, 0, 2);
-    Talk t; talkOpen(*L, *P, *lib, t);
-    check(optOf(t, "lesson") < 0 && pathForgetPrice(*L, *P) == 20, "a Visitor gets no advanced lesson, and forgetting costs the full 20");
-    setRep(vid, 20);
-    talkOpen(*L, *P, *lib, t);
-    const int pts0 = pathPoints(*P), oi = optOf(t, "lesson");
-    check(oi >= 0, "a Friend: the librarian offers the Mage an advanced lesson (" + (oi >= 0 ? t.opts[oi].label : std::string("none")) + ")");
-    if (oi >= 0) talkChoose(*L, *P, t, oi);
-    check(pathLessons(*P) == 1 && pathPoints(*P) == pts0 + 1, strFormat("the lesson: a talent point more (%d -> %d)", pts0, pathPoints(*P)));
-    talkOpen(*L, *P, *lib, t);
-    check(optOf(t, "lesson") < 0, "one lesson a village till you're Honoured there");
-    check(pathForgetPrice(*L, *P) < 20, strFormat("a trainer here lets a Friend forget their path for less (%d gold coins)", pathForgetPrice(*L, *P)));
-    P->pos = vec3(8.5f, Y + 1, 40.5f);   // out of the village
-    check(pathForgetPrice(*L, *P) == 20, "out of the village, the full price");
   }
 
   // ------------------------------------------------------------ Honoured: a house of your own, the watch's work
@@ -301,38 +276,6 @@ int main(int argc, char** argv) {
     setRep(vid, -20);   // a thief: Distrusted
     tick(3);
     check(!homeOf(*P, vid) && P->spawnPoint.y < 0, "Distrusted: the village takes the house back, and its bed is no spawn of yours");
-  }
-
-  // ------------------------------------------------------------ the Shrine of Renewal
-  {
-    P->stats["tree"] = {{"nodes", json::array({"a", "b", "c"})}};
-    P->statStr = 2; P->statCon = 1;
-    check(respecPoints(*P) == 6, "six points spent (three talents, three stats)");
-    setRep(vid, -20); const int dear = respecCost(*P, vid);
-    setRep(vid, 130); const int cheap = respecCost(*P, vid);
-    check(dear > cheap && cheap > 0, strFormat("it costs by what you've spent, less for a village's Hero (%d vs %d gold coins)", cheap, dear));
-    P->stats["tree"]["nodes"].push_back("d");
-    check(respecCost(*P, vid) > cheap, "more spent, more to pay");
-    P->stats["tree"]["nodes"].erase(3);
-    const int coins = count("gold_coin");
-    for (auto& s : P->inv) if (s.id == "gold_coin" || s.id == "emerald") s.clear();
-    std::string say;
-    const bool poor = respecDo(*L, *P, vid, say);
-    check(!poor && P->statStr == 2 && treePointsSpent(*P) == 3, "without the coins, nothing changes (" + say + ")");
-    P->give(ItemStack("gold_coin", coins));
-    const bool paid = respecDo(*L, *P, vid, say);
-    check(paid && treePointsSpent(*P) == 0 && P->statStr == 0 && P->statCon == 0 && count("gold_coin") == coins - cheap,
-          strFormat("paid: the talents and stats are yours to choose again (%d coins)", coins - count("gold_coin")));
-    P->statAgi = 1;
-    P->pos = elder->pos + vec3(0, 0, 2);
-    Talk t; talkOpen(*L, *P, *elder, t);
-    check(optOf(t, "respec") >= 0, "the elder can do it too");
-    json opened; int h = bus.on("villagerScreen", [&](const json& a) { opened = a; return true; });
-    w.setBlock(14, Y + 1, 4, reg().blockId("respec_shrine"));
-    P->pos = vec3(14.5f, Y + 1, 6.5f);
-    bus.emit("itemUse", json::array({P->name, "", 14, Y + 1, 4, 1}));
-    check(opened.is_array() && opened[1] == "shrine" && opened[2].value("vid", "") == vid, "using a shrine opens its window (villagerScreen shrine)");
-    bus.off(h);
   }
 
   // ------------------------------------------------------------ a new world's villages keep a shrine in the square

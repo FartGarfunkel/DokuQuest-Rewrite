@@ -231,4 +231,45 @@ u64 garmentsHash(const std::array<Garment, CL_COUNT>& g) {
   return h;
 }
 
+std::string garmentNetString(const Garment& g) {
+  if (g.empty()) return std::string();
+  const Garment plain = makeGarment(g.cut);
+  if (g.cols == plain.cols) return g.cut;
+  std::string s = g.cut;
+  for (auto& c : g.cols) { s += '#'; s += c.size() == 7 && c[0] == '#' ? c.substr(1) : std::string("000000"); }
+  return s;
+}
+Garment garmentFromNetString(const std::string& s) {
+  const size_t h = s.find('#');
+  Garment g = makeGarment(s.substr(0, h));
+  if (g.empty() || h == std::string::npos) return g;
+  for (int i = 0; i < 3; i++) {
+    const size_t at = h + 1 + (size_t)i * 7;
+    if (at + 6 > s.size()) break;
+    const std::string hex = s.substr(at, 6);
+    if (hex.find_first_not_of("0123456789abcdefABCDEF") != std::string::npos) break;
+    g.cols[(size_t)i] = "#" + hex;
+  }
+  return g;
+}
+json clothesNetJson(const std::vector<ItemStack>& clothes) {
+  const auto g = garmentsOf(clothes);
+  json a = json::array();
+  for (auto& x : g) a.push_back(garmentNetString(x));
+  return a;
+}
+bool clothesFromNet(const json& j, std::vector<ItemStack>& clothes) {
+  if (!j.is_array()) return false;
+  if (clothes.size() < CL_COUNT) clothes.resize(CL_COUNT);
+  bool changed = false;
+  for (int i = 0; i < CL_COUNT; i++) {
+    Garment g = i < (int)j.size() && j[(size_t)i].is_string() ? garmentFromNetString(j[(size_t)i].get<std::string>()) : Garment();
+    if (!g.empty() && g.slot() != i) g = Garment();
+    if (garmentOfStack(clothes[(size_t)i]) == g && (g.empty() == clothes[(size_t)i].empty())) continue;
+    clothes[(size_t)i] = garmentStack(g);
+    changed = true;
+  }
+  return changed;
+}
+
 } // namespace dq

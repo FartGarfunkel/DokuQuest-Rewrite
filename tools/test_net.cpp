@@ -19,11 +19,11 @@
 #include "sim/gameplay.h"
 #include "sim/controller.h"
 #include "sim/deeds.h"
-#include "sim/skills.h"
-#include "sim/skilltree.h"
+#include "sim/gear_level.h"
 #include <map>
 #include <array>
 #include "sim/weather.h"
+#include "sim/clothing.h"
 #include <atomic>
 #include "sim/forge.h"
 #include "sim/moving.h"
@@ -504,8 +504,7 @@ int main(int argc, char** argv) {
     if (WeatherSystem* W = weatherOf(lv)) { const std::string k = W->stormKind(); hostKind = k == "thunder" ? 2 : k == "rain" ? 1 : 0; hostWind = W->windDir; }
     if (g_dd.stage == 1) for (auto& e : lv.entities()) if (e->isPlayer() && !e->removed && static_cast<Player*>(e.get())->name == "Bob") {
       Player& b = *static_cast<Player*>(e.get());
-      deedGrant(lv, b, "test:net", 1, 1, "A deed done on the host");
-      workXp(lv, b, "smithing", 77);
+      deedGrant(lv, b, "test:net", "A deed done on the host");
       g_dd.stage = 2;
     }
   };
@@ -738,6 +737,30 @@ int main(int argc, char** argv) {
     V.close();
   }
 
+  // ---- clothes: what Alice wears in her clothing slots, seen by Bob (sim/clothing.h; the snapshot's "cl") ----
+  {
+    auto bobSees = [&](const std::string& want) {
+      Entity* e = B.ghost("player", "Alice"); auto* g = e ? dynamic_cast<Player*>(e) : nullptr;
+      if (!g) return false;
+      const json cl = clothesNetJson(g->clothes);
+      return cl.is_array() && cl.size() == CL_COUNT && cl[CL_SHIRT].get<std::string>() == want;
+    };
+    if (A.me->clothes.size() < CL_COUNT) A.me->clothes.resize(CL_COUNT);
+    const ItemStack shirtWas = A.me->clothes[CL_SHIRT];
+    Garment tunic = makeGarment("tunic"); tunic.cols = {"#3366cc", "#e8d8a0", "#5a2a6a"};
+    A.me->clothes[CL_SHIRT] = garmentStack(tunic);
+    check(pump(4, [&] { return bobSees(garmentNetString(tunic)); }), "clothes: Bob sees the dyed tunic Alice put on (" + garmentNetString(tunic) + ")");
+    A.me->clothes[CL_SHIRT] = ItemStack();
+    check(pump(4, [&] { return bobSees(""); }), "clothes: and sees her take it off again");
+    // carried with the rest of the bags (a guest's body handed back, a save): playerInvJson's "cl"
+    A.me->clothes[CL_SHIRT] = garmentStack(tunic);
+    const json inv = net::playerInvJson(*A.me);
+    Player back; back.clothes.resize(CL_COUNT);
+    net::applyPlayerInv(back, inv);
+    check(back.clothes.size() >= CL_COUNT && garmentOfStack(back.clothes[CL_SHIRT]) == tunic && back.clothesSet, "clothes: carried with the rest of the bags (playerInvJson cl)");
+    A.me->clothes[CL_SHIRT] = shirtWas;
+  }
+
   // ---- chat & commands ----
   submitChat(*A.lv, A.me, "hello there");
   check(pump(3, [&] { return B.heard("<Alice> hello there"); }), "chat reaches the other player");
@@ -793,12 +816,9 @@ int main(int argc, char** argv) {
   // ---- the server's console ----
   srv.command("give Bob dirt 5");
   check(pump(4, [&] { for (auto& s : B.me->inv) if (s.id == "dirt" && s.n >= 5) return true; return false; }), "console give reaches Bob's bags");
-  // ---- a deed's points and the work's experience the host gives a guest reach their own game (sim/deeds.h) ----
-  { const int tp0 = treePointsEarned(*B.me); const double sx0 = skillXp(*B.me, "smithing");
-    g_dd.stage = 1;
-    check(pump(4, [&] { return g_dd.stage == 2 && deedTalentPoints(*B.me) == 1 && deedStatPoints(*B.me) == 1; }), "a deed granted on the host: Bob's game has its points");
-    check(treePointsEarned(*B.me) == tp0 + 1, "  ...and his skill book counts them");
-    check(pump(4, [&] { return skillXp(*B.me, "smithing") >= sx0 + 77; }), "work done on the host grows Bob's own skill (Smithing +77)");
+  // ---- a deed the host grants a guest reaches their own game (sim/deeds.h) ----
+  { g_dd.stage = 1;
+    check(pump(4, [&] { return g_dd.stage == 2 && deedDone(*B.me, "test:net"); }), "a deed granted on the host: Bob's game remembers it");
     check(pump(4, [&] { return B.heard("A deed done on the host"); }), "  ...and the toast says why"); }
   float ty = A.me->pos.y + 3;
   srv.command(strFormat("tp Alice %d %.1f %d", bx + 5, ty, bz + 5));

@@ -3,7 +3,7 @@
 #include "sim/magic_combat.h"
 #include "sim/magic.h"
 #include "sim/enchanting.h"
-#include "sim/skills.h"
+#include "sim/gear_level.h"
 #include "sim/creature.h"
 #include "sim/balance.h"
 #include <regex>

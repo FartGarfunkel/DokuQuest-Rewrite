@@ -1,4 +1,4 @@
-// sim/combat_rpg.h — stamina, dodge, block/parry, posture, the six stats, mob levels, second chance, boss cap.
+// sim/combat_rpg.h — stamina, dodge, block/parry, posture, mob levels, second chance, boss cap.
 // The bars, roll and the lock-on marker are drawn elsewhere. These fields are what that code should read.
 #pragma once
 #include "sim/combat.h"
@@ -11,7 +11,7 @@ class Player;
 struct PlayerInput;
 
 // Player: stamina, maxStamina, dodgeT, dodgeYaw, blockT, parryFlash, guardFlash,
-//         statCon, statStr, statAgi, statInt, statLck, statFoc, statPoints, secondChanceCd
+//         secondChanceCd
 // Entity: posture, maxPosture, staggerT, mobLevel
 // A boss's per-second damage window stays in entity data (bossDmg, bossDmgT). It is not a HUD field.
 
@@ -24,7 +24,7 @@ bool combatRpgSecondChance(Level& lv, Player& p);
 float combatRpgOutgoing(Level& lv, Player& p, Entity& e, float dmg, bool& finishing);
 float combatRpgBossCap(Level& lv, Entity& e, float dmg);
 float combatRpgMobScale(const Entity& attacker, float amount);
-int playerCombatLevel(const Player& p);         // the level creatures measure you by (all your skills' levels / 12, plus progressMobLevels)
+int playerCombatLevel(const Player& p);         // the level creatures measure you by (your gear: sim/gear_stats.h gearScore, plus progressMobLevels)
 void mobApplyLevel(Entity& e, int lvl, bool elite, float base);   // set its level (base: its health at level 1)
 void mobLevelUpdate(Level& lv, Entity& e);      // its level once (from the party near it), its health with the party about it
 float mobXpScale(const Entity& e);

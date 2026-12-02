@@ -467,7 +467,6 @@ void campingTick(Level& lv, double dt) {
           if (sm != reg().smelting.end()) {
             const vec3 at = campfireSpot(*w, c, k), out = at - (vec3(c) + vec3(0.5f, at.y - c.y, 0.5f));   // (off its spot, outward)
             dropItem(lv, realm, ItemStack(sm->second, 1), at + vec3(0, 0.15f, 0), vec3(out.x * 2, 3, out.z * 2 + (campfireSpit(*w, c) ? (k & 1 ? 0.6f : -0.6f) : 0.f)));
-            workXpNear(lv, realm, vec3(c) + vec3(0.5f), 10, "cooking", workxp::CAMPFIRE);   // the cook by the fire (sim/deeds.h)
           }
           sfxAt(lv, "pop", vec3(c.x + 0.5f, c.y + 0.6f, c.z + 0.5f));
           w->blockEntityChanged(c.x, c.y, c.z);

@@ -4,11 +4,11 @@
 // so are its quirks (Arcane Might counts twice for the newer spells, Archmage's free cast earns no school xp).
 #include "sim/gear_model.h"
 #include "sim/spell_items.h"
-#include "sim/progression.h"
 #include "sim/balance.h"
 #include "sim/magic.h"
+#include "sim/gear_stats.h"
+#include "sim/gear_level.h"
 #include "sim/blockfx.h"
-#include "sim/skilltree.h"
 #include "sim/balance.h"
 #include "sim/magic_fx.h"
 #include "sim/magic_entities.h"
@@ -48,7 +48,6 @@ static void wearHeld(Level& lv, Player& p, int n) {
   if (h.empty() || !d || !d->hasTool || d->tool.durability <= 0 || p.creative()) return;
   int k = 0;
   for (int i = 0; i < n; i++) if (!enchUnbreakingSaves(h)) k++;
-  if (k > 0 && smithSavesWear(p)) k = 0;
   h.d += k;
   if (h.d >= d->tool.durability) { toast(lv, p, "Your " + d->name + " broke", "warn"); lv.fx->sound("break_tool", p.pos + vec3(0, 1.4f, 0), 12); h.clear(); }
 }
@@ -61,22 +60,6 @@ static void castFx(Level& lv, Player& p, const SpellDef& S, CastCtx& c, const st
   if (lv.isRemote() && lv.net) lv.net->action(p, "magicCast", o);
 }
 
-static void schoolXp(Level& lv, Player& p, const std::string& sc, double xp, int before) {
-  json& S = p.stats["schools"];
-  if (!S.is_object()) S = json::object();
-  S[sc] = S.value(sc, 0.0) + xp * (hasPerk(p, "magic", prog::PERK_MID) ? bal::PERK_ATTUNED : 1.f);   // (Attuned)
-  int after = schoolLv(p, sc);
-  if (after > before) {
-    std::string n = magicData().schoolName(sc);
-    toast(lv, p, n + " magic level " + std::to_string(after) + "!", "good");
-    if (after == 50) toast(lv, p, n + " spells now cost a sixth less mana", "epic");
-  }
-}
-static void thriftAndArchmage(Level& lv, Player& p, MagicState& m, float spent) {
-  if (spent <= 0 || p.creative()) return;
-  if (hasPerk(p, "magic", 90) && rnd() < 0.1) { m.mana += spent; lv.fx->particles("text", p.pos + vec3(0, 2.1f, 0), 1, json{{"text", "Free!"}, {"col", "#c8a0ff"}}); }
-  else if (hasPerk(p, "magic", 60)) m.mana += spent * 0.15f;
-}
 
 static const std::unordered_set<std::string> ARCANA = {"missiles", "regrowth", "haste", "fireball", "icenova", "guardian"};
 static const std::unordered_set<std::string> OLD = {"firebolt", "frost", "light", "heal", "levitate", "stoneskin", "blink", "familiar", "ward", "lightning"};
@@ -108,7 +91,7 @@ bool castSpellKey(Level& lv, Player& p, const std::string& k) {
   }
   bool cr = p.creative();
   const int erank = effectiveSpellRank(p, k);   // (yours, or the off-hand book's when it's written higher)
-  // its price: the hand's share and its rank, then what your armour, your attunement to its school and the trees make of it (sim/gear_model.h)
+  // its price: the hand's share and its rank, then what your armour and gems make of it (sim/gear_model.h)
   const float rankP = (1 + 0.05f * (erank - 1)) * HM.power, cost = spellManaCost(p, k, HM.mana, erank);
   if (m.mana < cost && !cr) { toast(lv, p, "Not enough mana", "warn"); ui(lv, p, "spell_fizzle"); m.castCd = 0.4f; return true; }
   // a long cast (the cast types): from one hand's plain cast it winds up first; the magic system's tick casts it when
@@ -124,31 +107,25 @@ bool castSpellKey(Level& lv, Player& p, const std::string& k) {
   ItemStack& held = p.held();
   json st = staff ? *staff : json{{"power", 0.7}};
   int arcane = enchLv(held, "arcane");
-  float stPower = st.value("power", 1.f) * (staff ? 1 + 0.15f * arcane : 1.f) * (staff ? handlingStaffFactor(p, held) : 1.f);   // (a staff past your Magic: sim/gear_model.h)   // enchanting.js: heldStaff with Arcane Might
+  float stPower = st.value("power", 1.f) * (staff ? 1 + 0.15f * arcane : 1.f) * (staff ? 1 + gearBonus(held, 0.6f) : 1.f);   // enchanting.js: heldStaff with Arcane Might; the staff's own level (sim/gear_level.h)
   std::string sc = S->school;
-  int slv = schoolLv(p, sc), lvl = skillLv(p, "magic");
-  float skill = 1 + (lvl - 1) / 98.f * 0.6f, school = 1 + (slv - 1) * 0.005f, robe = robeBoost(p, k);
-  school *= 1 + treeAttrPct(p, "spell_power") + treeAttrPct(p, "spell_power." + sc) + treeAttr(p, "spell_power") + treeAttr(p, "spell_power." + sc);   // (the skill tree)
-  school *= spellPowerFactor(p);   // Intelligence (sim/balance.h)
+  const float robe = robeBoost(p, k);
+  const float school = 1 + gearAttrPct(p, "spell_power") + gearAttrPct(p, "spell_power." + sc) + gearAttr(p, "spell_power") + gearAttr(p, "spell_power." + sc);   // (gems: sim/gear_stats.h)
   const float cdK = cooldownFactor(p);   // (cooldown talents)
   CastCtx c;
   c.look = lookVec(p); c.eye = p.pos + vec3(0, 1.55f, 0);
-  float m0 = m.mana, cd0 = m.castCd;
   if (newer) {
-    float power = stPower * school * skill * robe * (1 + 0.15f * arcane) * rankP;
+    float power = stPower * school * robe * (1 + 0.15f * arcane) * rankP;
     castNewSpell(lv, p, k, st, power, c);
     if (!c.ok) { m.castCd = 0.3f; return true; }
     if (!cr) {
       m.mana -= cost;
-      thriftAndArchmage(lv, p, m, cost);
-      if (slv >= 50) m.mana = std::min(manaMax(p), m.mana + cost / 6.f);
     }
     if (S->cd > 0) cds[k] = now + (i64)(S->cd * cdK * 1000);
     m.castCd = c.cd * cdK;
     if (!m.bare) wearHeld(lv, p, 1);
-    double xp = std::max(S->mana, 2) * 6;
-    skillGain(lv, p, "magic", xp);
-    schoolXp(lv, p, sc, xp, slv);
+    const double xp = std::max(S->mana, 2) * 6;
+    if (staff && !held.empty()) gearGain(lv, p, held, 2);
     sfx::circle(lv, p.pos, S->fx);
     castFx(lv, p, *S, c, k);
     m.lastSpell = k;
@@ -156,7 +133,7 @@ bool castSpellKey(Level& lv, Player& p, const std::string& k) {
     HM.ok = true;
     return true;
   }
-  float power = stPower * school * robe * skill * (1 + gearBonus(held, 0.2f)) * rankP;
+  float power = stPower * school * robe * rankP;
   if (ARCANA.count(k)) power *= 1 + 0.15f * arcane;
   bool ok = ARCANA.count(k) ? castNewSpell(lv, p, k, st, power, c) : castOldSpell(lv, p, k, st, power, c);
   (void)ok;
@@ -164,24 +141,12 @@ bool castSpellKey(Level& lv, Player& p, const std::string& k) {
   if (!cr) m.mana -= cost;
   m.castCd = (ARCANA.count(k) ? c.cd : k == "lightning" ? 2.2f : 0.45f) * cdK;
   if (staff) wearHeld(lv, p, 1);   // (only a staff wears: bare-handed, what's in the hand isn't the focus)
-  skillGain(lv, p, "magic", S->mana * 6.0);
   if (staff && !held.empty()) gearGain(lv, p, held, 2);
-  thriftAndArchmage(lv, p, m, cr ? 0.f : cost);
   spellPractice(lv, p, k, S->mana * 6.0);
   HM.ok = true;
   sfx::circle(lv, p.pos, S->fx);
   castFx(lv, p, *S, c, k);
   m.lastSpell = k;
-  // paths.js: the school grows with what was really spent; the Mage gets a tenth back; a sixth back from 50
-  float spent = m0 - m.mana;
-  if (spent > 0) {
-    schoolXp(lv, p, sc, S->mana * 6.0, slv);
-    float back = 0;
-    if (onPath(p, "mage")) back += spent * 0.1f;
-    if (slv >= 50) back += spent / 6;
-    if (back > 0 && !cr) m.mana = std::min(manaMax(p), m.mana + back);
-    if (hasTal(p, "swift") && m.castCd > cd0) m.castCd *= 0.8f;
-  }
   return true;
 }
 

@@ -1,5 +1,6 @@
-// sim/magic_data.h — the tables of the original's magic, enchanting, brewing, skills and RPG modules
-// (game/magic.js, arcana.js, spellcraft.js, paths.js, enchanting.js, brewing.js, skills.js, rpg.js),
+// sim/magic_data.h — the tables of the original's magic, enchanting, brewing and RPG modules
+// (game/magic.js, arcana.js, spellcraft.js, enchanting.js, brewing.js, rpg.js; its skills, perks and paths are not read:
+// progression is by gear, sim/gear_stats.h),
 // extracted from the running JS game by tools/port/jsdump.py into data/magic.json (see docs/port/magic.md).
 #pragma once
 #include "common/fs.h"
@@ -26,8 +27,6 @@ struct EnchDef {
 struct EffectDef { std::string key, name, col; bool bad = false; };
 struct PotionFx { std::string eff; float secs = 0; int lv = 0; };   // instant ones (heal/harm/mana): secs = amount
 struct PotionDef { std::string key, name, col, ing; std::vector<PotionFx> fx, lng, strong; bool hasLong = false, hasStrong = false; };
-struct SkillDef { std::string key, name, col; };
-struct PerkDef { int lvl = 30; std::string name, desc; };
 
 struct MagicData {
   std::vector<std::string> spellOrder;
@@ -45,20 +44,15 @@ struct MagicData {
   std::unordered_map<std::string, std::unordered_map<std::string, std::string>> brew;   // potion item -> ingredient -> potion item
   std::unordered_set<std::string> brewIngs;
   float brewTime = 12;
-  std::vector<SkillDef> skills;
-  std::vector<double> skillXp;                               // SKILL_XP[level]
-  std::unordered_map<std::string, std::vector<PerkDef>> perks;
-  std::unordered_map<std::string, int> oreXp;
+  std::unordered_map<std::string, int> oreXp;                // what an ore is worth to the tool that breaks it (sim/gear_level.h)
   std::unordered_map<std::string, double> alch;              // alchValue (emeralds an item is worth)
-  json robes, paths, fragFoes, dimLabel, spiritWolf;
-  int pathAt = 20;
+  json robes, fragFoes, dimLabel, spiritWolf;
   bool loaded = false;
 
   const SpellDef* spell(const std::string& k) const { auto it = spells.find(k); return it == spells.end() ? nullptr : &it->second; }
   const EnchDef* enchant(const std::string& k) const { auto it = ench.find(k); return it == ench.end() ? nullptr : &it->second; }
   const EffectDef* effect(const std::string& k) const { auto it = effects.find(k); return it == effects.end() ? nullptr : &it->second; }
   std::string schoolName(const std::string& k) const { for (auto& s : schools) if (s[0] == k) return s[1]; return k; }
-  std::string skillName(const std::string& k) const { for (auto& s : skills) if (s.key == k) return s.name; return k; }
 };
 
 const MagicData& magicData();                 // loads dataDir()/magic.json the first time

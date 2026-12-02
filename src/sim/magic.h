@@ -77,7 +77,6 @@ void setQuickSpell(Level& lv, Player& p, const std::string& k);
 void cycleQuickSpell(Level& lv, Player& p);
 void castQuickSpell(Level& lv, Player& p);
 const std::vector<std::string>& knownSpells(const Player& p); // (reads stats.spells)
-int schoolLv(const Player& p, const std::string& school);
 std::string schoolOfSpell(const std::string& k);
 
 // ---- incoming harm (magic.js ward + stoneskin, brewing.js potions, enchanting.js protection, skills.js

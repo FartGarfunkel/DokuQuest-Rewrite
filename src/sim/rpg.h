@@ -1,18 +1,12 @@
-// sim/rpg.h — the long road (game/rpg.js): perks at 30/60/90 in every skill (and ours at 15 and 45: sim/progression.h), Exploring experience (places
-// found, new lands, other worlds, ground covered), Alchemy experience (brews, enchantments), the Realm
-// Fragments from great foes, the story as journal chapters with your records; and the Mage path's talents
-// from game/paths.js (the path itself is chosen from villagers — see docs/port/magic.md).
+// sim/rpg.h — the long road (game/rpg.js): discoveries (places found, new lands, other worlds, ground covered), the Realm
+// Fragments from great foes, the story as journal chapters with your records, the Compendium. (Progression itself is by
+// gear: sim/gear_stats.h.)
 #pragma once
-#include "sim/skills.h"
+#include "sim/magic_combat.h"
+#include "core/registry.h"
+#include <functional>
 
 namespace dq {
-
-bool hasPerk(const Player& p, const std::string& skill, int lvl);
-
-// paths.js: stats.path = { k: "knight"|"ranger"|"mage", t: { talent: 1 } }
-bool onPath(const Player& p, const std::string& k);
-bool hasTal(const Player& p, const std::string& t);
-std::string pathSkill(const Player& p);
 
 // a chapter of the journal
 // a chapter of the story as the journal's tree has it (ui/magic_screens.cpp JournalScreen): the trunk is the main story,
@@ -37,9 +31,7 @@ std::vector<std::string> greatFoesBeaten(Level& lv);
 // the terrain code names the biome at x,z (Exploring: "New land: ..."); none set = no biome experience
 void setBiomeNamer(std::function<std::string(Level&, int x, int z)> f);
 
-void rpgTick(Level& lv, Player& p, double dt);      // exploring, green thumb, the iron pickaxe chapter, second wind timer
-void onBrewDone(Level& lv, int realm, vec3 at, int made, ItemStack* sample);   // Alchemy for the nearest player; Distiller
-void onEnchanted(Level& lv, Player& p, int levelsSpent);                        // Alchemy; Philosopher gives a level back
+void rpgTick(Level& lv, Player& p, double dt);      // discoveries, the iron pickaxe chapter, the Compendium
 void onGreatFoeDied(Level& lv, Entity& mob);                                    // Realm Fragments (mobDeath)
 
 } // namespace dq
