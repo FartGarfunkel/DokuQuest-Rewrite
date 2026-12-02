@@ -67,7 +67,7 @@ struct ShipFly : LevelSystem {
   explicit ShipFly(Level& l) : lv(l) {
     if (!lv.events) return;
     // a guest at the helm: their input (checked: they sit at the helm aboard)
-    lv.events->on("netAction", [this](const json& a) {
+    hAct = lv.events->on("netAction", [this](const json& a) {
       if (!a.is_array() || a.size() < 3 || a[1] != "content" || !a[2].is_object() || a[2].value("k", std::string()) != "helm") return true;
       const std::string who = a[0].is_string() ? a[0].get<std::string>() : std::string();
       Player* p = nullptr;
@@ -82,7 +82,9 @@ struct ShipFly : LevelSystem {
       return true;
     });
   }
+  ~ShipFly() override { if (lv.events && hAct) lv.events->off(hAct); }
   const char* name() const override { return "shipFly"; }
+  int hAct = 0;
 
   bool loaded = false;
   ShipPose pose, prev;
@@ -400,7 +402,7 @@ bool shipHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, bool* 
     const json m = {{"t", h.thrust}, {"b", h.brake}, {"r", h.roll}, {"u", h.up}, {"d", h.down}, {"bo", h.boost}, {"pu", h.pulse}, {"l", h.land}};
     const std::string sig = m.dump();
     const double now = nowSeconds();
-    if (now - G.at > 1.0 / 15 || sig != G.sig) {
+    if ((now - G.at > 1.0 / 15 && (sig != G.sig || G.ay != 0 || G.ap != 0)) || now - G.at > 0.2) {   // (changed, turning, or held: the host lets go of input older than 0.3 s)
       json a = m; a["ay"] = G.ay; a["ap"] = G.ap;
       contentAction(lv, p, "helm", a);
       G.at = now; G.ay = G.ap = 0; G.sig = sig;

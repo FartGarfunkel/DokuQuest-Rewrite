@@ -93,7 +93,8 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     pi.attack = in.down(Act::Attack); pi.attackPressed = in.pressed(Act::Attack);
     pi.use = in.down(Act::Use); pi.usePressed = in.pressed(Act::Use);
     // a press with the crosshair on a screen is the screen's: its button pressed where it stands (ui/world_screens.h)
-    if (!s.split() && !justMenu && worldScreensTakePress(s, pi.usePressed, pi.attackPressed)) { pi.use = pi.usePressed = pi.attack = pi.attackPressed = false; }
+    // (flying from the helm the triggers are the throttle and the brake, not the screens before the pilot: sim/ship_fly.h)
+    if (!s.split() && !justMenu && !shipHelmSteers(*s.level, p) && worldScreensTakePress(s, pi.usePressed, pi.attackPressed)) { pi.use = pi.usePressed = pi.attack = pi.attackPressed = false; }
     pi.drop = in.pressed(Act::Drop) && !justMenu && !in.down(Act::Sprint); pi.dropAll = in.pressed(Act::Drop) && !justMenu && in.down(Act::Sprint);
     pi.pick = in.pressed(Act::PickBlock); pi.swap = in.pressed(Act::SwapHands); pi.place = in.pressed(Act::PlaceMode); pi.hotRow = in.pressed(Act::HotbarRow);
     // crawl: sneak tapped twice (keyboard and pads alike)

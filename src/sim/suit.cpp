@@ -1,4 +1,5 @@
 // sim/suit.cpp — see suit.h
+#include "sim/ship_fly.h"
 #include "sim/suit.h"
 #include "sim/air_lines.h"
 #include "sim/gear_stats.h"
@@ -99,10 +100,13 @@ PlaceAir placeAir(Level& lv, const Player& p) {
     return out;
   }
   if (realmAir(p.realm) == PlaceAir::Breathable) return PlaceAir::Breathable;
-  // aboard the ship: its life support keeps the air in its sealed hull; out past it, open space
+  // aboard the ship: its life support keeps the air in its sealed hull; out past it, open space (or, while it stands on a
+  // world or flies in its air, that world's air: sim/ship_fly.h)
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
-  return inSealedRoom(w, head) ? PlaceAir::Breathable : PlaceAir::None;
+  if (inSealedRoom(w, head)) return PlaceAir::Breathable;
+  if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) return realmAir(X.realm); }
+  return PlaceAir::None;
 }
 
 float placeGravity(Level& lv, const Player& p) {
@@ -110,7 +114,10 @@ float placeGravity(Level& lv, const Player& p) {
   if (p.realm != REALM_SHIP && !isStationRealm(p.realm)) return 1.f;
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
-  return inSealedRoom(w, head) ? 1.f : 0.f;
+  if (inSealedRoom(w, head)) return 1.f;
+  // the ship standing on a world or flying in its air (sim/ship_fly.h): out on its ramp or its hull, that world's pull
+  if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }
+  return 0.f;
 }
 
 PlaceClimate placeClimate(Level& lv, const Player& p) {

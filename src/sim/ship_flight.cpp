@@ -270,10 +270,19 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
     else if (std::fabs(s.pitch) > rad(N.landing.maxAngle) || std::fabs(s.roll) > rad(N.landing.maxAngle)) why = "Level out to land";
     else {
       const float qy = quarterYaw(s.yaw);
-      const LandCheck c = landingCheck(N, s.p, qy, ground, fp);
+      LandCheck c = landingCheck(N, s.p, qy, ground, fp);
+      dvec3 at = s.p;
+      // refused right under it: a clear spot close by (two rings round it) will do, tried now and then while it's held
+      if (!c.ok && sayNow && c.why.find("isn't in sight") == std::string::npos)
+        for (int ring = 1; ring <= 2 && !c.ok; ring++) for (int k = 0; k < 8 && !c.ok; k++) {
+          const double a = k * FPI / 4 + ring * 0.4, r = ring * 7.0;
+          const dvec3 q = s.p + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+          const LandCheck t = landingCheck(N, q, qy, ground, fp);
+          if (t.ok) { c = t; at = q; }
+        }
       if (!c.ok) why = "No landing here: " + c.why;
       else {
-        s.phase = FlyPhase::Landing; s.t = 0; s.from = s.p; s.to = landingSpot(s.p, qy, c.footY, fp);
+        s.phase = FlyPhase::Landing; s.t = 0; s.from = s.p; s.to = landingSpot(at, qy, c.footY, fp);
         s.fromYaw = s.yaw; s.toYaw = qy; s.speed = s.climb = 0; s.aimY = s.aimP = 0;
         ev.landingStarted = true;
       }

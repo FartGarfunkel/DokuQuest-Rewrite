@@ -219,6 +219,9 @@ void runStep(App& a, const json& st1) {
     SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
     if (sc == SDL_SCANCODE_UNKNOWN) { DQ_WARN("test: unknown key '%s'", st.value("key", "").c_str()); return; }
     pushKey(sc, true); R.later.push_back({f + hold, [sc] { pushKey(sc, false); }});
+  } else if (op == "press") {   // press{key}: a key held down until a release step lets it go (holds that outlast a step's timing)
+    SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
+    if (sc != SDL_SCANCODE_UNKNOWN) pushKey(sc, true);
   } else if (op == "release") {   // release{key}: a key held by an earlier step let go now
     SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
     if (sc != SDL_SCANCODE_UNKNOWN) pushKey(sc, false);
@@ -817,6 +820,7 @@ void runStep(App& a, const json& st1) {
     if (st.contains("jumpRangeAtLeast") && s) result(shipJumpRange(*s->level) >= st.value("jumpRangeAtLeast", 0.0), "the jump range is " + std::to_string((int)std::lround(shipJumpRange(*s->level))) + " light-years");
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("flyMode") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(flyModeName(I.mode) == st.value("flyMode", std::string()), "the ship " + st.value("flyMode", std::string()) + " (" + flyModeName(I.mode) + ", " + flyPhaseName(I.phase) + " over " + I.body + ", " + std::to_string((int)I.speed) + " b/s, " + std::to_string((int)I.altitude) + " up)"); }
+    if (st.contains("flySpeedAbove") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(I.speed > st.value("flySpeedAbove", 0.f), "the ship faster than " + std::to_string(st.value("flySpeedAbove", 0)) + " b/s (" + std::to_string((int)I.speed) + ")"); }
     if (st.contains("flyPhase") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(flyPhaseName(I.phase) == st.value("flyPhase", std::string()), std::string("the ship's phase ") + st.value("flyPhase", std::string()) + " (" + flyPhaseName(I.phase) + ")"); }
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
     if (st.contains("mods") && p) { const SuitStats S = suitOf(*p); result((int)S.mods.size() == st.value("mods", 0), "the suit's modules " + std::to_string(st.value("mods", 0)) + " (has " + std::to_string(S.mods.size()) + ", tank " + std::to_string((int)S.airMax) + " s)"); }
