@@ -16,6 +16,7 @@
 #include "gen/ship_realm.h"
 #include "gen/ship_shell.h"
 #include "sim/ship_builder.h"
+#include "sim/ship_salvage.h"
 #include <map>
 #include <tuple>
 #include <cstdio>
@@ -265,6 +266,31 @@ int main(int argc, char** argv) {
     for (u64 s = 1; s < 40; s++) { std::string mm, cc; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), mm, cc); cuts.insert(cc); std::string m2, c2; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), m2, c2); same &= cc == c2; }
     check(cuts.size() > 1 && same, "a part salvaged from a wreck rolls its cut by the wreck (" + std::to_string(cuts.size()) + " cuts seen), the same wreck the same");
     check(!shipPartMaterials("hab_portal").empty() && !shipPartMaterials("wing_swept").empty(), "making a part takes materials");
+    // wrecks salvaged (sim/ship_salvage.h): every wreck on the other worlds may hold a part, the wreck's own (the same
+    // wreck the same part), about as often as its chance, any module but a cockpit, its cut the wreck's roll
+    {
+      int wrecks = 0; std::string bad;
+      for (const BlockDef& b : reg().blocks) if (b.str("organicShape") == "wreck") { wrecks++; const float ch = b.num("salvage", 0); if (!(ch > 0 && ch <= 1)) bad += " " + b.key; }
+      check(wrecks >= 3 && bad.empty(), "every wreck on the other worlds may hold a ship part (" + std::to_string(wrecks) + " wrecks" + (bad.empty() ? std::string() : ", none in:" + bad) + ")");
+      int held = 0, n = 0; std::set<std::string> mods; bool steady = true, real = true, cockpit = false;
+      for (int i = 0; i < 600; i++) {
+        const ivec3 at(i * 37 - 5000, 1600 + i % 9, i * 53 - 900);
+        const ItemStack a = wreckSalvage(12345, 6, at, 0.4f), b = wreckSalvage(12345, 6, at, 0.4f);
+        n++; steady &= a.id == b.id && a.tag == b.tag;
+        if (a.empty()) continue;
+        held++;
+        std::string mm, cc;
+        real &= shipPartOf(a, mm, cc) && shipModule(mm) && shipCutIndex(*shipModule(mm), cc) >= 0;
+        mods.insert(mm);
+        cockpit |= shipModule(mm) && shipModule(mm)->kind == "cockpit";
+      }
+      check(steady, "the same wreck holds the same part every time");
+      check(std::abs(held / (float)n - 0.4f) < 0.06f, "a wreck with a 40% chance holds a part about that often (" + std::to_string(held) + " of " + std::to_string(n) + ")");
+      check(real && mods.size() >= 8 && !cockpit, "...a real ship part with one of its module's cuts, of many modules (" + std::to_string(mods.size()) + "), never a cockpit");
+      check(wreckSalvage(12345, 6, ivec3(1, 2, 3), 0).empty(), "a wreck with no chance holds nothing");
+      int other = 0; for (int i = 0; i < 200; i++) { const ivec3 at(i * 11, 1650, -i * 7); other += wreckSalvage(12345, 6, at, 0.4f).tag != wreckSalvage(999, 6, at, 0.4f).tag; }
+      check(other > 50, "another world's wrecks hold other parts (" + std::to_string(other) + " of 200 differ)");
+    }
     if (fit) built["scout + a hab"] = B;
     if (wing) built["scout + a hab + a wing"] = C;
   }
