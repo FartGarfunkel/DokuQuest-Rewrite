@@ -56,6 +56,7 @@ int touchNearest(const std::vector<TouchButton>& bs, vec2 from, vec2 dir) {
 const TouchTheme& themeGreen() { static const TouchTheme T{0x06140B, 0x0A2012, 0x39FF6A, 0x1E8A3A, 0xB8FFC8, 0xFF5A40, 0x39FF6A, 0xFFB45C, false}; return T; }
 const TouchTheme& themeAmber() { static const TouchTheme T{0x1A0F00, 0x241500, 0xFFB000, 0x8A5A00, 0xFFE0A0, 0xFF5A40, 0x9CFF6A, 0x8FD6FF, false}; return T; }
 const TouchTheme& themeAzure() { static const TouchTheme T{0x050B14, 0x081422, 0x8FD6FF, 0x2C6E9A, 0xE0F6FF, 0xFF6A50, 0x6AFFA0, 0xFFB45C, true}; return T; }
+const TouchTheme& themeSpeech() { static const TouchTheme T{0xE9DCBC, 0xE3D4B0, 0x3A2412, 0x8A6A44, 0x9A3A12, 0xB02020, 0x2E6A2A, 0x6A3A8A, false}; return T; }
 const TouchTheme& themeHolo() { static const TouchTheme T{0x0B2A44, 0x081422, 0x4FC3FF, 0x1E5A80, 0xBFEAFF, 0xFF6A50, 0x6AFFA0, 0xFFB45C, true, true}; return T; }
 
 int touchId(const char* s) { u32 h = 2166136261u; for (; *s; s++) { h ^= (u8)*s; h *= 16777619u; } return (int)(h & 0x3fffffff) + 1024; }
