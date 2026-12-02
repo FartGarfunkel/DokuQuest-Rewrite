@@ -43,7 +43,9 @@ bool multitoolBolt(Level& lv, Player& p);
 // take charge for a use (a battery from the bag first if it's short): false and a word to the player if there's none
 bool multitoolSpend(Level& lv, Player& p, float amount);
 // a battery into a multitool (the stack), its charge topped up: false if it was full
-bool multitoolInsertBattery(ItemStack& tool);
+bool multitoolInsertBattery(ItemStack& tool, float charge = -1);   // charge < 0: the plain battery's (batteryCharge())
+// a battery's charge by its item (data "mtBattery": the plain one and its stronger tiers, tools/port/items_space.py); 0: not one
+float batteryChargeOf(const std::string& item);
 bool multitoolUse(UseCtx& u);                        // the use button: scan mode; a battery from the hand
 bool multitoolModeIs(const Player& p, const char* mode);
 // the tablet's lines for the multitool in hand (group "multitool"): each number and where it comes from

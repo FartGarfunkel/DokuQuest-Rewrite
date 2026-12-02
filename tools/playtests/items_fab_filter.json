@@ -1,0 +1,174 @@
+{
+ "_doc": "The fabricator's holo filter (ui/screen_apps.cpp FAB): engaged, the list by kind stepped with the arrow beside its name (the pad's A on it), five steps to the station furniture, its first piece printed. Shots to build/tmp/fabf/.",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 7,
+   "fuel": 20,
+   "power": true
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "clear": true
+  },
+  {
+   "do": "pad",
+   "button": "x"
+  },
+  {
+   "wait": 10,
+   "do": "find",
+   "key": "fabricator",
+   "r": 20,
+   "go": [
+    1.6,
+    0,
+    0
+   ]
+  },
+  {
+   "wait": 20,
+   "do": "screenLook",
+   "found": true,
+   "idx": 0,
+   "u": 0.5,
+   "v": 0.5
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "pointing fab FAB"
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "ws_fab_holo.png"
+  },
+  {
+   "wait": 300,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "wscreen": "engaged fab FAB"
+  },
+  {
+   "wait": 10,
+   "secs": 0.5,
+   "do": "shot",
+   "path": "build/tmp/fabf/fab_all.png"
+  },
+  {
+   "wait": 10,
+   "do": "screenAim",
+   "u": 0.955,
+   "v": 0.2
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 10,
+   "do": "screenAim",
+   "u": 0.955,
+   "v": 0.2
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 10,
+   "do": "screenAim",
+   "u": 0.955,
+   "v": 0.2
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 10,
+   "do": "screenAim",
+   "u": 0.955,
+   "v": 0.2
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 10,
+   "do": "screenAim",
+   "u": 0.955,
+   "v": 0.2
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 20,
+   "secs": 0.5,
+   "do": "shot",
+   "path": "build/tmp/fabf/fab_station.png"
+  },
+  {
+   "wait": 10,
+   "do": "screenAim",
+   "u": 0.736,
+   "v": 0.924
+  },
+  {
+   "wait": 10,
+   "do": "pad",
+   "button": "a"
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "fab": "printing"
+  },
+  {
+   "wait": 20,
+   "secs": 1,
+   "do": "shot",
+   "path": "build/tmp/fabf/fab_station_printing.png"
+  },
+  {
+   "wait": 5,
+   "do": "quit"
+  }
+ ]
+}

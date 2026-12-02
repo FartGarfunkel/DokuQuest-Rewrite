@@ -411,6 +411,90 @@
    "itemsSpace": true
   },
   {
+   "item": "med_pack",
+   "cat": "commodities",
+   "base": 14,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "trauma_kit",
+   "cat": "tech",
+   "base": 30,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "battery_dense",
+   "cat": "tech",
+   "base": 8,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "battery_flux",
+   "cat": "tech",
+   "base": 18,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "battery_lattice",
+   "cat": "tech",
+   "base": 40,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "void_ice",
+   "cat": "energy",
+   "base": 3,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "drift_silver",
+   "cat": "minerals",
+   "base": 6,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "drift_gold",
+   "cat": "minerals",
+   "base": 12,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "drift_platinum",
+   "cat": "minerals",
+   "base": 20,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "sea_salt",
+   "cat": "minerals",
+   "base": 3,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
+   "item": "brine_crystal",
+   "cat": "minerals",
+   "base": 7,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "sea_frond",
+   "cat": "commodities",
+   "base": 3,
+   "raw": true,
+   "itemsSpace": true
+  },
+  {
    "item": "ore_concentrate",
    "cat": "minerals",
    "base": 8,
@@ -554,6 +638,104 @@
    "item": "heartsteel_billet",
    "cat": "alloys",
    "base": 55,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "prism_geode",
+   "cat": "minerals",
+   "base": 110,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "stellar_core_sample",
+   "cat": "minerals",
+   "base": 180,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "plasma_flask",
+   "cat": "energy",
+   "base": 110,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "sun_capsule",
+   "cat": "energy",
+   "base": 180,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "neural_cache",
+   "cat": "tech",
+   "base": 110,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "mind_crystal",
+   "cat": "tech",
+   "base": 180,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "hull_spine",
+   "cat": "components",
+   "base": 110,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "jump_coil_assembly",
+   "cat": "components",
+   "base": 180,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "vintage_cask",
+   "cat": "commodities",
+   "base": 110,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "heirloom_tapestry",
+   "cat": "commodities",
+   "base": 180,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "dream_amber",
+   "cat": "exotics",
+   "base": 110,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "void_bloom",
+   "cat": "exotics",
+   "base": 180,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "starforged_plate",
+   "cat": "alloys",
+   "base": 110,
+   "raw": false,
+   "itemsSpace": true
+  },
+  {
+   "item": "heart_alloy",
+   "cat": "alloys",
+   "base": 180,
    "raw": false,
    "itemsSpace": true
   }

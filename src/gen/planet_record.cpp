@@ -357,7 +357,11 @@ PlanetRecord rollPlanet(const PlanetAddress& a) {
     R.land["ores"] = ores;
     // the four basics' deposits (gen/planet_gen.cpp "basics"): every world out in the open galaxy (the near six's land as
     // it always was; their basics come from their plants and rock: sim/space_basics.cpp)
-    if (a.ring < 0) R.land["basics"] = RS.value("basics", json::array());
+    if (a.ring < 0) {
+      json B = RS.value("basics", json::array());
+      if (R.seaLevel >= 0 && R.fluid == "water") for (const json& e : RS.value("seaBasics", json::array())) B.push_back(e);   // (a sea's own: on its floor)
+      R.land["basics"] = B;
+    }
     // its own ground, plants, decor, creatures, boss and weather (gen/far_life.h)
     farLifeApply(R, a);
   }

@@ -18,11 +18,14 @@
 #include "world/chunk.h"
 #include "world/dims.h"
 #include "sim/refiner.h"
+#include "sim/multitool.h"
+#include "sim/fabricator.h"
 #include "sim/space_basics.h"
 #include "sim/prop_store.h"
 #include "common/fs.h"
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <map>
 #include <set>
 #include <string>
@@ -258,8 +261,9 @@ int main(int argc, char** argv) {
     }
     for (const json& g : market["goods"]) { const ItemDef* d = R.item(g.value("item", std::string())); if (d && d->has("tradeGood")) tiers[g.value("cat", std::string())].insert(g.value("base", 0)); }
     int cats = 0; for (auto& [c, t] : tiers) if (t.size() >= 3) cats++;
-    check(goods == 21 && bad.empty(), "21 trade goods, all at the trade terminals" + bad);
-    check(cats == 7, "all seven categories, three tiers each (" + std::to_string(cats) + ")");
+    check(goods == 35 && bad.empty(), "35 trade goods, all at the trade terminals" + bad);
+    int five = 0; for (auto& [c, t] : tiers) if (t.size() >= 5) five++;
+    check(cats == 7 && five == 7, "all seven categories, five tiers each, as the reference's (" + std::to_string(five) + ")");
     int lines = 0, missing = 0;
     for (auto& [stall, s] : station.items()) if (s.is_object()) for (const char* side : {"sells", "buys"}) if (s.contains(side))
       for (const json& l : s[side]) if (l.value("itemsSpace", false)) { lines++; if (!R.item(l.value("item", std::string()))) missing++; }
@@ -267,6 +271,42 @@ int main(int argc, char** argv) {
     const json salvage = data("space/salvage.json");
     int loot = 0; for (auto& [t, T] : salvage["tables"].items()) for (const json& l : T.value("lines", json::array())) if (l.value("itemsSpace", false)) loot++;
     check(loot >= 12, "wrecks and crashed containers give them (" + std::to_string(loot) + " loot lines)");
+  }
+
+  printf("[batteries and health packs by tier; the asteroid fields' finds; a sea's own]\n");
+  {
+    float last = 0; bool up = true; int n = 0;
+    for (const char* k : {"multitool_battery", "battery_dense", "battery_flux", "battery_lattice"}) {
+      const float c = batteryChargeOf(k); n += c > 0; up = up && c > last; last = c;
+      VoxelModel m; if (!R.item(k) || !buildSpaceItem(k, ts, m) || m.data.verts.empty()) up = false;
+    }
+    check(n == 4 && up, "four battery tiers, each stronger, each a low-poly battery");
+    float lh = 0; bool hu = true;
+    for (const char* k : {"med_patch", "med_pack", "trauma_kit"}) { const ItemDef* d = R.item(k); const float h = d && d->props.contains("hazardPack") ? d->props["hazardPack"].value("heal", 0.f) : 0.f; hu = hu && h > lh; lh = h; }
+    check(hu, "three health packs, each healing more");
+    const json A = data("space/asteroid_items.json");
+    int ai = 0, bad = 0; for (const char* kind : {"common", "fuel", "uncommon", "rare"}) for (const json& l : A.value(kind, json::array())) { ai++; if (!R.item(l.value("item", std::string()))) bad++; }
+    check(ai >= 6 && bad == 0, "the asteroid fields' table names real items (" + std::to_string(ai) + " lines)");
+    // a sea world out in the open galaxy: salt beds and fronds on its floor, under the water
+    PlanetAddress a; a.worldSeed = 31; a.key = "s7p2"; a.system = "s7"; a.body = 2; a.starClass = "amber"; a.ring = -1; a.coreLy = 40000; a.force = {{"biome", "ocean"}, {"sea", "ocean"}};
+    const PlanetRecord rec = rollPlanet(a);
+    WorldGenOptions o; o.seed = 31; o.worldType = "planet"; o.extra = {{"card", {{"land", rec.land}, {"name", "test"}}}, {"body", "itest_sea"}};
+    WorldGen gen(o); DimGenerator* g = gen.forDim(DIM_OVERWORLD);
+    int beds = 0, fronds = 0, wet = 0; const BlockId sb = R.blockId("salt_bed"), sf = R.blockId("sea_frond_plant");
+    for (int cz = -4; cz < 4 && g; cz++) for (int cx = -4; cx < 4; cx++) {
+      Chunk c(DIM_OVERWORLD, cx, cz); g->generate(c);
+      for (int i = 0; i < 16 * 16 * 256; i++) { const int lx = i & 15, y = i >> 8, lz = (i >> 4) & 15; const BlockId b = c.get(lx, y, lz);
+        if (b == sb || b == sf) { (b == sb ? beds : fronds)++; if ((c.getMeta(lx, y, lz) & 0x80) && R.tLiquid[c.get(lx, std::min(255, y + 1), lz)] == 1) wet++; } }
+    }
+    check(rec.sea != "none" && beds > 0 && fronds > 0 && wet > (beds + fronds) / 2, "a sea world's floor grows salt beds (" + std::to_string(beds) + ") and fronds (" + std::to_string(fronds) + "), in the water");
+  }
+
+  printf("[the fabricator's holo by kind]\n");
+  {
+    std::map<std::string, int> per; int none = 0;
+    for (const Recipe& r : R.recipes) if (r.props.is_object() && r.props.value("fabricator", false)) { const std::string c = fabCategory(r); per[c]++; if (std::find(fabCategoryOrder().begin(), fabCategoryOrder().end(), c) == fabCategoryOrder().end()) none++; }
+    check(none == 0 && per["furniture:station"] == 20 && per["furniture:alien"] == 20 && per["components"] >= 7 && per["packs"] >= 10 && per["machines"] >= 2 && per["ship"] >= 5,
+          "every fabricator recipe falls in a kind on its holo's filter (furniture by theme 20 each, components " + std::to_string(per["components"]) + ", packs " + std::to_string(per["packs"]) + ", ship " + std::to_string(per["ship"]) + ")");
   }
 
   printf("[four furniture themes, used by hand]\n");
