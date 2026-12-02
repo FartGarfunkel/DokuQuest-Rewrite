@@ -23575,6 +23575,608 @@
     "side": "spruce_planks",
     "end": "spruce_planks"
    }
+  ],
+  "iv_tt_drinks_box": [
+   {
+    "b": [
+     2.4,
+     0.0,
+     3.76,
+     13.28,
+     2.88,
+     12.61
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_tt_meal_box": [
+   {
+    "b": [
+     2.96,
+     0.0,
+     2.72,
+     13.76,
+     2.56,
+     12.24
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_tt_kitchen_box": [
+   {
+    "b": [
+     2.59,
+     0.0,
+     3.39,
+     14.58,
+     2.56,
+     13.04
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_tt_books_box": [
+   {
+    "b": [
+     2.2,
+     0.0,
+     2.06,
+     14.28,
+     2.8,
+     11.71
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_tt_alchemy_box": [
+   {
+    "b": [
+     2.4,
+     0.0,
+     3.04,
+     13.6,
+     2.99,
+     12.16
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_tt_mage_box": [
+   {
+    "b": [
+     2.99,
+     0.0,
+     3.65,
+     14.83,
+     4.24,
+     13.21
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_tt_smith_box": [
+   {
+    "b": [
+     2.59,
+     0.0,
+     3.2,
+     13.51,
+     1.6,
+     12.7
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_tt_store_box": [
+   {
+    "b": [
+     2.72,
+     0.0,
+     3.52,
+     12.75,
+     2.8,
+     11.71
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_tt_crypt_box": [
+   {
+    "b": [
+     2.59,
+     0.0,
+     3.26,
+     13.72,
+     2.16,
+     11.68
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_ts_candle_box": [
+   {
+    "b": [
+     5.36,
+     0.0,
+     4.53,
+     11.34,
+     2.96,
+     8.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_ts_bottles_box": [
+   {
+    "b": [
+     5.89,
+     0.0,
+     5.89,
+     9.79,
+     2.88,
+     10.53
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_ts_lantern_box": [
+   {
+    "b": [
+     6.8,
+     0.0,
+     6.8,
+     11.73,
+     4.91,
+     10.21
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_sh_jars_box": [
+   {
+    "b": [
+     0.64,
+     3.81,
+     0.0,
+     15.36,
+     14.88,
+     4.16
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_sh_books_box": [
+   {
+    "b": [
+     0.64,
+     3.81,
+     0.0,
+     15.36,
+     14.64,
+     4.16
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_sh_potions_box": [
+   {
+    "b": [
+     0.64,
+     3.81,
+     0.0,
+     15.36,
+     14.72,
+     4.16
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_sh_food_box": [
+   {
+    "b": [
+     0.64,
+     2.22,
+     0.0,
+     15.36,
+     15.04,
+     4.16
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_sh_plates_box": [
+   {
+    "b": [
+     0.64,
+     3.81,
+     0.0,
+     15.36,
+     15.36,
+     4.16
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_sh_tools_box": [
+   {
+    "b": [
+     0.64,
+     2.56,
+     0.0,
+     15.36,
+     13.44,
+     2.24
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_sh_crystals_box": [
+   {
+    "b": [
+     0.64,
+     3.81,
+     0.0,
+     15.36,
+     14.89,
+     4.16
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_wg_sconce_box": [
+   {
+    "b": [
+     5.44,
+     6.4,
+     0.08,
+     10.56,
+     10.48,
+     3.84
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_jars_box": [
+   {
+    "b": [
+     1.76,
+     0.0,
+     2.08,
+     12.48,
+     7.04,
+     12.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_baskets_box": [
+   {
+    "b": [
+     1.44,
+     0.0,
+     2.24,
+     14.82,
+     4.4,
+     13.7
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_books_box": [
+   {
+    "b": [
+     2.65,
+     0.0,
+     3.08,
+     13.95,
+     5.81,
+     14.32
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_barrel_open_box": [
+   {
+    "b": [
+     1.26,
+     0.0,
+     1.26,
+     14.74,
+     12.7,
+     14.74
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_skulls_box": [
+   {
+    "b": [
+     2.72,
+     0.0,
+     4.16,
+     12.32,
+     4.62,
+     13.16
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_moss_box": [
+   {
+    "b": [
+     0.32,
+     0.0,
+     2.4,
+     14.4,
+     1.94,
+     14.08
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_wg_vines_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.16,
+     16.0,
+     16.0,
+     1.81
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_wg_moss_box": [
+   {
+    "b": [
+     0.0,
+     0.0,
+     0.0,
+     15.68,
+     14.72,
+     8.0
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_wg_web_hang_box": [
+   {
+    "b": [
+     0.32,
+     3.2,
+     0.48,
+     15.68,
+     16.0,
+     13.6
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_cl_lantern_box": [
+   {
+    "b": [
+     6.4,
+     5.04,
+     6.4,
+     9.6,
+     16.0,
+     9.6
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_cl_herbs_box": [
+   {
+    "b": [
+     0.8,
+     8.16,
+     7.2,
+     15.2,
+     16.0,
+     8.8
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_cl_sausages_box": [
+   {
+    "b": [
+     0.8,
+     8.0,
+     7.55,
+     15.2,
+     16.0,
+     11.68
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_cl_pots_box": [
+   {
+    "b": [
+     1.28,
+     9.28,
+     4.8,
+     14.88,
+     16.0,
+     11.2
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_cl_chandelier_box": [
+   {
+    "b": [
+     0.64,
+     5.92,
+     0.64,
+     15.36,
+     16.0,
+     15.36
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_mush_green_box": [
+   {
+    "b": [
+     2.4,
+     0.0,
+     3.2,
+     13.12,
+     5.1,
+     12.48
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_crystals_green_box": [
+   {
+    "b": [
+     3.08,
+     0.0,
+     2.65,
+     12.8,
+     6.73,
+     12.48
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_wg_fungus_green_box": [
+   {
+    "b": [
+     1.6,
+     0.0,
+     0.0,
+     14.4,
+     11.44,
+     2.43
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_mush_blue_box": [
+   {
+    "b": [
+     2.4,
+     0.0,
+     3.2,
+     13.12,
+     5.1,
+     12.48
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_crystals_blue_box": [
+   {
+    "b": [
+     3.08,
+     0.0,
+     2.65,
+     12.8,
+     6.73,
+     12.48
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_wg_fungus_blue_box": [
+   {
+    "b": [
+     1.6,
+     0.0,
+     0.0,
+     14.4,
+     11.44,
+     2.43
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_mush_violet_box": [
+   {
+    "b": [
+     2.4,
+     0.0,
+     3.2,
+     13.12,
+     5.1,
+     12.48
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_fl_crystals_violet_box": [
+   {
+    "b": [
+     3.08,
+     0.0,
+     2.65,
+     12.8,
+     6.73,
+     12.48
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
+  ],
+  "iv_wg_fungus_violet_box": [
+   {
+    "b": [
+     1.6,
+     0.0,
+     0.0,
+     14.4,
+     11.44,
+     2.43
+    ],
+    "side": "spruce_planks",
+    "end": "spruce_planks"
+   }
   ]
  }
 }

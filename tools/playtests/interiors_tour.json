@@ -1,0 +1,368 @@
+{
+ "_doc": "Interiors (render/room_light.h, tools/port/interiors.py): the scout's cabin at noon and midnight, then the first settlement on s0p0 (seed hello) and the goliaths' on s2p0 room by room at noon and at night. Shots to build/tmp/interiors/shots/.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "select",
+   "slot": 6
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/cabin_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set midnight"
+  },
+  {
+   "wait": 120,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/cabin_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship goto nextstar"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "orbitPrefix": "s"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship land s0p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s0p0",
+   "realmNot": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/time set noon"
+  },
+  {
+   "wait": 200,
+   "do": "cmd",
+   "text": "/settle list"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle go"
+  },
+  {
+   "wait": 600,
+   "do": "cmd",
+   "text": "/settle at plaza street"
+  },
+  {
+   "wait": 300,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_street_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_tavern_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at hall corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_hall_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at workshop corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_workshop_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at storehouse corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_storehouse_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at shrine corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_shrine_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at crypt corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_crypt_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at alchemy corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_alchemy_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at mage corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_mage_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at house corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_house_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern door"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_tavern_door_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set midnight"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/settle at tavern corner"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_tavern_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at storehouse corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_storehouse_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at crypt corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_crypt_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at alchemy corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_alchemy_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at mage corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_mage_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at house corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_house_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at plaza street"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s0_street_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/ship goto s2p0"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 99"
+  },
+  {
+   "wait": 30,
+   "do": "cmd",
+   "text": "/ship land s2p0"
+  },
+  {
+   "secs": 6,
+   "do": "expect",
+   "orbit": "s2p0",
+   "realmNot": 4
+  },
+  {
+   "wait": 100,
+   "do": "cmd",
+   "text": "/settle noon"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle list"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle go"
+  },
+  {
+   "wait": 600,
+   "do": "cmd",
+   "text": "/settle at plaza street"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s2_street_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at crypt corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s2_crypt_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at mage corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s2_mage_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at tavern corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s2_tavern_noon.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle night"
+  },
+  {
+   "wait": 60,
+   "do": "cmd",
+   "text": "/settle at crypt corner"
+  },
+  {
+   "wait": 200,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s2_crypt_night.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/settle at mage corner"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "build/tmp/interiors/shots/s2_mage_night.png"
+  },
+  {
+   "wait": 30,
+   "do": "quit"
+  }
+ ]
+}

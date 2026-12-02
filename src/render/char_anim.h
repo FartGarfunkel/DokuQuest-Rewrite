@@ -43,6 +43,7 @@ struct CharPose {
   // working a station in first person (render/cinematic_hands.cpp): the body's own arms reach for these (render space,
   // the same space as charRig's base), bent at the elbows, instead of the hand view's arm
   bool reach = false; vec3 reachR{0}, reachL{0};
+  vec3 reachPoleR{1, -1, 0.3f};   // (where the right elbow goes: out and down; tucked in under the hand at a screen in first person)
   // game/elytra.js: gliding on elytra (arms swept back, legs together; the wings open by wingOpen 0..1)
   bool glide = false; float wingOpen = 0;
   // lifelike idles (render/char_anim.cpp): how long it has stood idle (varied idles: looking round, a stretch, a

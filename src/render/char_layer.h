@@ -84,6 +84,7 @@ struct CharWear {
   std::string strap; bool strapRight = false;   // the shield slot's shield on a forearm (the right: the main hand's)
   std::string heldModel, offModel;  // a mixed tool's own model (core/tool_parts.h partToolModelKey), "" = the item's
   u32 rodOwner = 0;                 // the player whose rod tip is recorded for the fishing line (0 = nobody)
+  u32 mtOwner = 0; float mtYaw = 0, mtPitch = 0;   // a multitool in hand: whose, and where they look (it points there)
   bool heldGlint = false, offGlint = false;   // enchanted: the shimmer on it
   std::vector<std::string> carried; // carried.js: hotbar things not in the hand (third person)
   std::vector<std::string> carriedModel;   // each one's own model (a mixed or gemmed blade's: partToolModelKey), "" = the item's

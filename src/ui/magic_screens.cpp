@@ -334,6 +334,7 @@ static std::string chapterIcon(const std::string& id) {
     {"village", "bell"}, {"iron", "iron_pickaxe"}, {"tear", "rift_crystal"}, {"keepers", "realm_fragment"}, {"depths", "cinder_core"},
     {"skylands", "feather"}, {"gateway", "rift_core"}, {"realm", "rift_staff"}, {"storm", "wither_skeleton_skull"}, {"seal", "nether_star"},
     {"end", "ender_eye"}, {"deepdark", "echo_shard"}, {"dragons", "dragon_scale"},
+    {"ship_power", "ship_beacon"}, {"ship_mend", "coupling_housing"}, {"ship_jump", "star_chart"}, {"trail", "rift_compass"}, {"centre", "rift_crown"}, {"moon", "star_chart"},
   };
   for (auto& [c, i] : M) if (id == c && reg().item(i)) return i;
   return reg().item("writable_book") ? "writable_book" : std::string();

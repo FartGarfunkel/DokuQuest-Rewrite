@@ -8,6 +8,7 @@
 #include "sim/player.h"
 #include "sim/content.h"
 #include "sim/way_net.h"
+#include "sim/ship_paint.h"
 #include "sim/events.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
@@ -18,6 +19,7 @@
 #include "world/land.h"
 #include <algorithm>
 #include <map>
+#include <mutex>
 
 namespace dq {
 
@@ -28,6 +30,31 @@ namespace {
 constexpr double CLOSE_AFTER = 2.5;   // seconds a gone ship's realm stays open (anyone still aboard set down outside first)
 
 int bandBase() { return dimBase(DIM_OVERWORLD); }
+constexpr double VISIT_GAP = 10;   // blocks kept clear between a visiting ship and any other standing ship
+
+// two hulls' footprints on the ground (their boxes about their anchors, turned to their yaw) closer than `gap`: the
+// separating-axis test on the four sides
+bool footprintsOverlap(glm::dvec3 pa, float ya, const ShipFootprint& fa, glm::dvec3 pb, float yb, const ShipFootprint& fb, double gap) {
+  struct Box { glm::dvec2 c, ax[2]; double h[2]; };
+  auto box = [&](glm::dvec3 p, float yaw, const ShipFootprint& f) {
+    Box b;
+    const glm::dmat3 R = airTurn(yaw, 0, 0);
+    const glm::dvec3 X = R * glm::dvec3(1, 0, 0), Z = R * glm::dvec3(0, 0, 1);
+    const glm::dvec3 mid = p + R * glm::dvec3((f.lo.x + f.hi.x) * 0.5, 0, (f.lo.z + f.hi.z) * 0.5);
+    b.c = glm::dvec2(mid.x, mid.z); b.ax[0] = glm::normalize(glm::dvec2(X.x, X.z)); b.ax[1] = glm::normalize(glm::dvec2(Z.x, Z.z));
+    b.h[0] = (f.hi.x - f.lo.x) * 0.5 + gap * 0.5; b.h[1] = (f.hi.z - f.lo.z) * 0.5 + gap * 0.5;
+    return b;
+  };
+  const Box A = box(pa, ya, fa), B = box(pb, yb, fb);
+  const glm::dvec2 d = B.c - A.c;
+  for (const Box* o : {&A, &B}) for (int i = 0; i < 2; i++) {
+    const glm::dvec2 n = o->ax[i];
+    const double ra = A.h[0] * std::fabs(glm::dot(A.ax[0], n)) + A.h[1] * std::fabs(glm::dot(A.ax[1], n));
+    const double rb = B.h[0] * std::fabs(glm::dot(B.ax[0], n)) + B.h[1] * std::fabs(glm::dot(B.ax[1], n));
+    if (std::fabs(glm::dot(d, n)) > ra + rb) return false;
+  }
+  return true;
+}
 json& visitorsOf(Level& lv) { json& v = lv.info.data["visitors"]; if (!v.is_object()) v = json::object(); return v; }
 const json* visitorsIf(const Level& lv) {
   const json& d = lv.info.data;
@@ -38,13 +65,15 @@ const json* visitorsIf(const Level& lv) {
 // a ship's layout and assembly from its record (cached by what it is)
 struct ShipShape { ShipLayout L; ShipAssembly A; bool hasA = false; ShipFootprint fp; };
 const ShipShape& shapeOf(const json& v) {
-  static std::map<std::string, ShipShape> cache;
+  static std::map<std::string, ShipShape> cache;   // (its entries never move; the host's and a guest's game may share it: one process)
+  static std::mutex mu;
+  std::lock_guard<std::mutex> lk(mu);
   const json rec = v.value("rec", json::object());
   const std::string design = v.value("design", rec.value("design", std::string("scout")));
   const json shifts = rec.is_object() && rec.contains("rowShifts") ? rec["rowShifts"] : json();
   const json asmJ = v.value("assembly", json());
   const json custom = rec.is_object() && rec.contains("custom") ? rec["custom"] : json();
-  const std::string key = design + "|" + shifts.dump() + "|" + asmJ.dump() + "|" + custom.dump();
+  const std::string key = design + "|" + shifts.dump() + "|" + asmJ.dump() + "|" + custom.dump() + "|" + v.value("owner", std::string());
   auto it = cache.find(key);
   if (it != cache.end()) return it->second;
   ShipShape S;
@@ -63,6 +92,14 @@ const ShipShape& shapeOf(const json& v) {
   }
   S.hasA = asmJ.is_object() && shipAssemblyFromJson(asmJ, S.A);
   if (!S.hasA) S.hasA = shipAssembly(design, v.value("seed", 0), S.A, rec.value("cuts", json()));
+  // its owner's paint (the scheme its assembly carries); a ship never painted wears a scheme from the paint rack's own,
+  // picked by its owner's name, so two ships of the same make stand apart (drawn so here; its record is untouched)
+  const std::string owner = v.value("owner", std::string());
+  if (S.hasA && (S.A.paint.empty() || S.A.paint == "bare") && !owner.empty()) {
+    std::vector<std::string> sch;
+    for (const std::string& k : shipPaintsOf("player")) if (const ShipPaint* sp = shipPaint(k); sp && !sp->bare) sch.push_back(k);
+    if (!sch.empty()) S.A.paint = sch[std::hash<std::string>()(owner) % sch.size()];
+  }
   S.fp = shipFootprintOf(S.L, S.hasA ? &S.A : nullptr);
   return cache.emplace(key, std::move(S)).first->second;
 }
@@ -127,6 +164,8 @@ struct VisitorFly : LevelSystem {
     ShipPose netFrom, netTo; double netAt = -1, netGap = 0.05;
     std::string lastSay; double sayAt = -10, storeT = 0;
     float lift = -1;   // its launch thrusters' charge (-1: not read from its record yet)
+    std::string lastWhy;
+    glm::dvec3 flankFrom{0}, flankDir{0}; double flankDist = 0; int flankN = -1;   // (coming down beside another ship: where to look first)
   };
   Level& lv;
   std::map<std::string, V> ships;
@@ -224,13 +263,22 @@ struct VisitorFly : LevelSystem {
         const float qy = quarterYaw(s.yaw);
         LandCheck c = landingCheck(N, s.p, qy, G, fp);
         if (c.ok && crowded(owner, s, fp)) { c.ok = false; c.why = "another ship stands there"; }   // (never down on top of another ship)
+        if (std::getenv("DQ_FLY_DEBUG") && c.why != v.lastWhy) { v.lastWhy = c.why; DQ_LOG("visitors: %s's ship coming down at %.0f %.0f: %s", owner.c_str(), s.p.x, s.p.z, c.ok ? "ok" : c.why.c_str()); }
         if (c.ok) {
           s.phase = FlyPhase::Landing; s.t = 0; s.from = s.p; s.to = landingSpot(s.p, qy, c.footY, fp);
           s.fromYaw = s.yaw; s.toYaw = qy; s.speed = s.climb = 0; v.autoLand = false; vr["autoLand"] = false;
         } else if (c.why.find("isn't in sight") == std::string::npos && (v.searchT -= dt) <= 0 && v.searchN < 96) {
-          v.searchT = 0.2; v.searchN++;
-          const double a = v.searchN * 0.7, r = 6.0 + v.searchN * 2.5;
-          s.p.x = v.searchAt.x + std::cos(a) * r; s.p.z = v.searchAt.z + std::sin(a) * r;
+          v.searchT = 0.2;
+          if (v.flankN >= 0 && v.flankN < 16) {   // beside the host's ship first: out along its flank a step at a time, then the other flank
+            v.searchT = 0.4;   // (each step only a little way on from the last: the land under it comes in round where it was)
+            v.flankN++;
+            const double side = v.flankN <= 8 ? 1.0 : -1.0, d = v.flankDist + ((v.flankN - 1) % 8 + (v.flankN <= 8 ? 1 : 0)) * 6.0;
+            s.p.x = v.flankFrom.x + v.flankDir.x * side * d; s.p.z = v.flankFrom.z + v.flankDir.z * side * d;
+          } else {   // then round about, a widening spiral
+            v.searchN++;
+            const double a = v.searchN * 0.7, r = 6.0 + v.searchN * 2.5;
+            s.p.x = v.searchAt.x + std::cos(a) * r; s.p.z = v.searchAt.z + std::sin(a) * r;
+          }
         }
       }
       json& rec = vr["rec"];
@@ -256,11 +304,9 @@ struct VisitorFly : LevelSystem {
   }
   // another ship (the world's own, another traveller's) standing or flying too near where this one would come down
   bool crowded(const std::string& owner, const ShipPose& s, const ShipFootprint& fp) {
-    const double mine = std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x)) + 3;
     auto nearOne = [&](const ShipPose& o, const ShipFootprint& of) {
       if (o.realm != s.realm || (o.mode != FlyMode::Landed && o.mode != FlyMode::Air)) return false;
-      const double theirs = std::max(std::fabs(of.lo.x), std::fabs(of.hi.x));
-      return glm::distance(glm::dvec2(o.p.x, o.p.z), glm::dvec2(s.p.x, s.p.z)) < mine + theirs;
+      return footprintsOverlap(s.p, quarterYaw(s.yaw), fp, o.p, o.yaw, of, VISIT_GAP);
     };
     if (lv.info.rules.is_object() && lv.info.rules.value("shipStart", false) && nearOne(shipPoseOf(lv), shipFootprint(lv))) return true;
     if (const json* vis = visitorsIf(lv)) for (auto& [o, v] : vis->items()) if (o != owner && nearOne(of(o).pose, visitorFootprint(lv, o))) return true;
@@ -289,7 +335,7 @@ int visitorArrive(Level& lv, const std::string& owner, const json& ship, int* st
   if (realm < 0) return -1;
   lv.closeRealm(realm, true);   // (a clean slate: anything left there by a crash)
   const json rec = ship.value("rec", json::object());
-  json v = {{"realm", realm}, {"design", ship.value("design", rec.value("design", std::string("scout")))}, {"seed", ship.value("seed", 0)}, {"rec", rec}};
+  json v = {{"realm", realm}, {"owner", owner}, {"design", ship.value("design", rec.value("design", std::string("scout")))}, {"seed", ship.value("seed", 0)}, {"rec", rec}};
   if (ship.contains("assembly")) v["assembly"] = ship["assembly"];
   vis[owner] = v;
   // its rooms: the design made again here, the chunks it brought laid in before any of them loads
@@ -312,11 +358,16 @@ int visitorArrive(Level& lv, const std::string& owner, const json& ship, int* st
   const ShipFootprint fp = visitorFootprint(lv, owner);
   const double mine = std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x));
   const int slot = realm - REALM_VISIT0;
-  const double ang = yaw + PI * 0.5 + slot * 0.9, dist = hostHalf + mine + 8 + slot * 2;
+  // beside the host's ship, flank to flank (square to its length, alternate sides for each newcomer), a clear gap between
+  const glm::dvec3 side = airTurn(quarterYaw(yaw), 0, 0) * glm::dvec3((slot & 1) ? -1 : 1, 0, 0);
+  const double dist = hostHalf + mine + VISIT_GAP + 2 + (slot / 2) * (2 * mine + VISIT_GAP + 2);
   ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.body = body; s.realm = outer; s.gear = 0; s.yaw = quarterYaw(yaw);
-  s.p = dvec3(near.x + std::cos(ang) * dist, bandBase() + 200, near.z - std::sin(ang) * dist);
+  s.p = dvec3(near.x + side.x * dist, bandBase() + 200, near.z + side.z * dist);
   vis[owner]["pose"] = s.toJson(); vis[owner]["autoLand"] = true;
-  if (VisitorFly* f = flyOf(lv)) { f->ships.erase(owner); VisitorFly::V& vv = f->of(owner); vv.autoLand = true; vv.searchAt = s.p; }
+  if (VisitorFly* f = flyOf(lv)) {
+    f->ships.erase(owner); VisitorFly::V& vv = f->of(owner); vv.autoLand = true; vv.searchAt = s.p;
+    vv.flankFrom = near; vv.flankDir = side; vv.flankDist = dist; vv.flankN = 0;
+  }
   lv.world(outer);
   const ShipLayout& L = visitorLayout(lv, owner);
   if (standRealm) *standRealm = realm;
@@ -500,6 +551,15 @@ void visitorCrossing(Level& lv, Player& p, float dt) {
     shipCrossingOf(lv, p, realm, s, visitorLayout(lv, owner), visitorFootprint(lv, owner), ground);
     if (p.realm != was) return;
   }
+}
+
+bool visitorSearching(Level& lv, const std::string& owner, glm::dvec3& centre) {
+  VisitorFly* f = flyOf(lv);
+  if (!f || lv.isRemote() || !visitorRecord(lv, owner)) return false;
+  VisitorFly::V& v = f->of(owner);
+  if (!v.autoLand) return false;
+  centre = v.searchAt;
+  return true;
 }
 
 bool visitorLandNow(Level& lv, const std::string& owner) {

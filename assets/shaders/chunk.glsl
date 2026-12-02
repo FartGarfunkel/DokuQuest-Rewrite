@@ -310,8 +310,9 @@ void main() {
   if (uPass != 2) col.a = 1.0;
 
   vec3 block31 = vBlock;
-  if (uDynN > 0) block31 = max(block31, dynBlock31(vRel + N * 0.25, N));
   vec3 sun31 = vSun;
+  roomLight(sun31, block31, vRel, N);   // (indoors: the lamps' pools, the window's light falling away: common.glsl)
+  if (uDynN > 0) block31 = max(block31, dynBlock31(vRel + N * 0.25, N));
   if (uShadowK > 0.0 && uPass < 2 && !liquid) sun31 *= 1.0 - uShadowK * (1.0 - sunShadow(vRel, N, n));   // in the sun's shade
   vec3 lc = (vMat & 1u) != 0u ? vec3(1.0) : rgbCombine(sun31, block31);
   float emis = tileHeightAt(fract(uv), layer).g;
