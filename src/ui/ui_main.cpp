@@ -18,6 +18,7 @@
 #include "core/tool_parts.h"
 #include "ui/station_apps.h"
 #include "ui/wallet_ui.h"
+namespace dq { std::unique_ptr<Screen> makeFolkScreen(u32 id); }   // ui/folk_screen.cpp
 #include <imgui.h>
 #include <cmath>
 #include <cstdlib>
@@ -91,6 +92,7 @@ static void onScreenOpen(App& a, const json& args) {
   else if (kind == "nav") make = [] { return makeNavScreen(); };   // the ship's navigation table (ui/nav_screen.cpp)
   else if (kind == "computer" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeComputerScreen(p); }; }   // a ship computer's program (ui/computer_screen.cpp)
   else if (kind == "keys" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeKeysScreen(p); }; }           // typing to it
+  else if (kind == "folk") { const u32 id = o.value("id", 0u); make = [id] { return makeFolkScreen(id); }; }   // talking to a station's people (ui/folk_screen.cpp)
   else if (kind == "jobs" || kind == "trade" || kind == "terminal" || kind == "bank") {   // a station's screen apps (ui/station_apps.h)
     std::vector<StationAppState> apps;
     auto add = [&](const std::string& app, const std::string& stall) { StationAppState s; s.app = app; s.stall = stall; apps.push_back(s); };

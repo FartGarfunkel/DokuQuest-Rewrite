@@ -14,6 +14,8 @@
 #include "ui/theme.h"
 #include "ui/villager_screens.h"
 #include "sim/villagers.h"
+#include "sim/station_folk.h"
+#include "render/folk_look.h"
 #include "sim/attack_moves.h"
 #include "core/registry.h"
 #include <cstdlib>
@@ -135,9 +137,11 @@ public:
       if (glm::dot(rel, rel) > 128.f * 128.f || !f.cam.frustum.sphere(rel + vec3(0, 1, 0), 1.8f)) continue;
       if (!begun) { VR.begin(f, f.cam.viewProj); begun = true; }
       u32 seed = N ? N->value("s", 0u) : 0; std::string job = N ? N->value("j", std::string("none")) : "none";
-      auto spec = resolveCharacter(npcSkinRef(seed, job));
+      const json* FK = folkOf(*c);   // (a station's people: render/folk_look.cpp)
+      if (FK) seed = FK->value("s", 0u);
+      auto spec = resolveCharacter(FK ? folkSkinRef(*FK) : npcSkinRef(seed, job));
       const CharModel& M = charModel(*spec);
-      const int P = N ? N->value("p", 0) : 0;
+      const int P = N ? N->value("p", 0) : FK && FK->value("sit", false) ? (int)NP_SIT : 0;
       const bool sleep = P & NP_SLEEP, sit = P & NP_SIT;
       u8 l = w.getLight(ifloor(pos.x), ifloor(pos.y + 1), ifloor(pos.z));
       VoxelLight light{(l >> 4) / 15.f, (l & 15) / 15.f};

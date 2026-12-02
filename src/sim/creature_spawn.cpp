@@ -42,6 +42,7 @@ void registerDrift();      // sim/drift.cpp
 void registerShip();       // sim/ship.cpp
 void registerShipKeel();   // sim/ship_keel.cpp
 void registerStationJobs();   // sim/station_jobs.cpp
+void registerStationFolk();   // sim/station_folk.cpp
 void registerSpaceLife();  // sim/space_life.cpp
 void registerShipComputers();   // sim/shipcomp.cpp
 void registerEndShulkers();
@@ -1081,6 +1082,7 @@ void registerCreatures() {
   registerShip();               // sim/ship.cpp: the ship you start aboard, beaming down and back up
   registerShipKeel();           // sim/ship_keel.cpp: the build zone round the hull, keel refits
   registerStationJobs();        // sim/station_jobs.cpp: the waystation's job board, its bounties counted
+  registerStationFolk();        // sim/station_folk.cpp: the stations' keepers and travellers
   registerSpaceLife();          // sim/space_life.cpp: the other worlds' own creatures
   registerShipComputers();      // sim/shipcomp.cpp: the ship computers run
   registerMoreItems(); registerEndShulkers();   // sim/end_shulkers.cpp

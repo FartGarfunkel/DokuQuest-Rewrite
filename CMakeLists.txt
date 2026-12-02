@@ -256,6 +256,11 @@ add_executable(test_station tools/test_station.cpp)
 target_link_libraries(test_station PRIVATE dqclient)
 add_test(NAME station COMMAND test_station)
 add_dependencies(test_station dq_runtime_data)
+# A station with people in it (tools/test_station_life.cpp): its folk, its market, its traffic, on a level.
+add_executable(test_station_life tools/test_station_life.cpp)
+target_link_libraries(test_station_life PRIVATE dqcore)
+add_test(NAME station_life COMMAND test_station_life)
+add_dependencies(test_station_life dq_runtime_data)
 # The starting solar system (tools/test_starting_system.cpp): exactly its bodies, each reachable in the path's order, each
 # repair's needs from the worlds reached by then, a suit for each world, every new creature, item and plant modelled.
 add_executable(test_starting_system tools/test_starting_system.cpp)

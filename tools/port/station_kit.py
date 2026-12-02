@@ -49,8 +49,77 @@ DROP = ('seat', 'furniture', 'helm', 'translucent', 'selfCull', 'color', 'table'
 RESTYLE = {'trade_terminal': ('sk_kiosk', 'kiosk_terminal'), 'job_board': ('sk_job_board', 'job_board'), 'shipyard': ('sk_console', 'shipyard_console'),
            'fuel_depot': ('sk_pump', 'fuel_pump'), 'med_bay': ('sk_med_pod', 'med_pod')}
 
+# the station's people (sim/station_folk.cpp): a creature drawn as a person of the creator's peoples
+FOLK = {'model': 'raider', 'label': 'a spacer', 'hp': 20, 'w': 0.3, 'h': 1.8, 'speed': 2.2, 'npc': True, 'voice': 'villager', 'noDismember': True, 'noPush': True}
+
+def line(item, n, price, flag=None):
+    l = {'item': item, 'n': n, 'price': price}
+    if flag: l['flag'] = flag
+    return l
+
+# the stalls beside the depot, the shipyard and the terminal (sim/station.cpp stationTrade): what each sells, then buys
+STALLS = {
+    'suit': {'sells': [line('patchwork_helmet', 1, 24), line('patchwork_suit', 1, 40), line('patchwork_boots', 1, 20), line('air_canister', 2, 4), line('pack_canister', 4, 4),
+                       line('jetpack', 1, 48), line('thruster_pack', 1, 56), line('mod_air_reserve', 1, 20), line('mod_heater', 1, 24), line('mod_cooler', 1, 24),
+                       line('mod_rad_baffle', 1, 32), line('mod_shock_pads', 1, 12), line('mod_signal_booster', 1, 28), line('mod_spore_filter', 1, 16)],
+             'buys': [line('breathleaf', 4, 3)]},
+    'tools': {'sells': [line('ore_scanner', 1, 16), line('hull_welder', 1, 20), line('ship_wrench', 1, 8), line('beam_pad', 2, 12)], 'buys': [line('ship_scrap', 8, 4)]},
+    'tech': {'sells': [line('tech_scanner', 1, 30), line('tech_dash', 1, 36), line('tech_tumble', 1, 28), line('tech_jet_boost', 1, 52), line('tech_double_jump', 1, 44)],
+             'buys': [line('logic_core', 1, 10)]},
+    'goods': {'sells': [line('copper_wire', 4, 6), line('circuit_board', 2, 10), line('logic_core', 1, 18), line('copper_coil', 2, 8), line('fuel_cell', 2, 5)],
+              'buys': [line('raw_moonsilver', 2, 5), line('heliotite_shard', 2, 5), line('fire_opal', 1, 14), line('crude_lump', 4, 4), line('frost_chunk', 2, 4)]},
+    'lounge': {'sells': [line('star_chart', 1, 240, 'warden_moon'), line('nebulite_shard', 1, 30), line('sunbrass_ingot', 1, 20), line('moonsilver_ingot', 2, 8), line('fire_opal', 1, 18)],
+               'buys': [line('nebulite_shard', 1, 20), line('sunbrass_ingot', 1, 12), line('fire_opal', 1, 12)]},
+    'workshop': {'sells': [line('fabricator', 1, 40), line('suit_bench', 1, 16), line('refinery', 1, 32), line('life_support', 1, 24), line('ship_computer', 1, 24), line('fuel_tank', 1, 24)],
+                 'buys': [line('ship_scrap', 8, 4)]},
+    'med': {'sells': [line('mod_med_gel', 1, 36), line('breathleaf', 4, 6)], 'buys': []},
+}
+
+# what the station's people say (sim/station_folk.cpp folkLine): {system} {station} {sells} {wants} {economy} {name}
+TALK = {
+    'greet': ["Welcome aboard {station}.", "Mind the pads: ships come in fast round here.", "You came in on the scout? Neat little ship.", "Good to see a new face."],
+    'keeper': {
+        'depot': ["Fuel cells, canisters, refined to order. What'll it be?", "Crude and frost brought in, cells handed out. That's the trade."],
+        'shipyard': ["Hull parts, keel kits, the tools to fit them. All paid from your account.", "Bring me ship scrap and I'll make it worth your while."],
+        'suit': ["A good suit keeps you breathing. I've modules for heat, cold and worse.", "Canisters, packs, suits. Try the boots, they fit everyone."],
+        'blueprints': ["Every part a builder can fit, drawn up and ready. Buy the plans, build it at the workshop by the pad.", "Want a better ship? It starts with a blueprint."],
+        'tools': ["Scanners, welders, wrenches. The things that keep you alive out there.", "I'll take your ship scrap, too."],
+        'terminal': ["The terminal has every price in {system}. Buy low, sell where they want it.", "{economy} station: {sells} are cheap here, {wants} sell well."],
+        'jobs': ["The board's fresh every day. Deliveries and bounties, paid into your account.", "Take a job, come back, get paid. Simple."],
+        'tech': ["Tech for the suit: a dash, a roll, a double jump. Fit it and go.", "Every chip here was tested. Mostly."],
+        'goods': ["Wire, boards, cores, coils. The bits every machine needs.", "I buy what the worlds round here dig up."],
+        'med': ["Lie down in a pod and it'll mend you, radiation and all.", "Breathleaf helps the lungs. Med gel helps everything else."],
+        'workshop': ["The fabricator's free to use. Machines for your ship are mine to sell.", "Need a refinery aboard? I've one crated."],
+        'lounge': ["Rare things, from far stars. Nothing here's cheap and nothing's fake.", "Find the warden on the Moon and I'll sell you a star chart."],
+    },
+    'economy': {
+        'Mining': ["{system} digs: ore's cheap here, power's dear.", "Miners everywhere. Bring energy and they'll pay well."],
+        'Power': ["{system} makes power. Energy's cheap, tech's what they want.", "The cells here are the cheapest you'll find."],
+        'High tech': ["{system} builds tech. Bring components and name your price.", "Every gadget in the market was made a few decks down."],
+        'Manufacturing': ["The yards in {system} eat minerals. Components come out cheap.", "Bring ore and you'll leave rich."],
+        'Trading': ["{station} lives on trade: commodities cheap, exotics wanted.", "Everyone passes through here sooner or later."],
+        'Scientific': ["The labs in {system} pay for alloys. Exotics are cheap.", "Half the folk aboard are scientists. They don't talk much."],
+        'Fusion': ["{system} runs on fusion. Alloys come cheap, commodities sell well.", "The core here runs hot. Good for business."],
+    },
+    'wealth': [["Times are lean in {system}.", "Credits are tight here. Don't expect bargains."],
+               ["{system} gets by.", "Business is steady."],
+               ["{system} is doing well for itself.", "Money flows through here. Spend some."]],
+    'conflict': [["Quiet out there. Long may it last."],
+                 ["Some trouble on the outer routes lately. Keep your eyes open."],
+                 ["Raiders have been seen near the outer worlds. Fly careful."],
+                 ["Nobody's in charge out here. Watch your back and your cargo."]],
+    'small': ["I've been on three stations this year. This one has the best coffee.", "The core's humming louder today. Probably nothing.",
+              "Ever watched the ships come in from the mezzanine? Best view aboard.", "My sister flies a hauler. Never home.",
+              "They say there's something at the middle of the galaxy. I'm not going to find out.", "If you're heading out, top up your fuel first."],
+}
+
 def main(d):
     d = pathlib.Path(d)
+    mp = d / 'mobs.json'; mj = json.loads(mp.read_text()); mj['station_folk'] = FOLK; mp.write_text(json.dumps(mj, separators=(',', ':'), ensure_ascii=False))
+    sp2 = d / 'space' / 'station.json'; st = json.loads(sp2.read_text())
+    for k, v in STALLS.items(): st[k] = v
+    st['talk'] = TALK
+    sp2.write_text(json.dumps(st, indent=1, ensure_ascii=False))
     sp = d / 'shapes.json'; sj = json.loads(sp.read_text())
     for k, v in SHAPES.items(): sj['shapes'][k] = v
     sp.write_text(json.dumps(sj, indent=1))
