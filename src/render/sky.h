@@ -43,6 +43,11 @@ struct SkyEnv {
   float sunDisc = 0; vec3 sunCol{1};     // the sun as a hot disc and its glow (its radius, radians; 0: the old square sun)
   bool airSky = false; vec3 skyLow{0}, solar{0};   // a land with air (not home's): its lower sky and the sky round the sun
   float spaceMix = 0;                    // just down from orbit: space still fading into the land's sky
+  // space's backdrop (render/space_backdrop.cpp): the system it is painted for and how much of it shows here (1 in space,
+  // most over airless land, faint through a land's air at night)
+  const SystemModel* spaceSys = nullptr; float backK = 0;
+  float deck = 0, halo = 0; vec3 deckLit{1}, deckShade{0.5f};   // a land with air: its cloud deck and its colours lit; the sun's halo
+  vec3 tripAxis{0, 0, -1};                // under way: the way ahead in this sky (render/travel_fx_layer.cpp streams the stars from it)
   const BodyLook* belowLook = nullptr;   // in orbit: the world under the ship (its paint, axis, turn)
   vec3 belowPole{0, 1, 0}; float belowSpin = 0;
   float endDensity = 0;      // the End: the land's fog density here (0 elsewhere); the fog closes in to view/density

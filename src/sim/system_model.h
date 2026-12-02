@@ -48,11 +48,24 @@ struct SysBody {
                                    // system's own data, not yet a destination
 };
 
+// a star system's space (render/space_backdrop.cpp paints it): its nebulae rolled from its region's seed within
+// data/space/sky_kit.json's "space" ranges (how big, how much open sky between, clouds to wisps, streamers, how bright, the
+// glow round them, swirl, the warp of the field), the galaxy's band across its sky (the plane's normal in the system's
+// frame, how bright, its light) and the hearts the great clouds gather round
+struct SpaceLook {
+  u32 seed = 1;
+  float freq = 2.1f, sparse = 0.75f, wisp = 0.6f, tendril = 1.5f, bright = 2.f, fog = 0.25f, turb = 1.f, distort = 0.1f;
+  float centre = 2.5f;              // how tightly the middle band hugs the system's plane
+  vec3 bandN{0.3f, 0.2f, 0.93f}; float band = 0.6f; vec3 bandCol{0.85f, 0.82f, 0.78f};
+  vec3 hearts[4]{vec3(1, 0, 0), vec3(0, 1, 0), vec3(-1, 0, 0), vec3(0, -1, 0)}; float heartR[4]{};
+};
+
 struct SystemModel {
   std::string key = "home", name;
   vec3 starCol{1};
   double sunRadius = 0.02;
   std::string palette = "amber";
+  SpaceLook space;
   std::vector<SysBody> bodies;
   int find(const std::string& key) const;
 };
@@ -69,7 +82,7 @@ double placeDistance(const std::string& a, const std::string& b, const LevelInfo
 // ---- the sky from a place ----
 struct SkyPalette { vec3 top{0.06f, 0.23f, 0.32f}, mid{0.03f, 0.1f, 0.16f}, bottom{0.06f, 0.27f, 0.35f}, haze{0.1f, 0.63f, 0.88f}, light{0.92f, 0.97f, 1.f}, sun{1.f, 0.95f, 0.78f}; vec3 nebula[3]{}; };
 struct AirSkySet { vec3 upper{0.4f, 0.6f, 0.9f}, sky{0.6f, 0.8f, 1.f}, solar{0.9f}, horizon{0.8f, 0.9f, 1.f}, sun{1.f}, fog{0.7f, 0.8f, 0.95f}, light{1.f}; };
-struct AirSky { std::string key; AirSkySet day, dusk, night; float thick = 0.3f; bool custom = false; };
+struct AirSky { std::string key; AirSkySet day, dusk, night; float thick = 0.3f, clouds = 0.3f; bool custom = false; };   // clouds: its cloud deck's cover
 const SkyPalette& skyPalette(const std::string& key);
 const AirSky* airSky(const std::string& key);   // null: no such
 const BodyLook* lookByKey(const std::string& key);

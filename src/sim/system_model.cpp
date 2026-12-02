@@ -34,7 +34,9 @@ struct Kit {
   std::map<std::string, std::vector<std::pair<std::string, int>>> byStar;
   std::map<std::string, AirSky> airs;
   std::map<std::string, BodyLook> looks;
-  std::map<std::string, std::string> byArch, airByArch, airByBody;
+  std::map<std::string, std::string> byArch, airByBody;
+  std::map<std::string, std::vector<std::string>> airByArch;   // (a far world picks one by its own hash)
+  json space = json::object(), rings = json::object();         // the ranges a system's nebulae and a world's rings roll in
 };
 const Kit& kit() {
   static const Kit K = [] {
@@ -53,7 +55,7 @@ const Kit& kit() {
     if (j.contains("byStar")) for (auto& [star, list] : j["byStar"].items()) for (const json& e : list)
       if (e.is_array() && e.size() == 2) k.byStar[star].push_back({e[0].get<std::string>(), e[1].get<int>()});
     if (j.contains("airSkies")) for (auto& [key, a] : j["airSkies"].items()) {
-      AirSky s; s.key = key; s.thick = a.value("thick", s.thick); s.custom = a.contains("day");
+      AirSky s; s.key = key; s.thick = a.value("thick", s.thick); s.clouds = a.value("clouds", s.clouds); s.custom = a.contains("day");
       auto set = [&](const char* n, AirSkySet& o) {
         if (!a.contains(n)) return;
         const json& q = a[n];
@@ -79,7 +81,13 @@ const Kit& kit() {
       k.looks[key] = b;
     }
     auto strMap = [&](const char* n, std::map<std::string, std::string>& o) { if (j.contains(n)) for (auto& [a, b] : j[n].items()) o[a] = b.get<std::string>(); };
-    strMap("byArchetype", k.byArch); strMap("airByArchetype", k.airByArch); strMap("airByBody", k.airByBody);
+    strMap("byArchetype", k.byArch); strMap("airByBody", k.airByBody);
+    if (j.contains("airByArchetype")) for (auto& [a, b] : j["airByArchetype"].items()) {
+      if (b.is_string()) k.airByArch[a] = {b.get<std::string>()};
+      else if (b.is_array()) for (const json& e : b) if (e.is_string()) k.airByArch[a].push_back(e.get<std::string>());
+    }
+    if (j.contains("space") && j["space"].is_object()) k.space = j["space"];
+    if (j.contains("rings") && j["rings"].is_object()) k.rings = j["rings"];
     return k;
   }();
   return K;
@@ -90,6 +98,34 @@ BodyLook lookOrPlain(const std::string& key) {
   auto it = L.find(key);
   if (it != L.end()) return it->second;
   BodyLook b; b.key = key.empty() ? "plain" : key; return b;
+}
+
+// a number in a [lo, hi] range of the kit's (or the default), by a 0..1 roll
+float inRange(const json& R, const char* key, float roll, float lo, float hi) {
+  if (R.contains(key) && R[key].is_array() && R[key].size() == 2) { lo = R[key][0].get<float>(); hi = R[key][1].get<float>(); }
+  else if (R.contains(key) && R[key].is_number()) return R[key].get<float>();
+  return lo + (hi - lo) * roll;
+}
+// a star system's space, rolled from its region's seed (and its palette's colours for the galaxy's band)
+SpaceLook rollSpace(u32 seed, const SkyPalette& pal) {
+  const json& R = kit().space;
+  SpaceLook L; L.seed = seed;
+  int n = 0;
+  auto roll = [&]() { return (hash32((i32)seed, n++, 0x5BACE, 17) & 0xFFFFFF) / 16777215.f; };
+  L.freq = inRange(R, "freq", roll(), 1.75f, 2.5f); L.sparse = inRange(R, "sparse", roll(), 0.62f, 0.86f);
+  L.wisp = inRange(R, "wisp", roll(), 0.2f, 0.95f); L.tendril = inRange(R, "tendril", roll(), 0.f, 4.5f);
+  L.bright = inRange(R, "bright", roll(), 1.2f, 3.f); L.fog = inRange(R, "fog", roll(), 0.05f, 0.5f);
+  L.turb = inRange(R, "turb", roll(), 0.25f, 2.f); L.distort = inRange(R, "distort", roll(), 0.01f, 0.2f);
+  L.band = inRange(R, "band", roll(), 0.35f, 0.85f); L.centre = inRange(R, "centre", 0.f, 2.5f, 2.5f);
+  auto way = [&]() { const float z = roll() * 2 - 1, a = roll() * 6.2831853f, r = std::sqrt(std::max(0.f, 1 - z * z)); return vec3(r * std::cos(a), r * std::sin(a), z); };
+  // the galaxy's plane: tilted well away from the system's own (it crosses the sky, not along its middle band)
+  vec3 bn = way(); if (std::fabs(bn.z) > 0.7f) bn = glm::normalize(vec3(bn.x, bn.y, bn.z * 0.4f));
+  L.bandN = bn;
+  L.bandCol = glm::mix(glm::mix(vec3(0.86f, 0.82f, 0.76f), pal.light, 0.35f), pal.nebula[1], 0.12f) * 0.55f;
+  const int lo = R.contains("hearts") && R["hearts"].is_array() ? R["hearts"][0].get<int>() : 1, hi = R.contains("hearts") && R["hearts"].is_array() ? R["hearts"][1].get<int>() : 4;
+  const int nh = lo + (int)(roll() * (hi - lo + 1)) % std::max(1, hi - lo + 1);
+  for (int i = 0; i < 4; i++) { L.hearts[i] = way(); L.heartR[i] = i < nh ? 0.22f + 0.38f * roll() : 0.f; }
+  return L;
 }
 
 dvec3 poleOf(const json& p) {
@@ -111,6 +147,7 @@ dvec3 toSky(dvec3 q, double lst, double lat) {
 
 SystemModel buildHome() {
   SystemModel S; S.key = "home"; S.name = "the home system"; S.palette = kit().home;
+  S.space = rollSpace(0x40E5EEDu, skyPalette(S.palette));   // (the home system's space: the same in every world)
   auto r = readJson(dataDir() / "space" / "home_system.json");
   const json j = r && r->is_object() ? *r : json::object();
   const double year = j.value("yearDays", 28.0);
@@ -180,6 +217,10 @@ SystemModel buildFar(const StarSystem& st) {
       for (auto& [k, w] : it->second) { if (roll < w) { S.palette = k; break; } roll -= w; }
     }
   }
+  {   // its space: from its region's seed (the galaxy's: its name and place come from it)
+    u32 nh = 2166136261u; for (char ch : st.name) nh = (nh ^ (u8)ch) * 16777619u;
+    S.space = rollSpace(hash32((i32)nh, st.index, st.ring, 0x4E8), skyPalette(S.palette));
+  }
   // the star's own size: a dwarf small, a giant big
   S.sunRadius = st.star.find("giant") != std::string::npos ? 0.035 : st.star.find("dwarf") != std::string::npos ? 0.014 : 0.02;
   for (const std::string& wk : st.worlds) {
@@ -196,8 +237,25 @@ SystemModel buildFar(const StarSystem& st) {
     if (glm::length(tint) > 0.05f) for (int i = 0; i < 3; i++) b.look.col[i] = glm::mix(b.look.col[i], tint * (i == 1 ? 0.7f : i == 2 ? 1.15f : 1.f), 0.45f);
     if (b.look.hasAir() && glm::length(c->haze) > 0.05f) b.look.air = glm::mix(b.look.air, c->haze, 0.5f);
     u32 h = b.look.seed; for (char ch : wk) h = (h ^ (u8)ch) * 16777619u; b.look.seed = h;
-    if (c->skyKind == "thin") { auto aa = K.airByArch.find(c->archetype); b.air = aa != K.airByArch.end() ? aa->second : std::string("rust"); }
-    else b.look.airThick = 0;
+    if (c->skyKind == "thin") {   // its sky: one of its kind's, by its own hash
+      auto aa = K.airByArch.find(c->archetype);
+      b.air = aa != K.airByArch.end() && !aa->second.empty() ? aa->second[hash32((i32)h, 3, 0xA1, 5) % aa->second.size()] : std::string("rust");
+    } else b.look.airThick = 0;
+    {   // rings: about a third of the worlds wear them (giants more often), their bands from its own colours
+      const json& R = K.rings;
+      const float chance = b.look.type == "gas" ? R.value("gasChance", 0.7f) : R.value("chance", 0.3f);
+      int n = 0; auto roll = [&]() { return (hash32((i32)h, n++, 0x819C5, 23) & 0xFFFFFF) / 16777215.f; };
+      if (!b.look.rings && roll() < chance) {
+        b.look.rings = true;
+        b.look.ringIn = inRange(R, "inner", roll(), 1.25f, 1.6f); b.look.ringOut = std::max(b.look.ringIn + 0.3f, inRange(R, "outer", roll(), 1.8f, 2.7f));
+        b.look.ringAlpha = inRange(R, "alpha", roll(), 0.5f, 0.9f);
+        const vec3 dust(0.72f, 0.68f, 0.62f);
+        b.look.ringCol[0] = glm::mix(b.look.col[2], dust, 0.45f + 0.3f * roll()); b.look.ringCol[1] = glm::mix(b.look.col[1], dust * 0.7f, 0.4f + 0.3f * roll());
+        // (a ringed world's axis is tipped so the rings show from its neighbours)
+        const float tilt = 0.25f + 0.5f * roll(), lon = roll() * 6.2831853f;
+        b.pole = dvec3(std::sin(tilt) * std::cos(lon), std::sin(tilt) * std::sin(lon), std::cos(tilt));
+      }
+    }
     S.bodies.push_back(b);
   }
   return S;
