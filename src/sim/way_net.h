@@ -110,6 +110,23 @@ bool wayOpenGate(Level& lv, Player& p, const std::string& hereId, const std::str
 void wayCloseGate(Level& lv, const std::string& fromId);
 std::string wayGateAt(Level& lv, const std::string& stoneId);       // the gate open at this stone (its key), "" none
 std::string wayGateTo(Level& lv, const std::string& stoneId);       // the stone at its other end, "" none
+// your ship comes along (the reference: a teleport brings your ship): when a player steps through a gate into another
+// world or a station (the host sees it: their realm changes by a gate's far end, a guest's too), the world's ship follows
+// them there: down onto the land by the stone (free flight's landing: sim/ship_fly.h shipFlightTouchdown, it finds a flat
+// clear spot), or docked on the station's pad. It stays (and says why) while it's under way, can't fly yet, or someone
+// else is aboard; a hop aboard the ship itself leaves it where it is. "said": what the player is told.
+bool wayShipFollow(Level& lv, Player& p, const WayStone& to, std::string* said = nullptr);
+// a ship of a player's own other than the world's (a traveller's visiting ship, sim/visitor_ships.h) follows them by this
+// hook when it's set: true when it took the hop (its own words in `said`); the world's ship is left alone then
+using WayShipHook = std::function<bool(Level&, Player&, const WayStone& to, std::string& said)>;
+void setWayShipHook(WayShipHook h);
+
+// a refit and the ship's waystones (sim/ship_builder.cpp shipApplyAssembly): the stones aboard before it, then after it each
+// followed to where its row moved it; one whose cell the new shell took (or whose gate lost its room) set down again at the
+// nearest good spot aboard; with none, back in its owner's bag (or the hold). Whoever's aboard (and its owner) is told
+std::vector<WayStone> wayShipStones(Level& lv);
+void wayAfterShipRefit(Level& lv, const std::vector<WayStone>& before, int z0, int dz);
+
 // a guest's ask goes to the host; the host's game does it at once
 void wayOpenOrSend(Level& lv, Player& p, const std::string& hereId, const std::string& toId);
 void wayCloseOrSend(Level& lv, Player& p, const std::string& hereId);

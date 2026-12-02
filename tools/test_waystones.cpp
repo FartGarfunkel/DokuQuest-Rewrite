@@ -16,6 +16,11 @@
 #include "gen/space_bodies.h"
 #include "gen/galaxy.h"
 #include "world/world.h"
+#include "sim/ship.h"
+#include "sim/ship_fly.h"
+#include "sim/ship_builder.h"
+#include "sim/commands.h"
+#include "gen/ship_realm.h"
 #include <cstdio>
 #include <set>
 #include <thread>
@@ -25,10 +30,10 @@ static int passes = 0, fails = 0;
 static void check(bool ok, const std::string& what) { printf("%s %s\n", ok ? "ok  " : "FAIL", what.c_str()); (ok ? passes : fails)++; }
 
 // the chunks round `at` in that world loaded
-static bool streamUntil(World& w, vec3 at, double secs = 90) {
+static bool streamUntil(World& w, vec3 at, double secs = 90, int radius = 2) {
   const double t0 = nowSeconds();
   while (nowSeconds() - t0 < secs) {
-    w.stream({{at, 2, false}}, 20);
+    w.stream({{at, radius, false}}, 20);
     bool all = true;
     for (int cx = -1; cx <= 1; cx++) for (int cz = -1; cz <= 1; cz++) if (!w.chunk(dimOfY(ifloor(at.y)), (ifloor(at.x) >> 4) + cx, (ifloor(at.z) >> 4) + cz)) all = false;
     if (all) return true;
@@ -287,6 +292,133 @@ int main(int argc, char** argv) {
       check(a && b, "and its windows are there again");
       lv2->close();
     }
+  }
+
+  printf("[the ship comes along]\n");
+  {
+    LevelInfo li2; li2.name = "WayShip"; li2.seedText = "hello"; li2.rules = json{{"commands", true}, {"shipStart", true}, {"shipDesign", "scout"}, {"shipFaults", 0}};
+    auto lv2p = Level::create(userSub("saves"), li2, &pool, &bus);
+    Level& L = *lv2p;
+    json& ship = L.info.data["ship"];
+    ship["power"] = true; ship["orbit"] = "home"; ship["level"] = 8; ship["fuel"] = 40;
+    auto pa = std::make_unique<Player>(); pa->name = "Hopper"; pa->realm = REALM_MAIN;
+    Player& Q = *static_cast<Player*>(L.spawn(std::move(pa)));
+    Q.mode = "creative"; Q.data["ship"] = json::object();   // (not a newcomer: the ship would take them aboard to wake there)
+    PortalSystem* ps2 = portalSystem(L);
+    World& hw = L.world(REALM_MAIN);
+    check(streamUntil(hw, vec3(40.5f, (float)(dimBase(DIM_OVERWORLD) + 100), 40.5f)), "home's land loaded");
+    const ivec3 h = setStone(L, Q, REALM_MAIN, 40, 40, 0);
+    World& mw = L.world(5);
+    check(streamUntil(mw, vec3(0.5f, (float)(dimBase(DIM_OVERWORLD) + 120), 0.5f)), "the Moon's land loaded");
+    const ivec3 m = setStone(L, Q, 5, 0, 0, 0);
+    WayStone H2, M2, S2;
+    wayStone(L, wayStoneId(REALM_MAIN, h), H2, &Q); wayStone(L, wayStoneId(5, m), M2, &Q); wayStationStone(L, REALM_STATION, S2);
+    wayLearn(L, Q, S2, true);
+    check(shipFlyable(L), "the world's ship can fly (every repair done, powered), parked over home");
+    // through a gate, walked: from where Q stands at one end to the other end's realm
+    auto walk = [&](const WayStone& from, const WayStone& to) {
+      Q.realm = from.realm; Q.pos = vec3(from.pos) + vec3(0.5f, 0, 0.5f) + wayFront(from.facing) * 1.6f; Q.prevPos = Q.pos;
+      std::string why;
+      if (!wayOpenGate(L, Q, from.id, to.id, &why)) { printf("     (the gate didn't open: %s)\n", why.c_str()); return false; }
+      L.tick(0.05);
+      const json& G = L.info.data["wayGates"][from.id];   // (the gate as opened: both ends the smaller one's size)
+      auto P3 = [](const json& a) { return glm::dvec3(a[0].get<double>(), a[1].get<double>(), a[2].get<double>()); };
+      const glm::dvec3 b = P3(G["pa"]), tb = P3(G["pb"]);
+      const float yaw = G.value("ya", 0.f);
+      const vec3 n(std::sin(yaw), 0, std::cos(yaw));
+      World& tw = L.world(to.realm);
+      streamUntil(tw, vec3(tb));
+      Q.pos = vec3(b) + n * 1.2f; ps2->forget(Q.id); ps2->track(Q, 0.05, true); ps2->track(Q, 0.5, true);
+      Q.pos = vec3(b) - n * 0.3f;
+      const bool crossed = ps2->track(Q, 0.05, true);
+      if (!crossed) {
+        for (auto& w : ps2->windows(from.realm)) printf("     (window %s c %.2f %.2f %.2f n %.2f %.2f y0 %.2f w %.2f h %.2f ready %d)\n", w.key.c_str(), w.c.x, w.c.y, w.c.z, w.n.x, w.n.z, w.y0, w.w, w.h, (int)ps2->dest(w).ready);
+        printf("     (not across: Q realm %d at %.2f %.2f %.2f, b %.2f %.2f %.2f)\n", Q.realm, Q.pos.x, Q.pos.y, Q.pos.z, b.x, b.y, b.z);
+      }
+      for (int i = 0; i < 4; i++) L.tick(0.05);
+      return crossed && Q.realm == to.realm;
+    };
+    check(walk(H2, M2), "home to the Moon through the gate");
+    const ShipPose& s1 = shipPoseOf(L);
+    const double off = glm::length(glm::dvec2(s1.p.x - m.x, s1.p.z - m.z));
+    check(shipOrbitKey(L) == "moon" && s1.mode == FlyMode::Air && s1.realm == 5 && off < 60, "the ship came along: over the Moon by the stone (" + std::to_string((int)off) + " blocks off), coming down");
+    bool down = false;
+    for (int i = 0; i < 20 * 90 && !down; i++) {
+      const ShipPose& sp = shipPoseOf(L);
+      if (i % 20 == 0) mw.stream({{vec3(sp.p), 3, false}}, 20);
+      L.tick(0.05);
+      down = shipPoseOf(L).mode == FlyMode::Landed;
+      if (i % 40 == 0) std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    const ShipPose& s2 = shipPoseOf(L);
+    check(down && glm::length(glm::dvec2(s2.p.x - m.x, s2.p.z - m.z)) < 140, "it lands by itself on the Moon's land near the stone (" + std::to_string((int)glm::length(glm::dvec2(s2.p.x - m.x, s2.p.z - m.z))) + " blocks off)");
+    check(walk(M2, S2), "the Moon to the waystation through the gate");
+    check(shipOrbitKey(L) == "waystation" && shipPoseOf(L).mode == FlyMode::Orbit, "the ship came along: docked on the station's pad");
+    // someone else aboard: it stays
+    auto pb = std::make_unique<Player>(); pb->name = "Crew"; pb->realm = REALM_SHIP; pb->data["ship"] = json::object();
+    Player& C = *static_cast<Player*>(L.spawn(std::move(pb)));
+    std::string said;
+    const bool kept = !wayShipFollow(L, Q, H2, &said);
+    check(kept && shipOrbitKey(L) == "waystation" && said.find("Crew") != std::string::npos, "with another aboard it stays where it is (" + said + ")");
+    C.removed = true;
+    for (int i = 0; i < 3; i++) L.tick(0.05);
+    ship["travel"] = json{{"to", "moon"}};
+    const bool stays = !wayShipFollow(L, Q, H2, &said);
+    check(stays && shipOrbitKey(L) == "waystation" && said.find("Under way") != std::string::npos, "under way it stays (" + said + ")");
+    ship.erase("travel");
+    check(!wayShipFollow(L, Q, S2, &said) && shipOrbitKey(L) == "waystation", "already docked there: nothing to do");
+    // a hop aboard the ship itself leaves it alone; a hop home brings it home
+    check(walk(S2, H2), "the waystation to home through the gate");
+    check(shipOrbitKey(L) == "home" && shipPoseOf(L).mode == FlyMode::Air && shipPoseOf(L).realm == REALM_MAIN, "the ship came along home, coming down by the stone");
+    // a hook for a ship of the player's own (a traveller's): it takes the hop, the world's ship is left alone
+    int hooked = 0;
+    setWayShipHook([&](Level&, Player& who, const WayStone&, std::string& w) { if (who.name != "Hopper") return false; hooked++; w = "Your own ship came with you"; return true; });
+    const std::string orbitBefore = shipOrbitKey(L);
+    check(wayShipFollow(L, Q, M2, &said) && hooked == 1 && shipOrbitKey(L) == orbitBefore && said == "Your own ship came with you", "a traveller's own ship follows by the hook, the world's ship left alone");
+    setWayShipHook(nullptr);
+
+    printf("[a refit keeps the ship's stone]\n");
+    shipDebugBoard(L, Q);
+    World& sw = L.world(REALM_SHIP);
+    check(streamUntil(sw, Q.pos, 90, 4), "the ship's rooms loaded");
+    const std::string placed = runCommand(L, &Q, "/way place");
+    auto onShip = wayShipStones(L);
+    check(onShip.size() == 1, "a waystone set down aboard (" + placed + ")");
+    if (onShip.size() == 1) {
+      const WayStone before = onShip[0];
+      ShipAssembly A, B; std::string why;
+      shipAssemblyOf(L, A);
+      const auto snaps = shipSnaps(A, "hab_core");
+      bool fitted = !snaps.empty() && shipFitted(A, snaps.front(), "", B, &why);
+      if (fitted) { shipApplyAssembly(L, A, B); L.info.data["ship"]["assembly"] = shipAssemblyToJson(B); }
+      for (int i = 0; i < 30; i++) L.tick(0.05);
+      WayStone after;
+      const bool kept = wayStone(L, before.id, after, &Q) && after.known;
+      const bool there = kept && sw.getBlock(after.pos.x, after.pos.y, after.pos.z) == reg().blockId("waystone") && sw.getBlock(after.pos.x, after.pos.y + 1, after.pos.z) == reg().blockId("waystone_upper");
+      const int hl = shipModule("hab_core") ? shipModule("hab_core")->length : 0;
+      check(fitted && kept && there && wayKnows(Q, before.id), "a hab fitted ahead of it: the ship's stone is still in the network, standing where its record says" + (fitted ? std::string() : " (" + why + ")"));
+      check(kept && (after.pos == before.pos || after.pos == before.pos + ivec3(0, 0, hl)), "it moved with its row (" + std::to_string(after.pos.z - before.pos.z) + " blocks aft; the hab " + std::to_string(hl) + " long)");
+      // its cell taken by the new shell: set down again nearby, the same stone
+      sw.setBlock(after.pos.x, after.pos.y, after.pos.z, reg().blockId("sk_frame"), 0);
+      sw.setBlock(after.pos.x, after.pos.y + 1, after.pos.z, reg().blockId("sk_frame"), 0);
+      wayAfterShipRefit(L, {after}, 0, 0);
+      WayStone moved;
+      const bool again = wayStone(L, before.id, moved, &Q) && moved.pos != after.pos && sw.getBlock(moved.pos.x, moved.pos.y, moved.pos.z) == reg().blockId("waystone");
+      int roomSide = 9, roomSize = 9;
+      check(again && wayGateRoom(sw, moved.pos, moved.facing, roomSide, roomSize), "its cell taken by the refit: the same stone set down again nearby, its gate with room");
+      Q.realm = REALM_SHIP; Q.pos = vec3(moved.pos) + vec3(0.5f, 0, 0.5f) + wayFront(moved.facing) * 1.6f;
+      check(again && wayOpenGate(L, Q, moved.id, H2.id), "and its gate still opens home");
+      wayCloseGate(L, wayGateAt(L, moved.id));
+      // no room for it anywhere: back in its owner's bag
+      WayStone lost = moved; lost.pos = ivec3(900, moved.pos.y, 900);
+      wayRegister(L, lost);
+      int bagBefore = 0; for (const ItemStack& st : Q.inv) if (st.id == "waystone") bagBefore += st.n;
+      wayAfterShipRefit(L, {lost}, 0, 0);
+      int bagAfter = 0; for (const ItemStack& st : Q.inv) if (st.id == "waystone") bagAfter += st.n;
+      WayStone gone;
+      check(!wayStone(L, lost.id, gone, &Q) && bagAfter == bagBefore + 1, "with no room left aboard it comes off: back in its owner's bag, out of the network");
+    }
+    L.close();
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

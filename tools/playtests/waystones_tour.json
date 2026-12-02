@@ -1,5 +1,5 @@
 {
-"_comment": "The waystones' network across the universe (sim/way_net.h): aboard the scout with every repair done, a waystone set down aboard; beamed down home, one set down; to the Moon, one set down; to the waystation (its own stone joins your network once you're aboard); to the first other star's first world, one set down. There, hands on: its holo pointed at and taken, the first place chosen (the ship: it's over this world, in this system), OPEN GATE pressed, its window shot and walked through. Then the tour through live windows: the ship -> home -> the Moon -> the waystation -> the far world -> home, each window shot from before it and each arrival shot looking back through its gate. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings.",
+"_comment": "The waystones' network across the universe (sim/way_net.h): aboard the scout with every repair done, a waystone set down aboard; beamed down home, one set down; to the Moon, one set down; to the waystation (its own stone joins your network once you're aboard); to the first other star's first world, one set down. There, hands on: its holo pointed at and taken, the first place chosen (the ship: it's over this world, in this system), OPEN GATE pressed, its window shot and walked through. Then the tour through live windows: the ship -> home -> the Moon -> the waystation -> the far world -> home, each window shot from before it and each arrival shot looking back through its gate; the ship comes along on each hop (down by the Moon's stone, shot; docked at the waystation; over the far world). Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings.",
 "steps": [
 {
 "wait": 30,
@@ -333,6 +333,36 @@
 "path": "way_08_moon_back_home.png"
 },
 {
+"do": "expect",
+"orbitPrefix": "moon"
+},
+{
+"wait": 60,
+"secs": 14,
+"do": "cmd",
+"text": "/way front"
+},
+{
+"wait": 5,
+"do": "cmd",
+"text": "/way faceship"
+},
+{
+"do": "cmd",
+"text": "/tp ~ ~14 ~"
+},
+{
+"wait": 5,
+"do": "cmd",
+"text": "/way faceship"
+},
+{
+"wait": 60,
+"secs": 1,
+"do": "shot",
+"path": "way_08b_moon_ship_came_along.png"
+},
+{
 "do": "cmd",
 "text": "/way close"
 },
@@ -387,6 +417,10 @@
 "secs": 2,
 "do": "shot",
 "path": "way_10_station_back_moon.png"
+},
+{
+"do": "expect",
+"orbitPrefix": "waystation"
 },
 {
 "do": "cmd",
@@ -452,6 +486,10 @@
 "secs": 2,
 "do": "shot",
 "path": "way_12_far_back_station.png"
+},
+{
+"do": "expect",
+"orbitPrefix": "s0p0"
 },
 {
 "do": "cmd",
