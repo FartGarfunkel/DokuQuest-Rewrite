@@ -106,6 +106,9 @@ const std::map<std::string, Builder>& builders() {
       {"mended_panel", {prop::mendedPanelP, 800}},
       {"holo_scan", {prop::holoScanP, 600, vec3(-0.5f), vec3(0.5f, 0.85f, 0.5f)}},
       {"holo_ship", {prop::holoShipP, 600, vec3(-0.5f), vec3(0.5f, 0.85f, 0.5f)}},
+      {"tether_post", {prop::tetherPostP, 600}},
+      {"oxygenator", {prop::oxygenatorP, 1200}},
+      {"oxygenator_on", {prop::oxygenatorOnP, 1200}},
   };
   return B;
 }

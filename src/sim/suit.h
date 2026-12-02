@@ -16,7 +16,10 @@ class Level;
 class Player;
 
 struct SuitStats {
-  float airMax = 0;               // the helmet's tank, seconds (0: no helmet)
+  float airMax = 0;               // the helmet's tank, seconds (0: no helmet): (its own + the oxygen tanks fitted) x the reserve module
+  float airHelmet = 0, airTanks = 0, airMul = 1;   // (what makes it up: the helmet's own, the tanks', the Air Reserve Module's share)
+  float airUse = 1;               // the tank drawn on this much faster (the Rebreather tech: less)
+  float reserveMax = 0;           // the Emergency Air tech's reserve, seconds (a helmet worn)
   bool seal = false;              // the suit is sealed (without it the tank leaks out twice as fast)
   float warmLo = -1e9f, warmHi = 1e9f;   // the warmth it keeps you in, degrees C (no suit: any)
   int rad = 0, pressure = 0;      // radiation shield, pressure rating
@@ -37,6 +40,10 @@ bool suitModuleUse(struct UseCtx& u);   // a module used from the hand (fitted),
 
 enum class PlaceAir : u8 { Breathable, Thin, None, Poison };
 const char* placeAirName(PlaceAir a);
+// the open air of a realm, the one place every world's air is read from (its card today; a planet's record will feed the
+// card): the home world and its side realms breathe; another world its card's ("thin": the tank drawn on a quarter as fast;
+// "none" or "poison": all of it); the ship and the stations, open space outside their sealed rooms
+PlaceAir realmAir(int realm);
 // the air where the player's head is now: the home world breathes; aboard the ship, inside its sealed hull (its life
 // support) it does and outside it is open space; a room's own seal decides wherever there's no air outside it
 PlaceAir placeAir(Level& lv, const Player& p);
@@ -56,8 +63,12 @@ PlaceClimate placeClimate(Level& lv, const Player& p);
 float suitHazards(Level& lv, Player& p, float dt);
 
 // a breath of the place, dt seconds (PlayerController::breathe): the tank drawn on or filled, the visor up or down, the
-// warnings. Returns true when the player's own breath is being used (no air and no tank left, or the head under water
-// with none in the tank)
+// warnings. On another world's bad air within reach of your ship or a linked tether post (sim/air_lines.h) you're on the
+// air line: the tank holds and fills, 10 seconds of air a second. When the tank runs dry the Emergency Air tech's reserve
+// opens. Returns true when the player's own breath is being used (no air and no tank left, or the head under water with
+// none in the tank)
 bool suitBreathe(Level& lv, Player& p, float dt, bool eyesUnderWater);
+// the Emergency Air tech's reserve into the tank now (its button; by itself when the tank runs dry): false if there's none
+bool suitOpenReserve(Level& lv, Player& p);
 
 } // namespace dq

@@ -42,6 +42,7 @@ struct PlacedModule {
   int variant = 0;            // the variant picked
   std::string cut;            // ... its id (what a ship record keeps)
   json params;                // the module's params with the variant's and the entry's own merged over
+  json own;                   // the entry's own params (what a record keeps of them)
 };
 
 struct ShipAssembly { std::string design; std::vector<PlacedModule> spine, mounts; };

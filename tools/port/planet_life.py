@@ -500,8 +500,7 @@ def creatures(d, P, mobs, models, items, rj):
                         ('glow_organ', 'glow_ink_sac', (170, 250, 210))):
         made['item/' + k] = recolour(P.pic('item/' + src), col)
     rs = rj['recipes']
-    rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('planetLife') == 'creatures')]
-    idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
+    new = []
     for out, n, ins, extra in CREATURE_RECIPES:
         if isinstance(ins, tuple):
             shape, key = ins
@@ -509,8 +508,8 @@ def creatures(d, P, mobs, models, items, rj):
         else:
             w = 1 if len(ins) == 1 else 2 if len(ins) <= 4 else 3
             r = {'out': out, 'n': n, 'items': ins, 'w': w, 'h': (len(ins) + w - 1) // w}
-        r.update(extra); r['idx'] = idx; r['planetLife'] = 'creatures'; idx += 1
-        rs.append(r)
+        r.update(extra); new.append(r)
+    upsert_recipes(rs, 'creatures', new)
     (d / 'space' / 'life_kit.json').write_text(json.dumps(kit_doc, indent=1, ensure_ascii=False) + '\n')
     return made
 
@@ -593,12 +592,26 @@ def materials_patch(d, items, rj, made, P):
         items[key] = it
         made['item/' + key] = recolour(P.pic('item/' + src), col)
     rs = rj['recipes']
-    rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('planetLife') == 'gadgets')]
-    idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
+    new = []
     for out, n, (shape, key), extra in GADGET_RECIPES:
         r = {'out': out, 'n': n, 'shape': shape, 'key': key, 'h': len(shape), 'w': len(shape[0])}
-        r.update(extra); r['idx'] = idx; r['planetLife'] = 'gadgets'; idx += 1
-        rs.append(r)
+        r.update(extra); new.append(r)
+    upsert_recipes(rs, 'gadgets', new)
+
+def upsert_recipes(rs, tag, new):
+    """our recipes (planetLife: tag) made as `new` says, each kept where it stands with its own idx when it's there already
+    (so a re-run changes nothing, and others' recipes added since keep theirs); new ones after the rest, gone ones taken out"""
+    def sig(r): return json.dumps([r.get('out'), r.get('shape'), r.get('key'), r.get('items')], sort_keys=True)
+    have = {sig(r): r for r in rs if isinstance(r, dict) and r.get('planetLife') == tag}
+    want = {sig(r) for r in new}
+    rs[:] = [r for r in rs if not (isinstance(r, dict) and r.get('planetLife') == tag and sig(r) not in want)]
+    idx = max(r.get('idx', 0) for r in rs if isinstance(r, dict)) + 1
+    for r in new:
+        old = have.get(sig(r))
+        if old is not None:
+            r['idx'] = old['idx']; r['planetLife'] = tag; old.clear(); old.update(r)
+        else:
+            r['idx'] = idx; r['planetLife'] = tag; idx += 1; rs.append(r)
 
 # ------------------------------------------------------------------ the kits as part trees (common/part_tree.h)
 # data/parts/plant.json, rock.json, creature.json: each kit's plans with their slots, variants (weights, the roles they

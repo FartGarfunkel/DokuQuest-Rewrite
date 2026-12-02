@@ -45,6 +45,7 @@ std::unique_ptr<Screen> makeKnappingScreen(const std::string& material, const st
 std::unique_ptr<Screen> makeAnvilScreen(ivec3 at, int tier);
 std::unique_ptr<Screen> makeHeldBookScreen(int slot);          // ui/held_book.cpp
 std::unique_ptr<Screen> makeNavScreen();                       // ui/nav_screen.cpp
+std::unique_ptr<Screen> makeShipBuilderScreen();               // ui/ship_builder_screen.cpp
 std::unique_ptr<Screen> makeComputerScreen(ivec3 pos);         // ui/computer_screen.cpp
 std::unique_ptr<Screen> makeKeysScreen(ivec3 pos);
 static void onScreenOpen(App& a, const json& args) {
@@ -98,6 +99,7 @@ static void onScreenOpen(App& a, const json& args) {
   else if (kind == "lectern") { if (!io.hasPos) return; ivec3 p = io.pos; make = [p] { return makeLecternScreen(p); }; }
   else if (kind == "book") { const int slot = o.value("slot", 0); make = [slot] { return makeHeldBookScreen(slot); }; }   // ui/held_book.cpp
   else if (kind == "nav") make = [] { return makeNavScreen(); };   // the ship's navigation table (ui/nav_screen.cpp)
+  else if (kind == "ship_builder") make = [] { return makeShipBuilderScreen(); };   // the station workshop's ship builder (ui/ship_builder_screen.cpp)
   else if (kind == "computer" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeComputerScreen(p); }; }   // a ship computer's program (ui/computer_screen.cpp)
   else if (kind == "keys" && io.hasPos) { ivec3 p = io.pos; make = [p] { return makeKeysScreen(p); }; }           // typing to it
   else if (kind == "folk") { const u32 id = o.value("id", 0u); make = [id] { return makeFolkScreen(id); }; }   // talking to a station's people (ui/folk_screen.cpp)

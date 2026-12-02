@@ -15,6 +15,7 @@
 #include "assets/tileset.h"
 #include "gen/ship_realm.h"
 #include "gen/ship_shell.h"
+#include "sim/ship_builder.h"
 #include <map>
 #include <tuple>
 #include <cstdio>
@@ -183,6 +184,14 @@ int main(int argc, char** argv) {
     { ShipAssembly S; shipAssembly("scout", 0, S);
       for (const auto* v : {&S.spine, &S.mounts}) for (const PlacedModule& m : *v) for (const std::string& id : m.def->cutIds) named &= !(id.size() <= 3 && id[0] == 'v'); }
     check(named, "the scout's modules' cuts named in their families' data (a save keeps the name, never the list position)");
+    {   // every family's every cut has its own id in the data, unique in its module
+      bool ids = true; std::string which;
+      if (auto sm = readJson(dataDir() / "space" / "ship_modules.json")) for (auto& [key, m] : (*sm)["modules"].items()) {
+        std::set<std::string> seen;
+        for (auto& v : m.value("variants", json::array())) { const std::string id = v.value("id", std::string()); if (id.empty() || !seen.insert(id).second) { ids = false; which = key; } }
+      }
+      check(ids, "every module's cuts carry their own ids in the data, unique in the module" + (which.empty() ? std::string() : " (" + which + ")"));
+    }
     bool bought = w != nullptr;
     if (w) for (i32 s : {7, 99, 12345, -4}) bought &= shipModuleCut(*w, s, json{{"cut", "drooped"}}) == shipCutIndex(*w, "drooped");
     check(bought, "a bought part is exactly the cut bought, whatever the world's seed");
@@ -221,11 +230,53 @@ int main(int argc, char** argv) {
           "a template's cells by kind: deck, air, invisible solid, seal, doorway, or a block by key");
   }
 
+  // ---- the ship builder (sim/ship_builder.h): where a part fits, the ship with it and without it, the limits; parts as
+  // items, made exactly, salvaged rolled; the ship's record of its assembly
+  std::map<std::string, ShipAssembly> built;   // (refitted scouts: their rooms and outside checked with the designs below)
+  {
+    ShipAssembly A; shipAssembly("scout", 0, A);
+    const auto habSnaps = shipSnaps(A, "hab_portal");
+    check(!habSnaps.empty(), "a hab fits the scout's spine: " + std::to_string(habSnaps.size()) + " seams (" + (habSnaps.empty() ? std::string() : habSnaps.back().label) + ")");
+    ShipAssembly B; std::string why;
+    const bool fit = !habSnaps.empty() && shipFitted(A, habSnaps.back(), "", B, &why);
+    const int hl = shipModule("hab_portal")->length;
+    check(fit && B.spine.size() == A.spine.size() + 1 && B.spine.back().z == A.spine.back().z + hl, "a hab goes in at a seam, the engine section moving aft by its length" + (fit ? std::string() : ": " + why));
+    bool mountsFollow = fit;
+    if (fit) for (size_t i = 0; i < A.mounts.size(); i++) mountsFollow &= B.mounts[i].def == A.mounts[i].def && B.spine[(size_t)B.mounts[i].on].def == A.spine[(size_t)A.mounts[i].on].def;
+    check(mountsFollow, "... the mounts staying on their modules");
+    std::vector<ShipSnap> wingSnaps;   // (a side of the new hab)
+    if (fit) for (const ShipSnap& w : shipSnaps(B, "wing_swept")) if (w.on == habSnaps.back().spineAt) wingSnaps.push_back(w);
+    ShipAssembly C;
+    const bool wing = !wingSnaps.empty() && shipFitted(B, wingSnaps.front(), "short", C, &why);
+    check(wing && C.mounts.back().cut == "short", "a wing fits a free side of the new hab, its cut the part's (" + (wingSnaps.empty() ? std::string("no place") : wingSnaps.front().label) + ")");
+    ShipAssembly D;
+    const bool off = wing && shipRemoved(C, true, (int)habSnaps.back().spineAt, D, &why);
+    check(off && D.spine.size() == A.spine.size() && D.mounts.size() == A.mounts.size() && D.spine.back().z == A.spine.back().z, "the hab taken off again, its wing with it: the ship as it was (" + std::to_string(D.spine.size()) + " spine, " + std::to_string(D.mounts.size()) + " mounts of " + std::to_string(A.mounts.size()) + (off ? std::string() : "; " + why) + ")");
+    check(!shipRemoved(A, true, 0, D) && !shipRemoved(A, true, (int)A.spine.size() - 1, D), "the cockpit and the engine section stay");
+    ShipAssembly big = A;
+    for (int i = 0; i < 101; i++) big.mounts.push_back(A.mounts.front());
+    check(!shipLimitsProblem(big).empty(), "the builder's limits: " + shipLimitsProblem(big));
+    ShipAssembly R;
+    check(fit && shipAssemblyFromJson(shipAssemblyToJson(C), R) && shipAssemblyToJson(R) == shipAssemblyToJson(C), "the ship's record of its assembly rebuilds it");
+    const ItemStack it = shipPartItem("wing_swept", "drooped");
+    std::string m, c;
+    check(shipPartOf(it, m, c) && m == "wing_swept" && c == "drooped" && it.tag.value("name", std::string()).find("Swept Wing") == 0, "a ship part is an item, its tag the module and its cut");
+    std::set<std::string> cuts; bool same = true;
+    for (u64 s = 1; s < 40; s++) { std::string mm, cc; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), mm, cc); cuts.insert(cc); std::string m2, c2; shipPartOf(shipPartSalvaged("wing_swept", s * 7777), m2, c2); same &= cc == c2; }
+    check(cuts.size() > 1 && same, "a part salvaged from a wreck rolls its cut by the wreck (" + std::to_string(cuts.size()) + " cuts seen), the same wreck the same");
+    check(!shipPartMaterials("hab_portal").empty() && !shipPartMaterials("wing_swept").empty(), "making a part takes materials");
+    if (fit) built["scout + a hab"] = B;
+    if (wing) built["scout + a hab + a wing"] = C;
+  }
+
   // ---- modules compose: a ship's cells from its modules' templates (gen/ship_shell.h) seal its rooms, a lift lays its
   // hatch, and its outside from the same assembly covers its frame ring (the scout, and a longer ship with a hab inserted)
-  for (const std::string& design : shipAssemblyKeys()) {   // (every assembly: the scout, test_long, the showcases)
+  std::vector<std::string> designs = shipAssemblyKeys();
+  for (auto& [k, v] : built) designs.push_back(k);
+  for (const std::string& design : designs) {   // (every assembly: the scout, test_long, the showcases; the builder's refits)
     ShipAssembly A;
-    if (!shipAssembly(design, 0, A)) { check(false, std::string(design) + ": an assembly"); continue; }
+    if (built.count(design)) A = built[design];
+    else if (!shipAssembly(design, 0, A)) { check(false, std::string(design) + ": an assembly"); continue; }
     const std::vector<ShellCell> shell = shipShell(A);
     std::map<std::tuple<int, int, int>, const ShellCell*> cells;
     for (const ShellCell& c : shell) cells[{c.p.x, c.p.y, c.p.z}] = &c;

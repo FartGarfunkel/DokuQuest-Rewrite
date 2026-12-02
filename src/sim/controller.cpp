@@ -4,6 +4,7 @@
 #include "sim/gear_stats.h"
 #include "sim/tech.h"
 #include "sim/suit.h"
+#include "sim/air_lines.h"
 #include "sim/crafting.h"
 #include "sim/fabricator.h"
 #include "sim/attach_play.h"
@@ -63,6 +64,7 @@
 #include "sim/spinning.h"
 #include "world/rug.h"
 #include "sim/mob_carry.h"
+#include "sim/ship_lift.h"
 
 namespace dq {
 bool isCampfire(BlockId id);   // sim/camping.h (its header clashes with sim/gameplay.h here)
@@ -236,7 +238,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   }
   ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
   const bool wasRope = (bool)p.ropeHold;
-  MoveInfo mv = p.move(w, in, dt, mo);
+  MoveInfo mv = shipLiftRide(lv, p, in, (float)dt) ? MoveInfo{} : p.move(w, in, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
   if (p.packFiring && (packFxT -= dt) <= 0) {   // the pack's burn: a jet's flame and smoke, a thruster's puffs of cold gas
     packFxT = 0.1f;
     const vec3 back(std::sin(p.yaw) * 0.32f, 0.75f, std::cos(p.yaw) * 0.32f);
@@ -423,10 +425,14 @@ void PlayerController::breathe(float dt) {
     if (c.eyeWater && rnd() < dt * (p.air <= 0 ? 6 : 1.2)) { vec3 L = lookVector(p.yaw, p.pitch); lv.fx->particles("bubbles", p.pos + vec3(L.x * 0.3f, p.eye - 0.1f, L.z * 0.3f), 1); }
     if (p.air <= 0) {
       p.air = 0;
+      if (!c.eyeWater) {   // choking: the others are told (sim/air_lines.h); the gasp quickens as you weaken
+        p.airFlags |= AIR_CHOKE;
+        if ((p.chokeT -= dt) <= 0) { p.chokeT = 0.5f + 0.5f * std::clamp(p.hp / std::max(1.f, (float)p.maxHp), 0.f, 1.f); sfxUi(lv, p, "choke"); }
+      }
       if ((p.drownT += dt) >= 1) {
         p.drownT = 0; DamageSource s; s.bypassArmor = true;
         if (c.eyeWater) { s.type = "drown"; hurt(2, s); }
-        else { s.type = "vacuum"; hurt(std::max(1.f, p.maxHp * 0.1f), s); sfxUi(lv, p, "choke"); }   // (no air at all: a tenth of your health a second)
+        else { s.type = "vacuum"; hurt(std::max(1.f, p.maxHp * 0.1f), s); }   // (no air at all: a tenth of your health a second, armour or not)
       }
     }
   } else { p.air = std::min(AIR_MAX, p.air + dt * 6); p.drownT = 0; }
