@@ -97,8 +97,12 @@ SPECS = {
     'gelada_monkey': dict(base='lion', surf='fur', drop=['saddle', 'girth'], boxes={'snout': (0.9, 1, 1.5), 'mane': (0.85, 0.9, 0.8)},
         roles={'lion_mane': 'dark'}, pal={'main': H('#a37e62'), 'dark': H('#85594a'), 'belly': H('#c28d78')}),
     'giant_squid': dict(base='squid', surf='wet', boxes={**{'tent%d' % i: (1, 2.2, 1) for i in range(8)}}, pal={'main': H('#bf6258'), 'belly': H('#d67d6b')}, fit='h'),
-    'gorilla': dict(base='brown_bear', surf='fur', drop=['saddle', 'girth', 'tail'], boxes={'snout': (0.9, 0.9, 0.45), 'earL': (0.6, 0.6, 1), 'earR': (0.6, 0.6, 1), 'head': (1.05, 1.1, 0.9)},
-        pal={'main': H('#272a33'), 'belly': H('#39474d'), 'face': H('#1e2029')}, pattern=('saddle', H('#8a9098'))),
+    'gorilla': dict(base='raider', as_='humanoid', surf='fur', drop=['hood'], legs=0.72,
+        boxes={'body': (1.55, 1.0, 1.6), 'head': (1.0, 0.95, 1.05), **{a: (1.55, 1.28, 1.55) for a in ('armR', 'armL', 'foreR', 'foreL')}, **{l: (1.5, 1, 1.4) for l in ('legR', 'legL', 'shinR', 'shinL')}},
+        moves={'legR': (1.2, 0, 0), 'legL': (-1.2, 0, 0)},
+        add=[A('f_crest', 'head', [0, 7.0, 0.8], [-1.2, 0, -2.6, 1.2, 2.2, 2.6], 'main'), A('f_nose', 'head', [0, 2.6, -4.0], [-2.4, -1.6, -1.2, 2.4, 1.4, 0.6], 'face')],
+        roles={'raider_hood': 'main', 'raider_skin': 'face', 'raider_pants': 'main', 'raider_leather': 'main'},
+        pal={'main': H('#272a33'), 'belly': H('#39474d'), 'face': H('#1a1c22')}, pattern=('saddle', H('#7d838c')), fit='h'),
     'guster': dict(base='whirlwind', surf='sand', add=[A('f_eye_L', 'core', [-1.2, 5.0, -2.9], [-0.95, -0.75, -0.4, 0.95, 0.75, 1.45], 'eye', glow=True),
                                                         A('f_eye_R', 'core', [1.2, 5.0, -2.9], [-0.95, -0.75, -0.4, 0.95, 0.75, 1.45], 'eye', glow=True)],
         set={'core': {'alpha': 0.86}, **{'rod%d' % i: {'alpha': 0.95} for i in range(8)}},
@@ -272,7 +276,7 @@ def feet_low(parts):
         low = b if low is None else min(low, b)
         for c in kids.get(p['name'], []): walk(c, y)
     for p in parts:
-        if p.get('parent') is None and p.get('role') in ('qleg', 'bleg'): walk(p, 0.0)
+        if p.get('parent') is None and p.get('role') in ('qleg', 'bleg', 'legR', 'legL'): walk(p, 0.0)
     return low
 
 def texes_of(t):
@@ -316,8 +320,8 @@ def build(key, spec, own, imp_models, imp_mobs, painter, made):
     if spec.get('legs'):
         L = spec['legs']; low0 = feet_low(parts)
         for p in parts:
-            if p.get('parent') is None and p.get('role') == 'qleg':
-                chain = [p] + [c for c in kids.get(p['name'], []) if c.get('role') == 'qshin']
+            if p.get('parent') is None and p.get('role') in ('qleg', 'legR', 'legL'):
+                chain = [p] + [c for c in kids.get(p['name'], []) if c.get('role') in ('qshin', 'shinR', 'shinL')]
                 for c in chain:
                     b = c['box']; c['box'] = [b[0], round(b[1] * L, 3), b[2], b[3], round(b[4] * L, 3), b[5]]
                     for g in kids.get(c['name'], []): g['at'] = [g['at'][0], round(g['at'][1] * L, 3), g['at'][2]]

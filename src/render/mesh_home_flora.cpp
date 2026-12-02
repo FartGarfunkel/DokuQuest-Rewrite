@@ -12,6 +12,7 @@
 //   pad       a round pad lying on the water, a notch cut in it
 //   web       a cobweb: threads spun out from its middle in crossing sheets, a ring round each
 //   pod       a cocoa pod hanging from its stalk on the side of its log, bigger with its age
+//   litter    fallen leaves or petals lying flat on the ground (pink petals, leaf litter)
 // A two-tall plant ("double") is drawn whole from its lower half, its upper half drawing nothing; a crop ("stages") grows
 // from a quarter of its height to its full height by its stage, its heads on it at the last two.
 #include "render/mesh_home_flora.h"
@@ -453,11 +454,20 @@ void pod(Ctx& k, int meta) {
   prism(k.P, s0, glm::normalize(s1 - s0), 0.03f, glm::length(s1 - s0), 0, 4, k.pal.at(0.15f), k.pal.at(0.25f), k.pal.at(0.25f), false);
   lumpBall(k.P, c, vec3(w / 32 * 1.08f, h / 32, w / 32 * 1.08f), 4, 8, k.pal.at(0.25f), k.pal.at(0.55f), k.pal.at(0.85f), false, k.turn);
 }
+// fallen leaves or petals lying on the ground (pink petals, leaf litter): small flat leaves at every angle, a little apart
+// and a little over each other, in the picture's colours
+void litter(Ctx& k) {
+  for (int i = 0; i < k.n; i++) {
+    const float a = k.R(i + 2) * TAU_F, len = (0.13f + 0.07f * k.R(i + 6)) * k.sc;
+    const vec3 at = k.o + vec3((k.R(i + 3) - 0.5f) * 0.78f, 0.01f + 0.004f * (i % 3), (k.R(i + 4) - 0.5f) * 0.78f);
+    leafBlade(k.P, at, glm::normalize(vec3(std::cos(a), 0, std::sin(a))), len, len * 0.38f, 0.012f, k.pal.at(0.35f + 0.45f * k.R(i + 5)), k.pal.at(0.75f + 0.2f * k.R(i + 7)), false);
+  }
+}
 } // namespace
 
 bool homeFloraPlanKnown(const std::string& p) {
   static const char* K[] = {"tuft", "rosette", "bush", "sapling", "mushroom", "sunflower", "cane", "kelp", "vine", "pad",
-                            "crystal", "strand", "coral", "fan", "lichen", "blossom", "pile", "spike", "chorus", "web", "pod"};
+                            "crystal", "strand", "coral", "fan", "lichen", "blossom", "pile", "spike", "chorus", "web", "pod", "litter"};
   for (const char* k : K) if (p == k) return true;
   return false;
 }
@@ -516,6 +526,7 @@ bool emitHomeFlora(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
   else if (S.plan == "chorus") chorus(k, x, y, z, BT.chorusFlower);
   else if (S.plan == "web") web(k);
   else if (S.plan == "pod") pod(k, meta);
+  else if (S.plan == "litter") litter(k);
   else if (S.plan == "spike") spike(k, id, x, y, z, b.props.value("hangs", false) || (b.props.value("altTile", false) && (meta & 1)));
   c.tint = 0xFFFFFF; c.tintKind = 0;
   return true;

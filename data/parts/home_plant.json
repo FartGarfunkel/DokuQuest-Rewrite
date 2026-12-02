@@ -1285,6 +1285,84 @@
    "ranges": {},
    "sway": false
   },
+  "home_petals": {
+   "kit": "plant",
+   "rig": "litter",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": {
+     "min": 9,
+     "max": 12,
+     "int": true
+    },
+    "height": [
+     0.02,
+     0.03
+    ],
+    "scale": [
+     0.9,
+     1.1
+    ]
+   },
+   "sway": false
+  },
+  "home_litter": {
+   "kit": "plant",
+   "rig": "litter",
+   "version": 1,
+   "slots": [
+    {
+     "slot": "leaf",
+     "variants": [
+      {
+       "id": "blade"
+      }
+     ]
+    },
+    {
+     "slot": "head",
+     "variants": [
+      {
+       "id": "none"
+      }
+     ]
+    }
+   ],
+   "ranges": {
+    "count": {
+     "min": 10,
+     "max": 14,
+     "int": true
+    },
+    "height": [
+     0.02,
+     0.03
+    ],
+    "scale": [
+     1.0,
+     1.25
+    ]
+   },
+   "sway": false
+  },
   "home_cocoa": {
    "kit": "plant",
    "rig": "pod",

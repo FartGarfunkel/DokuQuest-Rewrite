@@ -58,6 +58,8 @@ TREES = {
     'home_pitcher': tree('rosette', leaf=('broad',), head=('pod',), count=irng(5, 7), height=rng(1.1, 1.4), heads=irng(1, 1), width=rng(1.6, 2.0), double=True, leafLen=0.75),
     'home_succulent': tree('rosette', leaf=('broad',), count=irng(8, 10), height=rng(0.26, 0.36), spread=rng(0.05, 0.2), width=rng(1.8, 2.2), leafLen=0.8, sway=False),
     'home_web': tree('web', sway=False),
+    'home_petals': tree('litter', count=irng(9, 12), height=rng(0.02, 0.03), scale=rng(0.9, 1.1), sway=False),
+    'home_litter': tree('litter', count=irng(10, 14), height=rng(0.02, 0.03), scale=rng(1.0, 1.25), sway=False),
     'home_cocoa': tree('pod', sway=False, stages=True),
     'home_crop_wart': tree('tuft', head=('bulb',), count=irng(4, 6), height=rng(0.3, 0.45), spread=rng(0.3, 0.5), heads=irng(3, 5), width=rng(1.2, 1.4), stages=True),
     'home_crystal_small': tree('crystal', count=irng(3, 4), height=rng(0.22, 0.32), scale=rng(0.7, 0.8), sway=False),
@@ -81,6 +83,8 @@ TREES = {
 PLANTS = {
     'home_web': ['cobweb'],
     'home_cocoa': ['cocoa'],
+    'home_petals': ['pink_petals'],
+    'home_litter': ['leaf_litter_green', 'leaf_litter_red', 'leaf_litter_orange', 'leaf_litter_yellow', 'leaf_litter_brown'],
     'home_grass': ['tall_grass', 'dry_grass', 'marram_grass', 'jungle_grass', 'beach_grass', 'frigid_grass', 'oat_grass', 'scorched_grass', 'sedge_grass', 'melic_grass'],
     'home_tall_grass': ['tall_grass_double', 'tall_beach_grass', 'tall_frigid_grass', 'tall_oat_grass', 'tall_scorched_grass', 'tall_sedge_grass', 'tall_melic_grass'],
     'home_fern': ['fern', 'flaxen_fern', 'lush_fern'],
