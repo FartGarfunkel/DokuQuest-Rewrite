@@ -1,6 +1,7 @@
 // sim/starships.cpp — a starship family's ship from its part tree (see starships.h).
 #include "sim/starships.h"
 #include "common/part_tree.h"
+#include "sim/ship_paint.h"
 #include <set>
 #include <tuple>
 
@@ -22,6 +23,7 @@ bool starshipAssembly(const std::string& family, u64 seed, ShipAssembly& out) {
   if (!t) return false;
   const PartPick pick = pickParts(*t, seed);
   out = ShipAssembly{}; out.design = "starship_" + family;
+  out.paint = shipPaintPick(family, seed);   // (its family's colours, by its seed: sim/ship_paint.h)
   auto cutOf = [](const ShipModuleDef* d, const json& p) { const int i = d ? shipCutIndex(*d, p.value("cut", std::string())) : -1; return std::max(0, i); };
   // the spine: the cockpit, the body's rooms, the engine room
   std::vector<std::pair<std::string, int>> spine;

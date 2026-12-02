@@ -27,6 +27,7 @@ SHAPES = {
     'sk_mission_radar_box': [box(2, 4, 0, 14, 14, 2)],
     'sk_mini_portal_box': [box(0, 0, 0, 16, 1.6, 16)],
     'sk_holo_shelf_box': [box(1, 0, 2, 15, 16, 12)],
+    'sk_paint_rack_box': [box(0, 0, 1, 16, 16, 9)],
 }
 
 PROP = dict(render=6, opaque=False, facingModel=True, lightAtt=0, hull=True, tool='pickaxe', tier=1, hardness=3, sound='metal')
@@ -44,6 +45,8 @@ NEW = {
     'sk_mini_portal': ('Mini Portal', DARK, 'sk_mini_portal_box', 'mini_portal', dict(teleporter=True, light=8, lightColor=AZURE)),
     # (the station's build pad's shelf of parts, sim/ship_build_hands.h: no recipe, the station's own)
     'sk_holo_shelf': ('Holo Shelf', DARK, 'sk_holo_shelf_box', 'holo_shelf', dict(holoShelf=True, light=6, lightColor=AZURE, hardness=50)),
+    # (the build pad's paint rack, sim/ship_paint.h: the ship's next paint scheme; the station's own)
+    'sk_paint_rack': ('Paint Rack', DARK, 'sk_paint_rack_box', 'paint_rack', dict(paintRack=True, light=4, lightColor=AMBER, hardness=50)),
 }
 Pn = 'sk_hull_panel'
 RECIPES = {
@@ -60,7 +63,7 @@ RECIPES = {
     'sk_shop_counter': (['TTT', 'P P', 'PPP'], {'T': 'sk_carbon_deck', 'P': Pn}),
 }
 DROP = ('seat', 'furniture', 'helm', 'translucent', 'selfCull', 'color', 'table', 'family', 'base', 'f6', 'furnace', 'carry', 'lowpoly',
-        'shape', 'name', 'container', 'shipHold', 'medBay', 'teleporter', 'light', 'lightColor', 'refiner', 'holoShelf')
+        'shape', 'name', 'container', 'shipHold', 'medBay', 'teleporter', 'light', 'lightColor', 'refiner', 'holoShelf', 'paintRack')
 
 def main(d):
     d = pathlib.Path(d)

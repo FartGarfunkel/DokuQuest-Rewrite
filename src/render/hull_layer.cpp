@@ -250,14 +250,14 @@ private:
     }
     auto add = [&](const hull::Quad& q, Part& P) {
       const vec3 n = q.normal();
-      const u32 col = hull::matColour(q.mat);
+      const u32 col = q.paint && (hull::matGlows(q.mat) || (q.mat < hull::hullMaterialCount() && hull::matTile(q.mat))) ? (q.paint & 0xFFFFFFu) : hull::matColour(q.mat);   // (its paint: sim/ship_paint.h)
       const bool glow = hull::matGlows(q.mat), flat = !glow && (q.mat >= layer.size() || layer[q.mat] < 0);
       for (int k = 0; k < 4; k++) {
         HV h{};
         h.x = q.p[k].x; h.y = q.p[k].y; h.z = q.p[k].z; h.u = q.uv[k].x; h.v = q.uv[k].y;
         h.layer = (float)std::max(0, q.mat < layer.size() ? layer[q.mat] : 0); h.shade = q.shade[k];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
-        h.col[3] = glow ? 255 : flat ? 128 : q.mat < room.size() && room[q.mat] ? 26 : 0;   // (26: a room's face)
+        h.col[3] = glow ? 255 : flat ? 128 : q.mat < room.size() && room[q.mat] ? 26 : q.paint ? 8 : 0;   // (26: a room's face; 8: a painted plate)
         h.light[0] = 255; h.light[1] = 0;
         P.v.push_back(h);
         P.c.push_back(ivec3(glm::floor(q.p[k] + n * 0.45f)));   // (the cell its face looks into)
