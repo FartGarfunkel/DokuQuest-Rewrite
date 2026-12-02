@@ -16,6 +16,7 @@
 #include "render/sky.h"
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
+#include "sim/ship_fly.h"
 #include "sim/station_traffic.h"
 #include "render/travel_fx.h"
 #include "sim/system_model.h"
@@ -218,11 +219,17 @@ private:
     const int realm = s.player->realm;
     // where you are: the ship over (or under way between) the places of a system; a world's land
     std::string place; bool orbit = false;
+    SkyTurn flyTurn; bool flying = false;
     if (realm == REALM_SHIP) {
       const json& sr = lv.info.data.is_object() && lv.info.data.contains("ship") ? lv.info.data["ship"] : json();
       if (sr.is_object() && sr.contains("travel")) return;   // (under way: the stars streaming past)
       place = sr.is_object() ? sr.value("orbit", std::string("home")) : std::string("home");
       orbit = true;
+      // flying free (sim/ship_fly.h): from where the ship really is, in its turned sky, so the station is the size it is
+      // from there right up to the docking taking her in (both at its true scale: no jump)
+      const ShipPose sp = shipPoseDrawn(lv, nowSeconds());
+      std::string fp;
+      if (shipFlightSkyTurn(lv, fp, flyTurn, &sp)) { flying = true; place = fp; }
     } else if (realm == REALM_MAIN) place = "home";
     else if (const BodyCard* b = bodyOfRealm(realm)) place = b->key;
     else return;
@@ -232,7 +239,7 @@ private:
       const StationKind* k = kindOf(key, (i32)lv.info.seed);
       if (!k) continue;
       StationSight sight;
-      if (!stationSight(lv.info, *k, place, orbit, e.globeDir, e.globeDist, sight) || sight.hidden) continue;   // (its world in the way)
+      if (!stationSight(lv.info, *k, place, orbit, e.globeDir, e.globeDist, sight, flying ? &flyTurn : nullptr) || sight.hidden) continue;   // (its world in the way)
       const double dist = sight.dist;
       const hull::StationShape S = hull::stationShape(*k);
       const double sizeUnits = S.radius * STATION_UNITS_PER_BLOCK;

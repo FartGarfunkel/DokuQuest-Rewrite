@@ -69,6 +69,8 @@ double stationRadiusUnits(const StationKind& k);
 // belowDir and belowDist) or from a world's landing ground (place: "home" or a body's key). dir: its way in the sky there
 // (x east, y up, z south), dist in the system's units, axes: its own x, y, z in that sky; hidden: its world stands between
 struct StationSight { vec3 dir{0, 1, 0}; double dist = 1; mat3 axes{1}; bool hidden = false; };
-bool stationSight(const LevelInfo& info, const StationKind& k, const std::string& place, bool orbit, vec3 belowDir, float belowDist, StationSight& out);
+// turn: the ship flying free (sim/ship_fly.h shipFlightSkyTurn): seen from where it really is, in its own turned sky
+struct SkyTurn;
+bool stationSight(const LevelInfo& info, const StationKind& k, const std::string& place, bool orbit, vec3 belowDir, float belowDist, StationSight& out, const SkyTurn* turn = nullptr);
 
 } // namespace dq

@@ -6,14 +6,16 @@ Numbers from the open-space reference's flight tables (study notes: docs/researc
 2.7, SPACE_IDEAS_2.md d.4-d.5), in blocks and seconds:
   * over a planet the reference's ship flies 125 a second (boost 155) and a hover-capable hull may stop; ours is held to
     what chunk streaming keeps up with: 30 low over the land (boost 45), 45 (60) above band y 200
-  * in space it cruises at 180 (boost 1,200); ours 60 (boost 150) round a body: the orbit bubble
+  * in space it cruises at 180 (boost 1,200): ours the same
   * the pulse drive charges 2 s, reaches its speed in 0.1 s, drops out short of a body and cools 2 s; ours runs on fuel
-    cells (one per 20 s), quick near a body and quicker in the open (its speed grows with the clear space ahead)
+    cells (one per 20 s), quick near a body and quicker in the open (its speed grows with the clear space ahead, up to
+    250,000 between the worlds)
   * take-off is a hover to 90 m in about 2 s; ours to 24 blocks. It costs 50 of the launch thrusters' 200 charge, which
     fills again by itself over 1,440 s, or at once from launch fuel (400): ours from a fuel cell used on the drive core
   * landing wants speed under 80 (of 125) and an angle under 45 degrees, hovers 3 up and settles; ours under 20 b/s, a
     slope under 25 degrees under the legs
-  * one system unit (the home world's orbit) is 50,000 blocks: the home world's radius (0.02) is 1,000 blocks
+  * one system unit (the home world's orbit) is the stations' scale, 1/6.5e-7 = 1,538,462 blocks: the home world's radius
+    (0.02) is 30,769 blocks, the ship's orbit 4,900 blocks up, a station 400 blocks across at its true size everywhere
 """
 import json
 import sys
@@ -22,7 +24,7 @@ from pathlib import Path
 FLIGHT = {
     '_about': 'sim/ship_flight.h: the ship flown from its helm. Speeds in blocks a second, pushes in blocks a second each '
               'second, turns in radians a second, angles in degrees (tools/port/ship_flight.py)',
-    'blocksPerUnit': 50000.0,
+    'blocksPerUnit': 1538461.5384615385,
     'air': {
         'thrust': 16.0, 'top': 30.0, 'topHigh': 45.0, 'highFrom': 200,
         'boostThrust': 34.0, 'boostTop': 45.0, 'boostTopHigh': 60.0,
@@ -33,13 +35,13 @@ FLIGHT = {
         'aimMax': 0.6, 'clearance': 3.0, 'ceilingY': 252,
     },
     'space': {
-        'thrust': 40.0, 'top': 60.0, 'boostThrust': 120.0, 'boostTop': 150.0,
-        'brake': 30.0, 'coast': 6.0,
+        'thrust': 40.0, 'top': 180.0, 'boostThrust': 500.0, 'boostTop': 1200.0,
+        'brake': 120.0, 'coast': 40.0,
         'yawRate': 0.8, 'pitchRate': 0.8, 'rollRate': 2.0, 'aimMax': 0.6,
     },
     'pulse': {
-        'charge': 2.0, 'spool': 0.1, 'speedMin': 600.0, 'speedMax': 30000.0, 'speedPerBlock': 0.5,
-        'stopRadii': 0.5, 'stopMin': 400.0, 'exitSpeed': 60.0, 'cooldown': 2.0, 'cellSeconds': 20.0,
+        'charge': 2.0, 'spool': 0.1, 'speedMin': 2000.0, 'speedMax': 250000.0, 'speedPerBlock': 0.5,
+        'stopRadii': 0.15, 'stopMin': 1500.0, 'exitSpeed': 180.0, 'cooldown': 2.0, 'cellSeconds': 20.0,
         'alignDeg': 10.0, 'alignRate': 0.6,
     },
     'takeoff': {'height': 24.0, 'time': 2.0},

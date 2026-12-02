@@ -5,6 +5,7 @@
 #include "sim/ship_modules.h"
 #include "sim/system_model.h"
 #include "sim/space_places.h"
+#include "gen/asteroids.h"
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
 #include "gen/station_realm.h"
@@ -39,7 +40,7 @@ int bandBase() { return dimBase(DIM_OVERWORLD); }
 double bodyRadiusBlocks(Level& lv, const std::string& key) {
   dvec3 c; dmat3 M; double r = 0;
   if (placeSkyFrame(lv.info, key, c, M, r)) return std::max(50.0, r * shipFlightNums().blocksPerUnit);
-  return 1000;
+  return 30769;
 }
 // the realm of a body's land: the home world's is the main realm
 int realmOfBody(const std::string& key) {
@@ -255,6 +256,7 @@ struct ShipFly : LevelSystem {
       double best = 1e18, here = 1e18; std::string bk;
       for (const SpaceBody& b : B) { if (!b.solid) continue; const double d = glm::length(b.c - pose.p) - b.r; if (b.key == pose.body) here = d; if (d < best) { best = d; bk = b.key; } }
       if (!bk.empty() && bk != pose.body && best < here * 0.8) rebase(bk);
+      if (pose.phase != FlyPhase::Pulse && pose.phase != FlyPhase::PulseExit) rockBumps(dt);   // (a field's rocks are solid: she glances off them, slowed; the pulse drive's field shoulders them aside)
       if (ev.entered) enter(pose.entryBody);
       else if (pose.phase == FlyPhase::Space || pose.phase == FlyPhase::Exit) nearPlaces(B);   // (a station's reach: docking; a field or a derelict: parked there)
       if (ev.pulseStart) { say("Pulse drive", "rare"); sound("ship_jump_charge", 60, 0.7f); }
@@ -301,6 +303,39 @@ struct ShipFly : LevelSystem {
     say("Out of the air: in space over " + shipOrbitName(lv), "rare");
     sound("ship_cruise_start", 60, 0.8f);
     store();
+  }
+  // ---- a field's rocks, flying free among them: each solid, the hull's middle kept off it, the way into it taken off and
+  // most of the speed with it (a bump, a creak), the pulse drive knocked out ----
+  double bumpAt = -10;
+  void rockBumps(double dt) {
+    (void)dt;
+    const SystemModel* S = systemOfPlace(pose.body);
+    if (!S) return;
+    dvec3 c; dmat3 M; double r;
+    if (!placeSkyFrame(lv.info, pose.body, c, M, r)) return;
+    const dvec3 mid = pose.p + glm::mat3_cast(pose.q) * dvec3(0, 3, 0);   // (the hull's middle, over the anchor)
+    constexpr double SHIP_R = 8;
+    for (const SpacePlace& P : systemSpacePlaces(S->key, (i32)lv.info.seed)) {
+      if (P.kind != 'f') continue;
+      dvec3 at, cw; dmat3 Mw; double rw;
+      if (!spacePlacePosition(lv.info, P.key, at) || !placeSkyFrame(lv.info, P.body, cw, Mw, rw)) continue;
+      const dvec3 spot = M * (at - c) * shipFlightNums().blocksPerUnit;
+      if (glm::length(mid - spot) > 40000) continue;
+      const dmat3 W = M * glm::transpose(Mw);   // (the field's land axes -> the frame's)
+      const std::vector<Rock>& R = spaceFieldRocks(P);
+      for (size_t i = 0; i < R.size(); i++) {
+        const dvec3 rc = spot + W * dvec3(R[i].at);
+        const dvec3 d = mid - rc; const double dist = glm::length(d), reach = R[i].r + SHIP_R;
+        if (dist >= reach || dist < 1e-6 || rockMined(lv.info, P.key, (int)i)) continue;
+        const dvec3 n = d / dist;
+        pose.p += n * (reach - dist);
+        const vec3 nv = vec3(n);
+        const float into = glm::dot(pose.v, nv);
+        if (into < 0) pose.v -= nv * into;
+        pose.speed *= 0.35f;
+        if (nowSeconds() - bumpAt > 0.6) { bumpAt = nowSeconds(); sound("ship_hull_hit", 40, 0.9f); say("She glances off a rock", "warn"); }
+      }
+    }
   }
   // ---- stations (sim/station_dock.h: the same path a trip's arrival takes) and the places in space ----
   static dmat3 dockTurn(float yaw, float pitch) { return dmat3(glm::rotate(glm::dmat4(1), (double)yaw, dvec3(0, 1, 0)) * glm::rotate(glm::dmat4(1), (double)pitch, dvec3(1, 0, 0))); }
@@ -393,7 +428,7 @@ struct ShipFly : LevelSystem {
     for (const SpaceBody& b : B) {
       if (b.solid) continue;
       if (const StationKind* k = stationKind(b.key, (i32)lv.info.seed)) {
-        if (glm::length(b.c - pose.p) > 400) continue;   // (well out: not worth the frames)
+        if (glm::length(b.c - pose.p) > 2600) continue;   // (well out: not worth the frames)
         vec3 o; float y = 0, pt = 0; double d = 1e9;
         if (!flightToStation(*k, o, y, pt, d)) continue;
         if (b.key == justLeft) { if (d > 2600) justLeft.clear(); continue; }   // (just out of it: not taken straight back in)
@@ -682,6 +717,35 @@ glm::dvec3 shipPlaceToRealm(Level& lv, const std::string& place, glm::dvec3 v, b
   if (dir || place != s.body) return T * v;
   const dvec3 spot = glm::normalize(dvec3(-0.104, 0.966, -0.19)) * (shipFlightNums().edge.park * bodyRadiusBlocks(lv, s.body));   // (where it parks over that world)
   return T * (spot + v - s.p);
+}
+
+bool shipPlaceFrame(Level& lv, const SpacePlace& P, glm::dmat3& T, glm::dvec3& off, const ShipPose* pose) {
+  const ShipPose& s = pose ? *pose : shipPoseOf(lv);
+  if (s.mode == FlyMode::Orbit) {
+    if (shipOrbitKey(lv) != P.key || shipInTransit(lv)) return false;
+    T = dmat3(1); off = dvec3(0); return true;
+  }
+  if (s.mode != FlyMode::Space || s.phase == FlyPhase::Docking || s.phase == FlyPhase::Undocking) return false;
+  dvec3 c, at; dmat3 M; double r;
+  if (!placeSkyFrame(lv.info, s.body, c, M, r) || !spacePlacePosition(lv.info, P.key, at)) return false;
+  const SystemModel* A = systemOfPlace(s.body), *B = systemOfPlace(P.key);
+  if (!A || A != B) return false;
+  T = glm::transpose(dmat3(glm::mat3_cast(s.q)));
+  off = T * (M * (at - c) * shipFlightNums().blocksPerUnit - s.p);
+  // (the place's world's land axes and the frame body's are not the same: turned into the frame's)
+  dvec3 cw; dmat3 Mw; double rw;
+  if (placeSkyFrame(lv.info, P.body, cw, Mw, rw)) T = T * M * glm::transpose(Mw);
+  return true;
+}
+
+double shipDistanceTo(Level& lv, const std::string& key) {
+  const ShipPose& s = shipPoseOf(lv);
+  if (s.mode != FlyMode::Space) return -1;
+  dvec3 c, at; dmat3 M; double r;
+  if (!placeSkyFrame(lv.info, s.body, c, M, r)) return -1;
+  if (const StationKind* k = stationKind(key, (i32)lv.info.seed)) { if (!stationPosition(*k, lv.info, at)) return -1; }
+  else if (!spacePlacePosition(lv.info, key, at) && !placePosition(key, lv.info, at)) return -1;
+  return glm::length(M * (at - c) * shipFlightNums().blocksPerUnit - s.p);
 }
 
 json shipFlightNetState(Level& lv) {

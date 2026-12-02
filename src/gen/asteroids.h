@@ -19,7 +19,7 @@
 
 namespace dq {
 
-constexpr double SPACE_BLOCKS_PER_UNIT = 50000;   // one system unit in blocks (the home world's orbit; free flight's too)
+constexpr double SPACE_BLOCKS_PER_UNIT = 1538461.5384615385;   // one system unit in blocks: the stations' scale (sim/station_kind.h, 6.5e-7 units a block), free flight's too
 
 // ---- the places' keys
 struct SpacePlaceKey { std::string system; char kind = 0; int index = 0; };   // kind 'f' a field, 'd' a derelict

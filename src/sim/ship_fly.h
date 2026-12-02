@@ -89,6 +89,15 @@ bool shipOuterGroundAt(Level& lv, glm::dvec3 shipPt, double& outerY, double& gro
 // the ship so the traffic stays where it is in the world (dir: a way, turned only; the raiders keep to the ship, turned)
 glm::dvec3 shipPlaceToRealm(Level& lv, const std::string& place, glm::dvec3 v, bool dir = false, const ShipPose* pose = nullptr);
 
+// a place in space's own frame (its spot, its world's land axes) against the ship realm's, as the ship is now: realm point =
+// the realm's middle + T x + off. Parked at it: T 1, off 0; flying free in its system: turned and moved with the ship.
+// false: neither (another system, under way, in a world's air)
+struct SpacePlace;
+bool shipPlaceFrame(Level& lv, const SpacePlace& P, glm::dmat3& T, glm::dvec3& off, const ShipPose* pose = nullptr);
+
+// flying free: how far the ship is from a station's middle, a place in space or a body's centre (blocks); < 0: not known
+double shipDistanceTo(Level& lv, const std::string& key);
+
 // a guest's game: the pose the host sent (net/client.cpp)
 void shipFlightFromNet(Level& lv, const json& j);
 json shipFlightNetState(Level& lv);   // (the host's: what goes out; null while parked and unchanged)

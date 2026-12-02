@@ -80,10 +80,41 @@
    "path": "dock_v2_02_approach_helm.png"
   },
   {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "untilFly": "waystation",
+   "within": 4500,
+   "max": 40,
+   "do": "shot",
+   "path": "dock_v3_01_station_4500_chase.png"
+  },
+  {
+   "untilFly": "waystation",
+   "within": 2300,
+   "max": 40,
+   "do": "shot",
+   "path": "dock_v3_02_station_2300_chase.png"
+  },
+  {
    "do": "expect",
    "flyPhase": "docking",
    "untilFly": "docking",
    "max": 40
+  },
+  {
+   "do": "shot",
+   "path": "dock_v3_03_handover_chase.png"
+  },
+  {
+   "secs": 2,
+   "do": "shot",
+   "path": "dock_v3_04_docking_2s_chase.png"
+  },
+  {
+   "do": "view",
+   "mode": 0
   },
   {
    "do": "release",

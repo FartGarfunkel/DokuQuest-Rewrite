@@ -31,8 +31,8 @@ int main(int argc, char** argv) {
   ShipFootprint fp; fp.anchor = dvec3(0.5, base + 126.05, 0.5);
 
   printf("[the numbers]\n");
-  check(N.blocksPerUnit == 50000 && N.air.top == 30 && N.space.boostTop == 150 && N.pulse.charge == 2 && N.takeoff.height == 24,
-        "data/space/ship_flight.json is read (50,000 blocks a unit, 30 b/s low, 150 boosting in space, a 2 s pulse charge, 24 blocks up)");
+  check(std::fabs(N.blocksPerUnit - 1.0 / 6.5e-7) < 1 && N.air.top == 30 && N.space.top == 180 && N.space.boostTop == 1200 && N.pulse.charge == 2 && N.takeoff.height == 24,
+        "data/space/ship_flight.json is read (the stations' scale: 1,538,462 blocks a unit; 30 b/s low, 180 in space boosting to 1,200, a 2 s pulse charge, 24 blocks up)");
 
   // land: flat at y 600 (or a slope, or water) as the world's probe would give it
   double slope = 0; bool water = false, holeAhead = false;
@@ -178,11 +178,11 @@ int main(int argc, char** argv) {
   {
     ShipPose s; orbitToSpace(N, s, 1000);
     check(s.mode == FlyMode::Space && std::fabs(glm::length(s.p) - 1160) < 0.5, "from orbit it flies from the old orbit view's place (1.16 radii out)");
-    HelmIn in; in.thrust = 1; runS(s, in, 2.5f);
-    check(std::fabs(s.speed - N.space.top) < 0.01, "thrust: 60 a second in space");
-    in.boost = true; runS(s, in, 2.f);
-    check(std::fabs(s.speed - N.space.boostTop) < 0.01, "boost: 150 a second");
-    runS(s, HelmIn(), 30.f);
+    HelmIn in; in.thrust = 1; runS(s, in, 5.f);
+    check(std::fabs(s.speed - N.space.top) < 0.01, "thrust: 180 a second in space (the reference's cruise)");
+    in.boost = true; runS(s, in, 3.f);
+    check(std::fabs(s.speed - N.space.boostTop) < 0.01, "boost: 1,200 a second (the reference's)");
+    runS(s, HelmIn(), 40.f);
     check(s.speed == 0, "let go, the dampers bring it to rest");
     HelmIn t; t.aimYaw = 0.5f; const glm::dvec3 f0 = s.q * dvec3(0, 0, -1); runS(s, t, 1.f);
     const glm::dvec3 f1 = s.q * dvec3(0, 0, -1);
@@ -204,7 +204,8 @@ int main(int argc, char** argv) {
     float top = 0; double t = 0;
     while (s.phase == FlyPhase::Pulse && t < 60) { runS(s, HelmIn(), dt, &ev); top = std::max(top, s.pulseSpeed); t += dt; }
     const double alt = glm::length(s.p - bodies[1].c) - 465;
-    check(ev.pulseEnd && alt > 300 && alt < 700, "it drops out short of the Moon ahead (" + f2(alt) + " over it, " + f2(t) + " s of pulse)");
+    const double stopAt = std::max((double)N.pulse.stopMin, N.pulse.stopRadii * 465.0);
+    check(ev.pulseEnd && alt > stopAt * 0.6 && alt < stopAt * 1.2, "it drops out short of the Moon ahead (" + f2(alt) + " over it, " + f2(t) + " s of pulse)");
     check(top > 1000 && top < N.pulse.speedMax, "quicker in the open between them (" + f2(top) + " a second at most)");
     // in the rest of the way and into its air
     HelmIn b; b.thrust = 1; b.boost = true; double t2 = 0; FlyEvents e2;
@@ -255,6 +256,7 @@ int main(int argc, char** argv) {
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
 #include "sim/space_places.h"
+#include "gen/asteroids.h"
 #include "gen/station_realm.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -438,6 +440,27 @@ int test_ship_fly_world(const std::string& ud) {
     fly(PlayerInput(), 0.2);
     { PlayerInput w; w.mz = -1; fly(w, 0.3); }
     check(shipPoseOf(lv).mode == FlyMode::Space && shipOrbitKey(lv) != "homeaf0", "pushed from the helm, away from the rocks, flying free");
+    {   // flying free among the rocks: the nearest one aimed at and flown into: she glances off it, never inside it
+      const SpacePlace* F = spacePlace("homeaf0", (i32)lv.info.seed);
+      glm::dvec3 c0, at, cw; glm::dmat3 M0, Mw; double r;
+      placeSkyFrame(lv.info, shipPoseOf(lv).body, c0, M0, r); spacePlacePosition(lv.info, "homeaf0", at); placeSkyFrame(lv.info, F->body, cw, Mw, r);
+      const glm::dvec3 spot = M0 * (at - c0) * shipFlightNums().blocksPerUnit;
+      const std::vector<Rock>& R = spaceFieldRocks(*F);
+      int best = -1; double bd = 1e18;
+      for (size_t i = 0; i < R.size(); i++) { const double d = glm::length(spot + M0 * glm::transpose(Mw) * glm::dvec3(R[i].at) - shipPoseOf(lv).p); if (d < bd && R[i].r > 6) { bd = d; best = (int)i; } }
+      const glm::dvec3 rc = spot + M0 * glm::transpose(Mw) * glm::dvec3(R[(size_t)best].at);
+      double closest = 1e18; float slowest = 1e9f, fastest = 0;
+      fly(PlayerInput(), 25, [&] { return false; }, [&](PlayerInput& f) {
+        const glm::dvec3 mid = shipPoseOf(lv).p + glm::mat3_cast(shipPoseOf(lv).q) * glm::dvec3(0, 3, 0);
+        const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * glm::normalize(rc - mid);
+        f.lookX = -std::clamp((float)std::atan2(-d.x, -d.z), -0.05f, 0.05f); f.lookY = -std::clamp((float)std::asin(std::clamp(d.y, -1.0, 1.0)), -0.05f, 0.05f);
+        f.mz = -1;
+        closest = std::min(closest, glm::length(mid - rc)); fastest = std::max(fastest, shipPoseOf(lv).speed);
+        if (fastest > 100) slowest = std::min(slowest, shipPoseOf(lv).speed);
+      });
+      check(best >= 0 && closest > R[(size_t)best].r + 8 - 0.5 && slowest < fastest * 0.6f,
+            "flown into a rock of the field she glances off it, slowed (" + f2(closest) + " from its middle, radius " + f2(R[(size_t)best].r) + "; " + f2(fastest) + " -> " + f2(slowest) + " b/s)");
+    }
     const bool der = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
       aimAt("homedr")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homedr") > 1500; });
     check(der && shipOrbitKey(lv) == "homedr", "flown at the derelict: alongside it, its hangar in the teleporter's reach (" + shipOrbitKey(lv) + (der ? "" : ", " + f2(distTo("homedr")) + " off it") + ")");

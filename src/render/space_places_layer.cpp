@@ -48,7 +48,15 @@ public:
     Level& lv = *s.level;
     if (isDerelictRealm(s.player->realm)) { drawHazards(s, f); return; }
     if (s.player->realm != REALM_SHIP || shipInTransit(lv)) return;
-    if (const SpacePlace* atField = shipField(lv)) drawField(s, f, *atField);
+    if (const SpacePlace* atField = shipField(lv)) drawField(s, f, *atField, glm::dmat3(1), glm::dvec3(0));
+    else {   // flying free (sim/ship_fly.h): any field near, its rocks where they are in the world
+      const ShipPose fp = shipPoseDrawn(lv, nowSeconds());
+      if (fp.mode == FlyMode::Space) if (const SystemModel* S = systemOfPlace(fp.body))
+        for (const SpacePlace& P : systemSpacePlaces(S->key, (i32)lv.info.seed)) {
+          glm::dmat3 T; glm::dvec3 off;
+          if (P.kind == 'f' && shipPlaceFrame(lv, P, T, off, &fp) && glm::length(off) < 60000) drawField(s, f, P, T, off);
+        }
+    }
     const SpacePlace* here = spacePlace(shipOrbitKey(lv), (i32)lv.info.seed);
     if (here && here->kind == 'd') drawDerelictAlongside(s, f, *here);
     else drawDerelictInSky(s, f);
@@ -136,17 +144,19 @@ private:
     return &M;
   }
 
-  void drawField(GameSession& s, const FrameCtx& f, const SpacePlace& F) {
+  // T, off: the field's frame into the ship realm's (sim/ship_fly.h shipPlaceFrame): parked, as it is; flying free, turned
+  void drawField(GameSession& s, const FrameCtx& f, const SpacePlace& F, const glm::dmat3& T, const glm::dvec3& off) {
     FieldMesh* M = meshFor(s, F);
     if (!M) return;
     Level& lv = *s.level;
     const SkyEnv& e = skyOf(f);
     const vec3 sunCol = glm::mix(vec3(1), e.sysLight, 0.35f);
-    const vec3 rel = f.cam.rel(glm::dvec3(shipRealmMiddle(lv)));
+    const vec3 rel = f.cam.rel(glm::dvec3(shipRealmMiddle(lv)) + off);
+    const mat4 turn = mat4(glm::mat3(T));
     const vec3 eye = vec3(f.cam.pos - f.cam.origin);
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     if (M->hasFar) {   // (out in the sky's band: shrunk about the eye, the same picture)
-      const mat4 model = glm::translate(mat4(1), eye) * glm::scale(mat4(1), vec3(FAR_DS)) * glm::translate(mat4(1), -eye) * glm::translate(mat4(1), rel);
+      const mat4 model = glm::translate(mat4(1), eye) * glm::scale(mat4(1), vec3(FAR_DS)) * glm::translate(mat4(1), -eye) * glm::translate(mat4(1), rel) * turn;
       const float d0 = std::max(0.f, M->farLo - 300.f) * FAR_DS, d1 = (M->farHi + 300.f) * FAR_DS;
       begin(s, f, sunCol, true, vec2(d0, d1), 0.5f);
       shader.set("uModel", model);
@@ -154,7 +164,7 @@ private:
     }
     if (M->hasNear) {
       begin(s, f, sunCol, false, vec2(0, 1), 1.f);
-      shader.set("uModel", glm::translate(mat4(1), rel));
+      shader.set("uModel", glm::translate(mat4(1), rel) * turn);
       M->nearM.draw();
     }
     if (!cull) glDisable(GL_CULL_FACE);
@@ -218,7 +228,10 @@ private:
     if (!sys) return;
     const SpacePlace* D = spacePlace(derelictKey(sys->key), (i32)lv.info.seed);
     if (!D) return;
-    const SystemSkyView V = systemSkyView(lv.info, here, true, e.globeDir, e.globeDist);
+    SkyTurn flyTurn; std::string flyPlace;   // (flying free: from where the ship really is, turned with it: sim/ship_fly.h)
+    const ShipPose fp = shipPoseDrawn(lv, nowSeconds());
+    const bool flying = shipFlightSkyTurn(lv, flyPlace, flyTurn, &fp);
+    const SystemSkyView V = systemSkyView(lv.info, flying ? flyPlace : here, true, e.globeDir, e.globeDist, flying ? &flyTurn : nullptr);
     glm::dvec3 at; glm::dmat3 frame;
     if (!spacePlacePosition(lv.info, D->key, at, &frame)) return;
     // its middle: the park spot plus the hull's middle turned half round, in the system's frame

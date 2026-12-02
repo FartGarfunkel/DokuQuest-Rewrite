@@ -1451,7 +1451,9 @@ void testScriptFrame(App& a) {
       if (R.untilAt < 0) R.untilAt = nowSeconds() + pk.value("max", 60.0);
       const ShipFlightInfo I = shipFlightInfo(*a.session->level);
       const std::string want = pk["untilFly"].get<std::string>();
-      if (want != flyPhaseName(I.phase) && want != flyModeName(I.mode) && want != shipOrbitKey(*a.session->level) && nowSeconds() < R.untilAt) break;
+      bool there = want == flyPhaseName(I.phase) || want == flyModeName(I.mode) || want == shipOrbitKey(*a.session->level);
+      if (pk.contains("within")) { const double d = shipDistanceTo(*a.session->level, want); there = d >= 0 && d < pk.value("within", 0.0); }   // (untilFly a place within so far)
+      if (!there && nowSeconds() < R.untilAt) break;
       R.untilAt = -1;
     }
     const json st = R.steps[R.next++];
