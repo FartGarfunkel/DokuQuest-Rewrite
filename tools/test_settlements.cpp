@@ -185,7 +185,7 @@ int main(int argc, char** argv) {
   // ---- the plans ----
   int plans = 0, reqOk = 0, overlapBad = 0, doorBad = 0, roofBad = 0, wallBad = 0, bedBad = 0, homeBad = 0, workBad = 0, sparse = 0, dark = 0;
   // the rooms' small things (tools/port/interiors.py, gen/settlements.cpp dress): how many, their triangles, never in the way
-  int sameTwice = 0, cutOff = 0, overBudget = 0;
+  int sameTwice = 0, cutOff = 0, overBudget = 0, galleries = 0, galleryBad = 0, galleryWanted = 0;
   std::map<std::string, std::pair<int, int>> clutterBy;   // kind -> small things, floor cells
   long maxRoomTris = 0;
   std::map<std::string, int> propBudget;
@@ -287,7 +287,26 @@ int main(int argc, char** argv) {
           if (!own) { cutOff++; why += " [" + P->id + " " + b.kind + " cell cut off by the small things]"; break; }
         }
       }
-
+      // a gallery where the room is a tavern or a hall: three steps up along a side wall to a deck, room over each step
+      if (interiorTable().contains("galleries") && interiorTable()["galleries"].contains(b.kind)) galleryWanted++;
+      if (b.h >= 6) {
+        galleries++;
+        std::vector<ivec3> st;
+        for (int x = b.x0 + 1; x < b.x1; x++) for (int z = b.z0 + 1; z < b.z1; z++) for (int y = P->F + 1; y <= P->F + 3; y++) { const BlockId q = at(x, y, z); if (q && R.tShape[q] == ShapeKind::Stairs) st.push_back(ivec3(x, y, z)); }
+        bool ok = st.size() == 3;
+        std::sort(st.begin(), st.end(), [](const ivec3& a, const ivec3& c) { return a.y < c.y; });
+        for (size_t k = 0; ok && k < st.size(); k++) {
+          ok = st[k].y == P->F + 1 + (int)k && (k == 0 || std::abs(st[k].x - st[k - 1].x) + std::abs(st[k].z - st[k - 1].z) == 1);
+          for (int y = st[k].y + 1; ok && y <= st[k].y + 2; y++) { const BlockId q = at(st[k].x, y, st[k].z); ok = !q || !R.tSolid[q]; }
+        }
+        if (ok) {   // the deck beyond the top step, and room to stand on it
+          const ivec3 top = st[2], step = top - st[1];
+          const BlockId d = at(top.x + step.x, P->F + 3, top.z + step.z);
+          ok = d && R.tSolid[d];
+          for (int y = P->F + 4; ok && y <= P->F + 5; y++) { const BlockId q = at(top.x + step.x, y, top.z + step.z); ok = !q || !R.tSolid[q] || R.block(q).key.rfind("iv_rail", 0) == 0; }
+        }
+        if (!ok) { galleryBad++; why += " [" + P->id + " " + b.kind + " gallery's stair or deck wrong]"; }
+      }
       const double per = (double)pieces / std::max(1, cells);
       if (per < (b.kind.rfind("house", 0) == 0 ? 0.3 : 0.38)) { sparse++; why += " [" + P->id + " " + b.kind + " sparse " + std::to_string(per).substr(0, 4) + "]"; }
       if (lights < (b.kind.rfind("house", 0) == 0 ? 1 : 2)) { dark++; why += " [" + P->id + " " + b.kind + " dark]"; }
@@ -321,10 +340,11 @@ int main(int argc, char** argv) {
   {
     printf("     small things a floor cell:"); double minRest = 9;
     for (auto& [k, v] : clutterBy) { const double per = (double)v.first / std::max(1, v.second); printf(" %s %.2f", k.c_str(), per); if (k.rfind("house", 0) != 0) minRest = std::min(minRest, per); }
-    printf("; the most triangles of small things in a room %ld\n", maxRoomTris);
+    printf("; the most triangles of small things in a room %ld; galleries %d of %d taverns and halls\n", maxRoomTris, galleries, galleryWanted);
     check(minRest >= 0.2 && minRest < 9, "every room dressed with its small things (on its tables and shelves, along its walls: " + std::to_string(minRest).substr(0, 4) + " a floor cell at the least)");
     check(overBudget == 0, "the small things within a room's triangle budget (90k; the most " + std::to_string(maxRoomTris) + ")");
     check(cutOff == 0, "the small things never in the way: every floor cell reached from the door without them is reached with them");
+    check(galleries > 0 && galleries * 2 >= galleryWanted && galleryBad == 0, "galleries in the taverns and halls where the room allows (" + std::to_string(galleries) + "/" + std::to_string(galleryWanted) + "), each a stair of three steps up along a side wall to its deck, room to stand");
     for (const Found& f : found) {
       auto P1 = settlePlan(f.s); auto P2 = settlePlanFresh(f.s);
       bool same = P1 && P2 && P1->cells.size() == P2->cells.size();

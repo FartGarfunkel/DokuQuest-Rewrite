@@ -173,6 +173,61 @@ struct Maker {
   // reached and no floor cell is cut off), what hangs from its beams, sconces, its webs, and how far moss, vines and glowing
   // fungus have taken its walls by its kind and its people. Its own numbers (the settlement's layout keeps its own).
   std::set<std::pair<int, int>> wins;       // (the building's windows: no shelf in front of one)
+  std::set<std::pair<int, int>> reserved;   // (a gallery's stair and the cell at its foot: nothing put there)
+  // ---- a gallery: its deck (the people's floor), the stair up to it along a side wall (three steps over a
+  // filled-in base), the rail along its edge (the people's banner hung over the hall from it every few cells), on the deck
+  // against the back wall the pieces of its row (tables laid, barrels, kegs, crates, bookcases), lamps and banners on its walls
+  void gallery(const SettleBld& b, const Room& rm, const Frame& f, int rows, int stairC, int H, const json& GJ) {
+    const int F = P.F;
+    const BlockId floorB = B(cs("floor")), upperB = B(cs("upper"));
+    std::string fk = cs("floor");
+    std::string sk = fk.size() > 7 && fk.compare(fk.size() - 7, 7, "_planks") == 0 ? fk.substr(0, fk.size() - 7) + "_stairs" : fk == "planks" ? "oak_stairs" : fk + "_stairs";
+    if (!R.blockId(sk)) sk = "spruce_stairs";
+    const BlockId stairB = B(sk, "spruce_stairs");
+    // the deck
+    for (int r = 0; r < rows; r++) for (int c = 0; c < rm.w; c++) {
+      const ivec2 at = cellXZ(f, c, r);
+      put(at.x, F + 3, at.y, floorB, 0);   // (planks throughout: a stripped log's side, laid, read as straw)
+    }
+    // the stair: up toward the back, its top step level with the deck; under its upper steps filled
+    for (int k = 0; k < 3; k++) {
+      const ivec2 at = cellXZ(f, stairC, rows + 2 - k);
+      for (int y = F + 1; y < F + 1 + k; y++) put(at.x, y, at.y, upperB, 0);
+      put(at.x, F + 1 + k, at.y, stairB, (u8)f.fin);
+      for (int y = F + 2 + k; y <= F + 4 + k && y < F + H; y++) put(at.x, y, at.y, AIR);   // (headroom)
+    }
+    const ivec2 foot = cellXZ(f, stairC, rows + 3);
+    put(foot.x, F + 1, foot.y, AIR); put(foot.x, F + 2, foot.y, AIR);
+    for (int r = rows; r <= rows + 3; r++) { const ivec2 at = cellXZ(f, stairC, r); reserved.insert({at.x, at.y}); }
+    // the rail along its edge, open where the stair comes up
+    const std::string rail = "iv_rail", rb = "iv_rail_banner_" + cs("banner", "red");
+    const int every = std::max(2, jint(GJ, "banner", 3));
+    for (int c = 0; c < rm.w; c++) {
+      if (c == stairC) continue;
+      const ivec2 at = cellXZ(f, c, rows - 1);
+      put(at.x, F + 4, at.y, B(c % every == 1 ? rb : rail, "iv_rail"), (u8)f.fin);
+    }
+    // on the deck against the back wall: its row's pieces (a letter a cell, as the floor's)
+    const std::string up = GJ.value("upper", std::string());
+    const json& legend = J(T, "floor");
+    for (int c = 0; c < rm.w; c++) {
+      if (c == stairC || std::abs(c - stairC) == 1) continue;   // (the stair's top and the way along from it kept open)
+      const char k = up.empty() ? '.' : up[(size_t)c % up.size()];
+      if (k == '.') continue;
+      const std::string pk = legend.value(std::string(1, k), std::string());
+      if (pk.empty()) continue;
+      const ivec2 at = cellXZ(f, c, 0);
+      put(at.x, F + 4, at.y, B(pk, "sv_crate"), (u8)f.fin);
+    }
+    // its lamps and banners a floor up: on the back wall and the side walls over the deck
+    const std::string lamp = cs("lamp", "sv_wall_lantern"), banner = "sv_banner_" + cs("banner", "red");
+    for (int c = 0; c < rm.w; c++) {
+      const ivec2 at = cellXZ(f, c, 0);
+      if (c % 3 == 2) put(at.x, F + 5, at.y, B(lamp, "sv_wall_lantern"), (u8)f.fin);   // (the windows a floor up are at c % 3 == 1)
+      else if (c % 3 == 0 && c > 0 && c < rm.w - 1) put(at.x, F + 5, at.y, B(banner, "sv_banner_red"), (u8)f.fin);
+    }
+    for (int c : {0, rm.w - 1}) if (c != stairC) { const ivec2 at = cellXZ(f, c, rows - 1); put(at.x, F + 5, at.y, B(lamp, "sv_wall_lantern"), (u8)wallBeside(f, at)); }
+  }
   void dress(const SettleBld& b, const Room& rm, const Frame& f, int bi, size_t start, std::set<int>& beamAt, bool ridgeX) {
     const json& DT = interiorTable();
     const json& K = J(J(DT, "kinds"), b.kind.c_str());
@@ -203,14 +258,15 @@ struct Maker {
     for (int x = f.ix0; x <= f.ix1; x++) for (int z = f.iz0; z <= f.iz1; z++) cells.push_back(ivec2(x, z));
     // 1. on the tables, the barrels, the crates and the trunks: things laid on them (drawn down onto their tops)
     static const std::set<std::string> PLAIN = {"sv_table"}, TOPS = {"sv_barrel", "sv_crate", "sv_trunk"};
-    for (int fy : {F + 1}) for (const ivec2& c : cells) {
+    for (int fy : {F + 1, F + 4}) for (const ivec2& c : cells) {   // (the hall's floor, and a gallery's deck)
       const BlockId q = idAt(c.x, fy, c.y);
       if (!q || idAt(c.x, fy + 1, c.y)) continue;
       const std::string& k = keyOf(q);
       if (PLAIN.count(k) && dr.chance(P_("tableP"))) putD(c.x, fy + 1, c.y, pickOf(tables), (u8)dr.rangeInt(0, 3));
       else if (TOPS.count(k) && dr.chance(P_("topP"))) putD(c.x, fy + 1, c.y, pickOf(tops), (u8)dr.rangeInt(0, 3));
     }
-    const std::vector<ivec2>& walls = cells;
+    std::vector<ivec2> walls;   // (the cells along its walls, but a gallery's stair)
+    for (const ivec2& c : cells) if (!reserved.count({c.x, c.y})) walls.push_back(c);
     // 2. shelves on the walls a block up (not before a window, nor over anything tall), sconces two up
     static const std::set<std::string> TALL = {"sv_bookcase", "sv_hearth", "sv_crates", "sv_forge", "sv_keg", "sv_bed", "sv_statue", "sv_weapon_rack", "sv_altar", "sv_lamp_post", "sv_well"};
     const int doorDir = (f.fin + 2) & 3;
@@ -344,7 +400,27 @@ struct Maker {
   void building(SettleBld& b, const Room& rm, const Frame& f, int bi) {
     const size_t start = P.cells.size();   // (this building's cells from here: what the dressing reads)
     const json& plan = *rm.plan;
-    const int F = P.F, H = rm.h;
+    // a gallery (data/space/interiors.json "galleries"): a deck a floor up along the back wall, where the room is wide and
+    // deep enough and a stair can climb along a side wall through cells that hold nothing (or only small things, moved)
+    const json& GJ = J(J(interiorTable(), "galleries"), b.kind.c_str());
+    int galRows = 0, stairC = -1;
+    std::string galClear;
+    if (GJ.is_object() && rm.w >= jint(GJ, "minW", 9) && rm.d >= jint(GJ, "minD", 7)) {
+      const int rows = jint(GJ, "rows", 2);
+      galClear = GJ.value("clear", std::string());
+      const json& fl0 = plan["floor"]; const json& wl0 = plan["wall"];
+      auto chr = [&](const json& rws, int c, int r) -> char { if (r < 0 || r >= (int)rws.size()) return '#'; const std::string& q = rws[(size_t)r].get_ref<const std::string&>(); return c >= 0 && c < (int)q.size() ? q[(size_t)c] : '#'; };
+      auto movable = [&](char k) { return k == '.' || galClear.find(k) != std::string::npos; };
+      for (int c : {rm.w - 1, 0}) {   // (the stair's three cells and the cell at its foot: nothing that stays)
+        bool ok = rows + 3 < rm.d;
+        for (int r = rows; r <= rows + 3 && ok; r++) ok = movable(chr(fl0, c, r)) && (r == rows + 3 || chr(wl0, c, r) != 'P');
+        if (ok) { stairC = c; galRows = rows; break; }
+      }
+    }
+    const bool gal = galRows > 0;
+    auto stairCell = [&](int c, int r) { return gal && c == stairC && r >= galRows && r <= galRows + 3; };
+    const int F = P.F, H = gal ? std::max(rm.h, jint(GJ, "h", 6)) : rm.h;
+    b.h = H;
     const BlockId wall = B(cs("wall")), upper = B(cs("upper")), post = B(cs("post"), "log"), beam = B(cs("beam"), "log"), floor = B(cs("floor")), found = B(cs("found"));
     const BlockId window = B(cs("window", "glass_pane"), "glass_pane");
     const int doorDir = (f.fin + 2) & 3;
@@ -394,6 +470,7 @@ struct Maker {
     for (int r = 0; r < rm.d; r++) for (int c = 0; c < rm.w; c++) {
       const char k = ch(fl, c, r);
       if (k == '.' || k == 'z') continue;
+      if (stairCell(c, r)) continue;   // (the gallery's stair: its small things moved off)
       const ivec2 at = cellXZ(f, c, r);
       if (!key.empty() && k == key[0] && keyC < 0) { keyC = c; keyR = r; }
       if (k == 'u') { put(at.x, F + 1, at.y, B(rug, "sv_rug_red"), 0); continue; }
@@ -450,7 +527,10 @@ struct Maker {
         std::string pk = J(T, "wall").value(std::string(1, k), std::string());
         if (pk == "lamp") pk = lamp; else if (pk == "banner") pk = banner;
         const int w = wallBeside(f, at);
-        if (!pk.empty() && w >= 0) put(at.x, (k == 'm' || k == 'B' || k == 'i') ? F + 3 : F + 2, at.y, B(pk, "sv_wall_lantern"), (u8)w);
+        int y = (k == 'm' || k == 'B' || k == 'i') ? F + 3 : F + 2;
+        if (gal && r < galRows && y == F + 3) { if (k == 'm') y = F + 2; else pk.clear(); }   // (under the deck: a lamp lower, no banner)
+        if (stairCell(c, r)) pk.clear();
+        if (!pk.empty() && w >= 0) put(at.x, y, at.y, B(pk, "sv_wall_lantern"), (u8)w);
       }
       const char q = ch(cl, c, r);
       if (q == '*') {
@@ -473,10 +553,13 @@ struct Maker {
       if (wk != '.' || fk == 'D' || fk == 'H' || fk == 'Y' || fk == 'G' || fk == 'K' || fk == 'z' || fk == 'P') continue;
       const ivec2 wc = at + D2(w);
       if (isPost(wc.x, wc.y)) continue;   // (not through a post)
+      if (stairCell(c, r)) continue;
       put(wc.x, F + 2, wc.y, window, 0);
-      if (H >= 5) put(wc.x, F + 3, wc.y, window, 0);
+      if (H >= 5 && !(gal && r < galRows)) put(wc.x, F + 3, wc.y, window, 0);
+      if (gal) put(wc.x, F + 5, wc.y, window, 0);   // (the gallery's, a floor up)
       wins.insert({wc.x, wc.y});
     }
+    if (gal) gallery(b, rm, f, galRows, stairC, H, GJ);
     // the roof's way: its ridge along its longer way (or the way that leaves an odd span to slope)
     const int W = b.x1 - b.x0 + 1, Dd = b.z1 - b.z0 + 1;
     bool ridgeX = W >= Dd;              // the ridge runs along x: the slopes fall to -z and +z
@@ -484,7 +567,7 @@ struct Maker {
     if (!ridgeX && W % 2 == 0) ridgeX = true;
     // the small things (data/space/interiors.json): its tables' things, its shelves, its corners, its beams', its walls'
     dress(b, rm, f, bi, start, beamAt, ridgeX);
-    wins.clear();
+    wins.clear(); reserved.clear();
     // the roof: low-poly roof cells over it
     const BlockId roof = B(J(J(J(T, "roofs"), cs("roof", "red").c_str()), "block").get<std::string>(), "settle_roof_red");
     const int pitch = std::clamp(C.value("pitch", 1), 1, 2);
