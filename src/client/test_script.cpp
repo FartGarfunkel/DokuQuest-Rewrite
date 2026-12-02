@@ -54,6 +54,7 @@
 #include "world/rug.h"
 #include "sim/magic.h"
 #include "client/test_script.h"
+#include "sim/way_net.h"
 #include "ui/world_screens.h"
 #include "sim/fabricator.h"
 #include "assets/prop_lowpoly.h"
@@ -105,6 +106,7 @@ Entity* dropItem(Level& lv, int realm, ItemStack s, vec3 pos, bool scatter, floa
 
 std::unique_ptr<Screen> makeGuideScreen(const std::string& item);
 bool stationTestStep(App& a, const json& st, const std::string& op, void (*result)(bool, const std::string&));   // client/test_station_steps.cpp
+bool travellerTestStep(App& a, const json& st, const std::string& op, void (*result)(bool, const std::string&));   // client/test_traveller_steps.cpp
 void primeFormidi(Level& lv, World& w, int x, int y, int z, const std::string& key);   // sim/wither_storm.cpp
 
 namespace {
@@ -623,6 +625,14 @@ void runStep(App& a, const json& st1) {
   } else if (op == "tpship" && p && s) {   // aboard your ship, by its pad
     const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
     p->realm = REALM_SHIP; p->pos = L.stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); p->vel = vec3(0); p->hasFallStart = false;
+  } else if (op == "viewDocked" && p && s) {   // viewDocked{dx, dy, dz}: stand that far (blocks, the ship's own axes) off the docked ship's middle, looking at it
+    ShipAssembly A; vec3 mid, eye;
+    if (!shipAssemblyOf(*s->level, A) || A.spine.empty()) { result(false, "a docked ship to look at"); return; }
+    const float zm = (float)(A.spine.front().z + A.spine.back().z + A.spine.back().def->length) * 0.5f;
+    if (!handHullToWorld(*s->level, vec3(0, 1.5f, zm), mid) || !handHullToWorld(*s->level, vec3(st.value("dx", 14.f), 1.5f + st.value("dy", 4.f), zm + st.value("dz", 10.f)), eye)) { result(false, "the ship docked"); return; }
+    p->pos = eye - vec3(0, p->eye, 0); p->prevPos = p->pos; p->vel = vec3(0);
+    const vec3 look = glm::normalize(mid - eye);
+    p->pitch = std::asin(std::clamp(look.y, -1.f, 1.f)); p->yaw = std::atan2(-look.x, -look.z);
   } else if (op == "aimSnap" && p && s) {   // aimSnap{i, dist}: stand dist blocks off the i'th lit place of the hands-on builder (sim/ship_build_hands.h) and look at it
     const auto S = handSnaps(*s->level, *p);
     const int k = st.value("i", 0) < 0 ? (int)S.size() + st.value("i", 0) : st.value("i", 0);   // (-1: the last)
@@ -685,6 +695,12 @@ void runStep(App& a, const json& st1) {
       result(ok, "fitted the " + mod + (k >= 0 && k < (int)snaps.size() ? " on " + snaps[(size_t)k].label : std::string()) + (why.empty() ? std::string() : ": " + why));
     }
     if (st.contains("remove")) { why.clear(); const bool ok = shipBuilderRemove(lv, *p, st.value("spine", false), st.value("remove", 0), &why); result(ok, "took a module off" + (why.empty() ? std::string() : ": " + why)); }
+    if (st.contains("expectPaint") || st.contains("expectPainted")) {   // the ship's paint scheme; how many parts wear their own colour
+      ShipAssembly A; shipAssemblyOf(lv, A);
+      if (st.contains("expectPaint")) result(A.paint == st.value("expectPaint", std::string()), "the ship's paint " + (A.paint.empty() ? std::string("(bare)") : A.paint));
+      int own = 0; for (auto* L : {&A.spine, &A.mounts}) for (const PlacedModule& m : *L) own += m.params.is_object() && m.params.contains("paint");
+      if (st.contains("expectPainted")) result(own == st.value("expectPainted", 0), std::to_string(own) + " parts in their own colour");
+    }
     if (st.contains("expectSpine") || st.contains("expectMounts")) {
       ShipAssembly A; shipAssemblyOf(lv, A);
       if (st.contains("expectSpine")) result((int)A.spine.size() == st.value("expectSpine", 0), "the ship's spine " + std::to_string(A.spine.size()) + " modules");
@@ -800,6 +816,11 @@ void runStep(App& a, const json& st1) {
     d["level"] = st.value("n", 0);
   } else if (op == "expect") {
     if (st.contains("realm") && p) result(p->realm == st.value("realm", 0), "in realm " + std::to_string(st.value("realm", 0)) + " (in " + std::to_string(p->realm) + ")");
+    if (st.contains("wayGates") && s) {   // wayGates: how many waystone gates stand open in the world (sim/way_net.h); "wayPlace": the realm you're in is that place
+      const json& G = s->level->info.data.value("wayGates", json::object());
+      result((int)G.size() == st.value("wayGates", 0), "waystone gates open: " + std::to_string(G.size()) + " (want " + std::to_string(st.value("wayGates", 0)) + ")");
+    }
+    if (st.contains("wayPlace") && s && p) result(wayPlaceOfRealm(*s->level, p->realm) == st.value("wayPlace", std::string()), "at " + wayPlaceOfRealm(*s->level, p->realm) + " (want " + st.value("wayPlace", std::string()) + ")");
     if ((st.contains("feetAbove") || st.contains("feetBelow")) && p) {   // where the player's feet are (global y)
       const float y = p->pos.y, lo = st.value("feetAbove", -1e9f), hi = st.value("feetBelow", 1e9f);
       result(y > lo && y < hi, "feet at " + std::to_string(y) + " (between " + std::to_string(lo) + " and " + std::to_string(hi) + ")");
@@ -1007,6 +1028,10 @@ void runStep(App& a, const json& st1) {
     if (st.contains("invCursor")) {   // the inventory's pad cursor ("slot Cont 3", "recipe 2"...)
       const std::string got = inventoryPadFocus(), want = st["invCursor"].get<std::string>();
       result(got == want || (want.back() == '*' && got.rfind(want.substr(0, want.size() - 1), 0) == 0), "inventory cursor on \"" + want + "\" (on: \"" + got + "\")");
+    }
+    if (st.contains("skin")) {   // the skin worn (settings.skin, the profile being edited) holds this text
+      const std::string want = st.value("skin", std::string());
+      result(a.settings.skin.find(want) != std::string::npos, "wearing a skin \"" + want + "\" (wearing \"" + a.settings.skin + "\")");
     }
     if (st.contains("nav")) {   // the pad's highlight is on an item whose label holds this text
       std::string want = st["nav"].get<std::string>(), got; bool ok = false;
@@ -1435,6 +1460,7 @@ void runStep(App& a, const json& st1) {
   } else if (op == "quit") {
     a.quit = true;
   } else if (stationTestStep(a, st, op, result)) {   // the stations' steps (client/test_station_steps.cpp)
+  } else if (travellerTestStep(a, st, op, result)) {   // travellers' steps (client/test_traveller_steps.cpp)
   } else DQ_WARN("test: unknown step '%s'", op.c_str());
 }
 } // namespace

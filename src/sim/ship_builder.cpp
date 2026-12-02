@@ -1,12 +1,14 @@
 // sim/ship_builder.cpp — see ship_builder.h.
 #include "sim/ship_builder.h"
 #include "sim/starships.h"
+#include "sim/ship_paint.h"
 #include "sim/ship_workshop.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/crafting.h"
 #include "sim/content.h"
 #include "sim/beds.h"
+#include "sim/way_net.h"
 
 #include "common/seeds.h"
 #include "gen/ship_shell.h"
@@ -44,12 +46,13 @@ json shipAssemblyToJson(const ShipAssembly& a) {
   json j = {{"design", a.design}, {"spine", json::array()}, {"mounts", json::array()}};
   for (const PlacedModule& m : a.spine) { json e = {{"module", m.def->key}, {"z", m.z}, {"cut", m.cut}}; if (!ownParams(m).empty()) e["params"] = m.own; j["spine"].push_back(e); }
   for (const PlacedModule& m : a.mounts) { json e = {{"module", m.def->key}, {"on", m.on}, {"face", m.face}, {"cut", m.cut}}; if (!ownParams(m).empty()) e["params"] = m.own; j["mounts"].push_back(e); }
+  if (!a.paint.empty()) j["paint"] = a.paint;
   return j;
 }
 
 bool shipAssemblyFromJson(const json& j, ShipAssembly& out) {
   if (!j.is_object()) return false;
-  out = ShipAssembly{}; out.design = j.value("design", std::string());
+  out = ShipAssembly{}; out.design = j.value("design", std::string()); out.paint = j.value("paint", std::string());
   auto place = [](const json& e, PlacedModule& p) {
     const ShipModuleDef* d = shipModule(e.value("module", std::string()));
     if (!d) return false;
@@ -258,6 +261,7 @@ ItemStack shipPartSalvaged(const std::string& module, u64 wreckSeed) {
 // ---------------------------------------------------------------- laying the change in the ship
 void shipApplyAssembly(Level& lv, const ShipAssembly& from, const ShipAssembly& to) {
   World& w = lv.world(REALM_SHIP);
+  const std::vector<WayStone> ways = wayShipStones(lv);   // (the waystones aboard: kept through the refit, sim/way_net.h)
   const int base = dimBase(DIM_OVERWORLD), D = SHIP_DECK_Y;
   // a spine module in or out: the rows aft of it move aft (or fore) first, fittings and all
   int z0 = 0, dz = 0;
@@ -327,6 +331,7 @@ void shipApplyAssembly(Level& lv, const ShipAssembly& from, const ShipAssembly& 
       lay({c.x, c.y, c.z}, it == B.end() ? nullptr : &it->second);
     }
   }
+  wayAfterShipRefit(lv, ways, z0, dz);   // (each waystone aboard followed to its row's new place, or set down again: sim/way_net.h)
 }
 
 // ---------------------------------------------------------------- the change, made
@@ -382,6 +387,7 @@ bool shipBuilderAct(Level& lv, Player& p, const json& a, std::string* why) {
     return shipBuilderRemove(lv, p, spine, index, why);
   }
   if (op == "make" && a.contains("module") && a["module"].is_string()) return shipPartMake(lv, p, a["module"].get<std::string>(), why);
+  if (op == "paint") return shipPaintAct(lv, p, a, why);   // (the paint rack, a dye on a part: sim/ship_paint.h)
   return no("nothing to do");
 }
 static bool sendBuild(Level& lv, Player& p, json a) { contentAction(lv, p, "shipBuild", a); return true; }

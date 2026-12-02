@@ -1,17 +1,29 @@
 #include "sim/blockinfo.h"
+#include <atomic>
+#include <memory>
+#include <mutex>
 
 namespace dq {
 
-static std::vector<BlockInfo> g_info;
-static KnownBlocks g_kb;
-static size_t g_builtFor = 0;
+// The table is made the first time it's asked for, and again when blocks have been added (a mod's). The world's makers
+// ask on their worker threads, several at once: each table is made once, under a lock, and published whole; one made
+// before stays alive (a worker may still be reading it). Remade in place, two workers rebuilding it together freed it
+// under each other (test_land, test_net: crashes in generation).
+namespace {
+struct Table { std::vector<BlockInfo> info; KnownBlocks kb; size_t builtFor = 0; };
+std::atomic<const Table*> g_table{nullptr};
+std::mutex g_tableMu;
+std::vector<std::unique_ptr<Table>>& allTables() { static auto* v = new std::vector<std::unique_ptr<Table>>(); return *v; }
+}
 
-static void rebuild() {
+static void rebuild(Table& T) {
   const Registry& R = reg();
-  g_info.assign(R.blocks.size(), BlockInfo{});
+  std::vector<BlockInfo>& info = T.info;
+  KnownBlocks& kb = T.kb;
+  info.assign(R.blocks.size(), BlockInfo{});
   for (size_t i = 0; i < R.blocks.size(); i++) {
     const BlockDef& d = R.blocks[i];
-    BlockInfo& b = g_info[i];
+    BlockInfo& b = info[i];
     auto flag = [&](const char* k, u32 f) { if (d.has(k)) b.f |= f; };
     flag("climb", BF::Climb); flag("scaffold", BF::Scaffold); flag("sticky", BF::Sticky); flag("fire", BF::Fire);
     flag("hot", BF::Hot); flag("bouncy", BF::Bouncy); flag("slippery", BF::Slippery); flag("bed", BF::Bed);
@@ -29,20 +41,33 @@ static void rebuild() {
     b.slow = (float)d.num("slow", 1);
     if (d.has("furnace")) b.furnace = d.props["furnace"].is_string() ? d.props["furnace"].get<std::string>() : "furnace";
   }
-  g_kb = KnownBlocks{};
-#define DQ_KB_SET(n) g_kb.n = R.blockId(#n);
+  kb = KnownBlocks{};
+#define DQ_KB_SET(n) kb.n = R.blockId(#n);
   DQ_KNOWN_BLOCKS(DQ_KB_SET)
 #undef DQ_KB_SET
-  g_builtFor = R.blocks.size();
+  T.builtFor = R.blocks.size();
+}
+
+static const Table& table() {
+  const size_t n = reg().blocks.size();
+  const Table* t = g_table.load(std::memory_order_acquire);
+  if (t && t->builtFor == n) return *t;
+  std::lock_guard<std::mutex> l(g_tableMu);
+  t = g_table.load(std::memory_order_acquire);
+  if (t && t->builtFor == n) return *t;   // (another thread made it while this one waited)
+  auto nt = std::make_unique<Table>();
+  rebuild(*nt);
+  t = nt.get();
+  allTables().push_back(std::move(nt));
+  g_table.store(t, std::memory_order_release);
+  return *t;
 }
 
 const BlockInfo& binfo(BlockId id) {
-  if (g_builtFor != reg().blocks.size()) rebuild();
-  return id < g_info.size() ? g_info[id] : g_info[0];
+  static const BlockInfo none{};
+  const Table& t = table();
+  return id < t.info.size() ? t.info[id] : t.info.empty() ? none : t.info[0];
 }
-const KnownBlocks& KB() {
-  if (g_builtFor != reg().blocks.size()) rebuild();
-  return g_kb;
-}
+const KnownBlocks& KB() { return table().kb; }
 
 } // namespace dq

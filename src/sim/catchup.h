@@ -30,6 +30,7 @@ int catchUpPending(Level& lv);
 struct CatchUpStats {
   long chunks = 0, events = 0, hopperMoves = 0, machineSteps = 0;
   double maxTickMs = 0, totalMs = 0;   // the longest any one tick spent catching up, and the total
+  double maxTickCpuMs = 0;             // ... the longest in this thread's own working time (a busy computer's waits left out)
   double maxScanMs = 0;                // the longest once-a-second look at the chunks' stamps
 };
 CatchUpStats& catchUpStats(Level& lv);

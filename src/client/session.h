@@ -31,6 +31,9 @@ public:
   virtual void drawHud(class GameSession& s) {}                          // ImGui HUD
   virtual void afterPlayerMove(class GameSession& s, double dt) {}       // right after the local player moved, before the camera
   virtual void streamAnchors(class GameSession& s, std::vector<StreamAnchor>& a) {}   // more places to keep loaded in the player's realm
+  // draws the realm its frame's camera is in (f.cam.realm), not only the player's: a portal's window into another realm (a
+  // waystone's gate to another world, the ship, a station) draws it too (render/portal_view.cpp)
+  virtual bool anyRealm() const { return false; }
 };
 using RenderLayerFactory = std::function<std::shared_ptr<RenderLayer>(class GameSession&)>;
 void registerRenderLayer(RenderLayerFactory f);

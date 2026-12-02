@@ -6,10 +6,14 @@
 // realm's blocks and things, no chunk of one realm reaches the other, and coming back home brings what changed there.
 //   test_net_realms [--userdir DIR] [--port N]       exit code 0 = everything passed
 #include "core/init.h"
+#include "test_ports.h"
 #include "server/server.h"
 #include "net/client.h"
 #include "net/server_host.h"
 #include "sim/level.h"
+#include "sim/way_net.h"
+#include "sim/portals.h"
+#include "sim/content.h"
 #include <atomic>
 #include <cstdio>
 #include <functional>
@@ -174,12 +178,14 @@ static void probeHost(int realm, ivec3 at) {
 int main(int argc, char** argv) {
   setvbuf(stdout, nullptr, _IOLBF, 0);
   std::string ud = "/tmp/dq-test-net-realms";
-  int port = 25640;
+  int port = -1;   // (--port N, else a block of free ports of this run's own: tools/test_ports.h)
   for (int i = 1; i < argc; i++) {
     std::string a = argv[i];
     if (a == "--userdir" && i + 1 < argc) ud = argv[++i];
     else if (a == "--port" && i + 1 < argc) port = std::atoi(argv[++i]);
   }
+  if (port < 0) port = dq_test::freePortBlock(1, 25640);
+  printf("(ports from %d)\n", port);
   chunkKeys();
 
   std::error_code ec;
@@ -286,6 +292,73 @@ int main(int argc, char** argv) {
   check(pump(40, [&] { return A.me->realm == REALM_MAIN && A.blockIn(REALM_MAIN, cell) == diamond; }), "back in the main world, Alice sees what the host changed there while she was away");
   check(pump(30, [&] { return A.marker("main0") != nullptr; }), "and the thing the host left there");
   check(!A.marker("r1000"), "realm 1000's thing went when she left it");
+
+  // ---- a waystone's gate (sim/way_net.h): Bob, a guest in the main world, opens the gate of a stone by him onto a stone
+  // in the first far world where Alice now is, sees it open in his own game with the far side's land and stone sent to
+  // him, walks through, and is there with her ----
+  {
+    teleport("Alice", 32, at + vec3(6, 0, 0));
+    teleport("Bob", REALM_MAIN, at);
+    serverIdle(20);
+    check(pump(40, [&] { return A.me->realm == 32 && B.me->realm == REALM_MAIN && B.loadedIn(REALM_MAIN, cell); }), "Alice in the far world, Bob in the main world");
+    const ivec3 hs(ifloor(at.x) - 3, Y, ifloor(at.z)), fs(ifloor(at.x) + 2, Y, ifloor(at.z) - 3);
+    std::string hid, fid;
+    std::atomic<int> placed{0};
+    auto stone = [&](int realm, ivec3 at3, std::string* id) {
+      onServer([=, &placed](Level& lv) {
+        World& w = lv.world(realm);
+        if (!w.isLoaded(at3.x, at3.y, at3.z)) return false;
+        for (int dz = -4; dz <= 4; dz++) for (int dx = -4; dx <= 4; dx++) w.setBlock(at3.x + dx, at3.y - 1, at3.z + dz, reg().blockId("stone"), 0, SetFlags::Urgent);
+        w.setBlock(at3.x, at3.y, at3.z, reg().blockId("waystone"), 0, SetFlags::Urgent);
+        w.setBlock(at3.x, at3.y + 1, at3.z, reg().blockId("waystone_upper"), 0, SetFlags::Urgent);
+        WayStone s; s.id = wayStoneId(realm, at3); s.realm = realm; s.pos = at3; s.facing = 0; s.place = wayPlaceOfRealm(lv, realm); s.kind = "built";
+        s.name = realm == REALM_MAIN ? "Home Stone" : "Far Stone";
+        wayFitGate(w, s);
+        wayRegister(lv, s);
+        placed++;
+        return true;
+      });
+      *id = wayStoneId(realm, at3);
+    };
+    stone(REALM_MAIN, hs, &hid);
+    stone(32, fs, &fid);
+    serverIdle(30);
+    check(placed == 2, "the host sets a waystone down by each of them");
+    // Bob stands by the home stone and touches its holo: his game asks the host
+    B.me->pos = vec3(hs) + vec3(0.5f, 0, 2.2f);
+    pump(1.0, [] { return false; });
+    wayOpenOrSend(*B.lv, *B.me, hid, fid);
+    check(pump(30, [&] { const json& G = B.lv->info.data.value("wayGates", json::object()); return G.contains(hid) && G[hid].value("b", std::string()) == fid; }),
+          "Bob's ask reaches the host: the gate opens, and its record comes back to his game");
+    PortalSystem* ps = portalSystem(*B.lv);
+    const PortalWindow* win = nullptr;
+    check(pump(10, [&] { win = nullptr; if (ps) for (auto& w : ps->windows(REALM_MAIN)) if (w.key == "rift:way:" + hid + ">") win = &w; return win != nullptr; }),
+          "in his game a true portal stands beside the home stone");
+    if (win && ps) {
+      const PortalWindow w0 = *win;
+      const PortalDest d = ps->dest(w0);
+      // the far side as his game draws it: the host sends him the land round the far gate (its stone in it)
+      const ivec3 farCell(ifloor(d.c.x), ifloor(d.y0), ifloor(d.c.z));
+      check(d.linked && d.realm == 32, "it looks out of the far world");
+      check(pump(40, [&] { B.lv->world(32).stream({{vec3(d.c), 2, false}}, 4); return B.blockIn(32, fs) == reg().blockId("waystone"); }),
+            "the host sends Bob the far side's land round its gate, the far stone in it, while he stands by the window");
+      check(pump(20, [&] { B.lv->world(32).stream({{vec3(d.c), 2, false}}, 4); return ps->dest(w0).ready && B.loadedIn(32, farCell); }), "the window is live in his game");
+      // and walks through
+      const vec3 n = w0.n;
+      B.me->flying = false;
+      B.me->pos = vec3(w0.c.x, (float)w0.y0, w0.c.z) + n * 1.2f; ps->track(*B.me, 0.5, true); ps->track(*B.me, 0.5, true);
+      B.me->pos = vec3(w0.c.x, (float)w0.y0, w0.c.z) - n * 0.3f;
+      const bool crossed = ps->track(*B.me, 0.05, true);
+      check(crossed && B.me->realm == 32, "Bob walks through: in the far world in his game");
+      std::atomic<int> hostRealm{-1};
+      check(pump(30, [&] {
+        onServer([&](Level& lv) { for (Player* q : levelPlayers(lv, true)) if (q->name == "Bob") hostRealm = q->realm; return true; });
+        serverIdle(2);
+        return hostRealm == 32;
+      }), "the host has him in the far world too");
+      check(pump(30, [&] { return B.ghostPlayer("Alice") != nullptr && A.ghostPlayer("Bob") != nullptr; }), "and there Bob and Alice see each other");
+    }
+  }
 
   { auto st = srv.status(); printf("(the server ran at %.0f ticks/s, %.1f ms a tick)\n", st.tps, st.mspt); }
   for (Client* c : {&A, &B}) { if (c->nc) c->nc->close(); c->lv.reset(); }

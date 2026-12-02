@@ -6,8 +6,10 @@
 //   waste_unit     a cistern box against the wall, the bowl on its pedestal, its seat and raised lid, a grab rail, a flush
 //                  plate and a small amber lamp (sit on it)
 //   living_wall    a trough on short legs, a timber trellis up the wall hung with leaves, a grow lamp bar over it
-//   cargo_rack     a steel frame round two tall canisters banded in the cargo colours, a manifold of pipes over them, a
-//                  readout box (aboard it holds a page of the ship's hold, sim/ship_hold.h)
+//   cargo_rack     a steel cargo cabinet under a frame: its two doors banded in the cargo colours (behind them a page of
+//                  the ship's hold on three shelves, sim/ship_hold.h, opened by hand where it stands as a kit locker is), two
+//                  canisters banded in the cargo colours standing in the frame over it, piped to a manifold at the back,
+//                  a readout box on the frame's front rail
 //   maint_bench    a heavy steel bench, a shelf under it, a vice at its front corner, a pegboard of tools up the wall, a task
 //                  lamp on its arm (a crafting table)
 //   nutrition_unit a galley cooker: a cabinet, a hob of two lit rings, a dispenser hood with its nozzle and a green screen
@@ -16,6 +18,8 @@
 //   mission_radar  hung on the wall: a framed round screen, its range rings and sweep in green, contacts in amber; live, it
 //                  shows the system map (render/ship_screens_layer.cpp: the sun, the worlds on their orbits, the ship, its course)
 //   mini_portal    a short transit tube: a lit floor ring on a plinth, three posts and a crown ring, glass between them
+//   paint_rack     the build pad's paint rack (sim/ship_paint.h): a frame of shelves, paint drums banded in the schemes'
+//                  colours, a spray hose coiled on its hook, a lit swatch strip
 //   holo_shelf     the build pad's shelf of parts (sim/ship_build_hands.h): a pedestal, three raked holo trays one over
 //                  another, a part's lit outline floating over each
 #include "assets/prop_parts.h"
@@ -85,22 +89,30 @@ void livingWall(Kit& K) {
 }
 
 void cargoRack(Kit& K) {
+  // (its doors are cut from its front under y 0.44 and its shelves laid in behind them, as the kit locker's: assets/
+  // prop_lowpoly.cpp openings(), sim/prop_store.cpp. Nothing else of it stands in front of z 0.3 down there)
   const Mat M(K);
-  for (float x : {-0.44f, 0.44f}) for (float z : {-0.42f, 0.3f}) upright(K, vec3(x, 0.2f, z), vec3(0.035f, 0.7f, 0.035f), 0.01f, M.light);   // the frame's posts
-  for (float y : {-0.46f, 0.86f}) upright(K, vec3(0, y, -0.06f), vec3(0.47f, 0.04f, 0.4f), 0.015f, M.dark);   // its foot and head plates
-  const int bands[2] = {M.ochre, M.teal};
-  for (int i = 0; i < 2; i++) {   // two tall canisters, banded
-    const float x = i ? 0.2f : -0.2f;
-    K.shaft(vec3(x, -0.42f, -0.08f), vec3(x, 0.72f, -0.08f), 0.17f, 0.17f, M.light, 10);
-    K.shaft(vec3(x, 0.72f, -0.08f), vec3(x, 0.8f, -0.08f), 0.17f, 0.08f, M.dark, 10);
-    for (float y : {-0.2f, 0.25f}) K.shaft(vec3(x, y, -0.08f), vec3(x, y + 0.09f, -0.08f), 0.178f, 0.178f, bands[i], 10);
-    K.shaft(vec3(x, 0.8f, -0.08f), vec3(x, 0.8f, -0.36f), 0.035f, 0.035f, M.dark, 6);                // its pipe back to the manifold
+  const int doors = tilePaint(K, "sk_skin_upper_m", FULL, voxRGBA(58, 64, 72));
+  pbox(K, vec3(0, -0.03f, -0.06f), X, Y, Z, vec3(0.46f, 0.47f, 0.4f), M.light, M.dark, doors);          // the cabinet
+  for (float s : {-1.f, 1.f}) {
+    upright(K, vec3(0.06f * s, -0.02f, 0.355f), vec3(0.014f, 0.08f, 0.012f), 0.004f, M.light);        // the doors' handles
+    for (float y : {-0.36f, 0.3f}) upright(K, vec3(0.24f * s, y, 0.345f), vec3(0.17f, 0.03f, 0.004f), 0.f, s < 0 ? M.ochre : M.teal);   // their cargo bands
   }
-  upright(K, vec3(0, 0.8f, -0.38f), vec3(0.4f, 0.04f, 0.04f), 0.01f, M.dark);                       // the manifold along the back
-  upright(K, vec3(0, 0.0f, 0.28f), vec3(0.08f, 0.1f, 0.04f), 0.01f, M.dark);                        // the readout box on the front rail
-  upright(K, vec3(0, 0.03f, 0.322f), vec3(0.05f, 0.04f, 0.004f), 0.f, M.green);
-  upright(K, vec3(0, -0.06f, 0.322f), vec3(0.02f, 0.01f, 0.004f), 0.f, M.amber);
-  upright(K, vec3(0, -0.06f, 0.3f), vec3(0.44f, 0.02f, 0.02f), 0.005f, M.light);                    // the front rail
+  for (float x : {-0.42f, 0.42f}) for (float z : {-0.4f, 0.26f}) upright(K, vec3(x, 0.66f, z), vec3(0.03f, 0.22f, 0.03f), 0.01f, M.light);   // the frame's posts over it
+  upright(K, vec3(0, 0.87f, -0.07f), vec3(0.46f, 0.03f, 0.37f), 0.012f, M.dark);                      // its head plate
+  const int bands[2] = {M.ochre, M.teal};
+  for (int i = 0; i < 2; i++) {   // two canisters standing in the frame, banded
+    const float x = i ? 0.2f : -0.2f;
+    K.shaft(vec3(x, 0.44f, -0.1f), vec3(x, 0.76f, -0.1f), 0.15f, 0.15f, M.light, 10);
+    K.shaft(vec3(x, 0.76f, -0.1f), vec3(x, 0.82f, -0.1f), 0.15f, 0.07f, M.dark, 10);
+    K.shaft(vec3(x, 0.56f, -0.1f), vec3(x, 0.64f, -0.1f), 0.158f, 0.158f, bands[i], 10);
+    K.shaft(vec3(x, 0.82f, -0.1f), vec3(x, 0.82f, -0.36f), 0.03f, 0.03f, M.dark, 6);                   // its pipe back to the manifold
+  }
+  upright(K, vec3(0, 0.82f, -0.38f), vec3(0.4f, 0.035f, 0.035f), 0.01f, M.dark);                      // the manifold along the back
+  upright(K, vec3(0, 0.5f, 0.26f), vec3(0.42f, 0.02f, 0.02f), 0.005f, M.light);                       // the frame's front rail
+  upright(K, vec3(0.3f, 0.58f, 0.26f), vec3(0.07f, 0.06f, 0.03f), 0.01f, M.dark);                     // the readout box on it
+  upright(K, vec3(0.3f, 0.6f, 0.292f), vec3(0.045f, 0.025f, 0.004f), 0.f, M.green);
+  upright(K, vec3(0.3f, 0.55f, 0.292f), vec3(0.02f, 0.008f, 0.004f), 0.f, M.amber);
 }
 
 void maintBench(Kit& K) {
@@ -208,8 +220,30 @@ void holoShelf(Kit& K) {
   upright(K, vec3(0, 0.74f, -0.14f), vec3(0.3f, 0.008f, 0.01f), 0.f, M.amber);
 }
 
+void paintRack(Kit& K) {
+  const Mat M(K);
+  for (float x : {-0.42f, 0.42f}) upright(K, vec3(x, 0.15f, -0.3f), vec3(0.035f, 0.65f, 0.035f), 0.01f, M.light);   // its uprights
+  for (float y : {-0.46f, 0.02f, 0.5f}) upright(K, vec3(0, y, -0.18f), vec3(0.46f, 0.025f, 0.26f), 0.01f, M.dark);  // three shelves
+  const int bands[6] = {M.redc, M.ochre, M.teal, M.redc, M.teal, M.ochre};
+  for (int i = 0; i < 6; i++) {   // paint drums, two shelves of three, each banded in its colour
+    const float x = -0.28f + 0.28f * (float)(i % 3), y = i < 3 ? -0.435f : 0.045f;
+    K.shaft(vec3(x, y, -0.16f), vec3(x, y + 0.3f, -0.16f), 0.11f, 0.11f, M.light, 8);
+    K.shaft(vec3(x, y + 0.1f, -0.16f), vec3(x, y + 0.2f, -0.16f), 0.115f, 0.115f, bands[i], 8);
+    K.shaft(vec3(x, y + 0.3f, -0.16f), vec3(x, y + 0.32f, -0.16f), 0.08f, 0.08f, M.dark, 8);
+  }
+  K.shaft(vec3(0.42f, 0.7f, -0.2f), vec3(0.42f, 0.7f, 0.05f), 0.02f, 0.02f, M.dark, 5);                    // the hose's hook
+  for (int k = 0; k < 6; k++) {   // its coiled hose
+    const float a0 = (float)k / 6.f * 6.2832f, a1 = (float)(k + 1) / 6.f * 6.2832f;
+    K.shaft(vec3(0.42f, 0.55f + std::sin(a0) * 0.12f, -0.05f + std::cos(a0) * 0.12f), vec3(0.42f, 0.55f + std::sin(a1) * 0.12f, -0.05f + std::cos(a1) * 0.12f), 0.018f, 0.018f, M.twill, 4);
+  }
+  const int sw[4] = {M.red, M.amber, M.azure, M.green};
+  for (int i = 0; i < 4; i++) upright(K, vec3(-0.27f + 0.18f * (float)i, 0.62f, 0.09f), vec3(0.07f, 0.05f, 0.006f), 0.f, sw[i]);   // a lit swatch strip
+  upright(K, vec3(0, 0.62f, 0.075f), vec3(0.4f, 0.075f, 0.01f), 0.005f, M.dark);
+}
+
 } // namespace
 
+void paintRackP(Kit& K) { paintRack(K); }
 void holoShelfP(Kit& K) { holoShelf(K); }
 // the mission radar's screen: the system map (kind 3) over its round screen's face
 const std::vector<dq::PropScreen>& radarScreens() {

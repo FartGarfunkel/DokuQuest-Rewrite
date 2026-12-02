@@ -476,7 +476,7 @@ private:
       status(saveSkinPng(p, img) ? "Exported " + p.string() : "Could not export");
     }
     if (ImGui::BeginPopup("import##ske")) {
-      if (ImGui::Button(picker.busy() ? "Choosing..." : "Choose a PNG file...")) { picker.open("Import a skin (64x64 or 64x32 PNG)", "png"); ImGui::CloseCurrentPopup(); }
+      if (ImGui::Button(picker.busy() ? "Choosing..." : "Choose a PNG file...")) { picker.open("Import a skin (64x64 or 64x32 PNG)", "png", "", FilePreview::Skin); ImGui::CloseCurrentPopup(); }
       ImGui::TextDisabled("or drop a skin .png on the window");
       ImGui::Separator();
       ImGui::TextDisabled("Your skins folder:");

@@ -48,6 +48,7 @@ struct PortalWindow {
   float w = 0, h = 0;           // rift size
   bool walk = true;             // can be walked through
   bool torn = false;            // ragged edge (rifts)
+  bool round = false;           // an oval opening with a clean edge (a waystone's gate: sim/way_net.h)
   vec3 rim{1.0f, 0.45f, 0.12f}; // glow colour at the edge of the window
   std::string dye;              // a dyed (tuned) portal's colour ("" = its own): it links only to a portal of that colour
   std::string key;              // "realm:x,y,z" for block portals, "rift:<id>" for virtual ones
@@ -86,6 +87,7 @@ struct VirtualPortal {
   glm::dvec3 destBottom{0};
   float destYaw = 0;
   bool walk = true, torn = true;
+  bool round = false;           // an oval with a clean edge (a waystone's gate), not a tear
   vec3 rim{0.75f, 0.3f, 1.0f};
 };
 
@@ -188,7 +190,7 @@ private:
   bool onItemUse(const json& args);
   Player* playerNamed(const std::string& n);
   void prelink(const PortalWindow& w, const Pending& p);
-  void swap(Entity& e, const PortalWindow& w, const PortalDest& d, bool mirror);
+  void swap(Entity& e, const PortalWindow& w, const PortalDest& d, bool mirror, const glm::dvec3* cameFrom = nullptr);
   void ensureEndPlatform(World& w);
   // twins: a portal made for another is rebuilt where it stands to that one's size, so each window shows the other's
   // whole opening (a smaller twin let you see into the ground round it). Queued by dest(), done in tick().

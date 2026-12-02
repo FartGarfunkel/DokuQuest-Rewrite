@@ -486,7 +486,7 @@ void PortalSystem::rebuild(int realm, RealmIdx& r) {
     PortalWindow w;
     w.kind = PortalKind::Rift; w.realm = realm; w.axis = 3;
     w.n = vec3(std::sin(v.yaw), 0, std::cos(v.yaw)); w.along = vec3(std::cos(v.yaw), 0, -std::sin(v.yaw));
-    w.w = v.w; w.h = v.h; w.walk = v.walk; w.torn = v.torn; w.rim = v.rim;
+    w.w = v.w; w.h = v.h; w.walk = v.walk; w.torn = v.torn; w.round = v.round; w.rim = v.rim;
     w.c = v.bottom + glm::dvec3(0, v.h * 0.5, 0); w.y0 = v.bottom.y;
     w.lo = ivec3(glm::floor(w.c - glm::dvec3(v.w * 0.5 + 0.5, v.h * 0.5, v.w * 0.5 + 0.5)));
     w.hi = ivec3(glm::floor(w.c + glm::dvec3(v.w * 0.5 + 0.5, v.h * 0.5, v.w * 0.5 + 0.5)));
@@ -699,15 +699,17 @@ bool insideWindow(const PortalWindow& w, glm::dvec3 p) {
   if (w.axis == 2) return p.x > w.lo.x && p.x < w.hi.x + 1 && p.z > w.lo.z && p.z < w.hi.z + 1;
   if (w.axis == 3) {
     double lat = w.along.x * (p.x - w.c.x) + w.along.z * (p.z - w.c.z);
-    return std::abs(lat) < w.w * 0.5 && p.y > w.y0 - 0.5 && p.y < w.y0 + w.h;
+    return std::abs(lat) < w.w * 0.5 && p.y > w.y0 - 0.8 && p.y < w.y0 + w.h;   // (feet a little under its foot: on a slope's land)
   }
   double a = w.axis ? p.z : p.x, lo = w.axis ? w.lo.z : w.lo.x, hi = (w.axis ? w.hi.z : w.hi.x) + 1;
   return p.y + 0.3 >= w.lo.y && p.y < w.hi.y + 1 && a > lo - 0.1 && a < hi + 0.1;
 }
 } // namespace
 
-void PortalSystem::swap(Entity& e, const PortalWindow& w, const PortalDest& d, bool mirror) {
-  PortalXform x = portalXform(w, d, glm::dvec3(e.pos));
+void PortalSystem::swap(Entity& e, const PortalWindow& w, const PortalDest& d, bool mirror, const glm::dvec3* cameFrom) {
+  // (a tear or a gate has no back: the way through is the way its window looked from the side you came from, not from
+  // where the step left you, past its plane)
+  PortalXform x = portalXform(w, d, cameFrom ? *cameFrom : glm::dvec3(e.pos));
   // the creature you ride, and whoever rides with you, come along
   std::vector<Entity*> group{&e};
   if (e.riding) if (Entity* m = lv.entity(e.riding)) group.push_back(m);
@@ -780,7 +782,8 @@ bool PortalSystem::track(Entity& e, double dt, bool fromClient) {
       PortalDest d = dest(w);
       if (!d.ready) continue;
       PortalWindow wc = w;   // swap() may rebuild the window list
-      swap(e, wc, d, false);
+      const glm::dvec3 came(from);
+      swap(e, wc, d, false, wc.round ? &came : nullptr);   // (a waystone's gate: out of the far one's front, as its window shows)
       return true;
     }
   }

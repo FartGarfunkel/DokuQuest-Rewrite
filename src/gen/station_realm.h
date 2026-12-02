@@ -52,6 +52,9 @@ inline std::vector<StationBox> stationRoomBoxes() {
 // floor behind it, where you step out beside your ship (and beam back aboard), the ship workshop's terminal three to its left
 constexpr int STATION_BUILD_PAD = 2;
 constexpr int STATION_PAD_X = -20, STATION_PAD_Z = 19;
+// the station's waystone (sim/way_net.h): on the concourse's floor before the window onto the core, its front toward the
+// hangar (the block's quarter turn 2), its gate opening on its right as you face it
+constexpr int ST_WAYSTONE_X = -3, ST_WAYSTONE_Z = 42, ST_WAYSTONE_FACING = 2;
 inline vec3 stationStand() { return vec3(STATION_PAD_X + 0.5f, (float)STATION_DECK_Y, STATION_PAD_Z + 1.5f); }   // (band-local)
 // the stalls and the rooms' keepers (sim/station_folk.cpp puts a keeper at each): what it is ("depot", "shipyard", "suit",
 // "blueprints", "tools", "terminal", "jobs", "tech", "goods", "med", "workshop", "lounge"), where its keeper stands (band-local,

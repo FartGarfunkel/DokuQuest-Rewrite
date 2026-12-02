@@ -824,7 +824,7 @@ void CharacterLayer::drawOpaque(GameSession& s, const FrameCtx& f) {
   std::vector<Dial> dials; g_dials = &dials;
   for (auto& up : s.level->entities()) {
     Entity* e = up.get();
-    if (!e || e->removed || e->type != "player" || e->realm != s.player->realm) continue;
+    if (!e || e->removed || e->type != "player" || e->realm != f.cam.realm) continue;   // (the player's realm, or a portal window's)
     Player* p = dynamic_cast<Player*>(e);
     if (!p) continue;
     if (p->dead) {   // dead: their body lies there limp (sim/corpse.h, drawn by render/ragdoll_layer.cpp), not this one

@@ -693,6 +693,31 @@ int main(int argc, char** argv) {
     }
     ShipAssembly a, b; starshipAssembly("hauler", 42, a); starshipAssembly("hauler", 42, b);
     check(shipAssemblyToJson(a) == shipAssemblyToJson(b), "the same family and seed, the same ship");
+    // their paint (sim/ship_paint.h): each family's ships in its own schemes, the plates coated, the stripe and the lights
+    // the scheme's; the scout bare; a part's own colour on its plates only; the record keeps it all
+    std::set<std::string> schemes; int coated = 0, striped = 0, lit = 0;
+    for (const std::string& f : fams) for (u64 seed = 1; seed <= 6; seed++) {
+      ShipAssembly A; if (!starshipAssembly(f, seed * 7919u, A)) continue;
+      schemes.insert(A.paint);
+      auto H = buildHull(A); size_t plates = 0, painted = 0; std::set<u32> cols;
+      for (const Quad& q : H->quads) {
+        if (matGlows(q.mat)) { lit += q.paint != 0; continue; }
+        if (!matPlate(q.mat)) continue;
+        plates++; if (q.paint) { painted++; cols.insert(q.paint); }
+      }
+      coated += plates > 0 && painted * 2 > plates;
+      striped += cols.size() >= 2;
+    }
+    check(schemes.size() >= 12 && !schemes.count(""), "the starship families wear their own schemes (" + std::to_string(schemes.size()) + " seen over 48 ships)");
+    check(coated == 48 && striped == 48 && lit > 0, "their plates coated, a second colour or stripe on each, their trim lights the scheme's (" + std::to_string(coated) + ", " + std::to_string(striped) + ", " + std::to_string(lit) + ")");
+    ShipAssembly S0; shipAssembly("scout", 0, S0);
+    size_t bare = 0; for (const Quad& q : buildHull(S0)->quads) bare += q.paint != 0;
+    check(S0.paint.empty() && bare == 0, "the scout keeps its gunmetal (" + std::to_string(bare) + " painted)");
+    ShipAssembly S1 = S0; S1.paint = "red_white"; S1.mounts[0].params["paint"] = "416EB4"; S1.mounts[0].own = json{{"paint", "416EB4"}};
+    ShipAssembly S2; const bool back = shipAssemblyFromJson(shipAssemblyToJson(S1), S2);
+    check(back && S2.paint == "red_white" && S2.mounts[0].params.value("paint", std::string()) == "416EB4", "a repainted ship's record keeps its scheme and a part's own colour");
+    size_t blue = 0; for (const Quad& q : buildHull(S1)->quads) blue += (q.paint & 0xFFFFFFu) == ((0xB4u << 16) | (0x6Eu << 8) | 0x41u);
+    check(blue > 10, "a part painted with a dye wears that colour (" + std::to_string(blue) + " planes)");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

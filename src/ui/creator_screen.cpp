@@ -536,7 +536,7 @@ private:
         sexRow();
         heading("Your own skin");
         toggle("Wear your own skin", L.own, "Yes: under the 3D look", "No: the made body");
-        if (action("Import a skin picture...", picker.busy() ? "Choosing..." : "A: choose")) picker.open("Your own skin under the character (64x32 or 64x64 PNG)", "png");
+        if (action("Import a skin picture...", picker.busy() ? "Choosing..." : "A: choose")) picker.open("Your own skin under the character (64x32 or 64x64 PNG)", "png", "", FilePreview::Skin);
         toggle("Model", L.model3d, "3D character", "Classic flat skin");
         {
           auto list = listCharacters();

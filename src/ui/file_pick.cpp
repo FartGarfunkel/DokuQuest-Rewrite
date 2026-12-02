@@ -89,11 +89,15 @@ int SDLCALL dropWatch(void*, SDL_Event* e) {
 }
 }
 
-void FilePicker::open(const std::string& title, const std::string& ext, const std::string& startDir) {
+namespace { InGameFilePicker& inGame() { static InGameFilePicker f; return f; } }
+void setInGameFilePicker(InGameFilePicker f) { inGame() = std::move(f); }
+
+void FilePicker::open(const std::string& title, const std::string& ext, const std::string& startDir, FilePreview preview) {
   if (busy()) return;
   err.clear();
   st = std::make_shared<State>();
   auto s = st;
+  if (inGame()) { inGame()(title, ext, startDir, preview, [s](const std::string& path) { if (s->done) return; s->path = path; s->done = true; }); return; }
   std::thread([s, title, ext, startDir] { pickBlocking(title, ext, startDir, s->path, s->err); s->done = true; }).detach();
 }
 bool FilePicker::busy() const { return st && !st->done; }

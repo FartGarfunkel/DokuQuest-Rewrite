@@ -494,30 +494,31 @@
   {
    "secs": 12,
    "do": "cmd",
-   "text": "/gamemode survival"
-  },
-  {
-   "do": "cmd",
    "text": "/trail enter"
   },
   {
-   "secs": 4.5,
+   "secs": 1.6,
    "do": "cmd",
-   "text": "/trail face 14 5"
+   "text": "/trail face"
   },
   {
-   "wait": 30,
+   "secs": 2.5,
+   "do": "cmd",
+   "text": "/trail face 22 3"
+  },
+  {
+   "wait": 20,
    "secs": 1,
    "do": "shot",
    "path": "guardian_midfight_v3.png"
   },
   {
-   "secs": 3,
+   "secs": 4,
    "do": "cmd",
-   "text": "/trail face 12 4"
+   "text": "/trail face 18 5"
   },
   {
-   "wait": 10,
+   "wait": 20,
    "do": "shot",
    "path": "guardian_midfight2_v3.png"
   }

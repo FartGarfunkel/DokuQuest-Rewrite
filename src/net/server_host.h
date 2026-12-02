@@ -11,6 +11,7 @@
 #include "net/portmap.h"
 #include "sim/level.h"
 #include "sim/player.h"
+#include "sim/traveller.h"
 #include <unordered_map>
 #include <unordered_set>
 #include <set>
@@ -104,6 +105,9 @@ public:
     std::vector<std::pair<std::string, json>> fxOut;
     NetClock clock;        // their game's clock against ours (the times on their ME)
     double lastCt = -1;    // the newest ME's time taken in (an older one coming late moves nothing)
+    bool traveller = false;              // came as a traveller (sim/traveller.h): their game keeps what they brought
+    TravelMask tvMask = TravelMask::Off; // ... the parts this world let them bring
+    json kept;                           // the world's own character of theirs, set aside while they travel here
   };
 
 private:
@@ -149,6 +153,7 @@ private:
   void peerLeft(Peer& p, bool quiet = false);
   void applyMe(Peer& p, const json& m);
   void applySave(Peer& p, const json& m);
+  json recordToKeep(Peer& p);
   void applyBlocks(Peer& p, const json& m);
   void applyBlockEntity(Peer& p, const json& m);
   void hostChat(Peer& p, const std::string& text);

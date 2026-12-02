@@ -21,10 +21,13 @@ COIN_UNITS = money.UNITS_PER_COIN   # the reference's units to one of our gold c
 
 # the corvette wreck's functional parts by kind (its list of 36: cockpits 2, habs 5, wings 6, thrusters 7, generators 3,
 # turrets 3, decor 1, landing gear 2, airlocks 2, shields 4, the tractor beam 1), as our module kinds
-FUNCTIONAL = {'cockpit': 2, 'hab': 5, 'wing': 6, 'thrusters': 7, 'generator': 3, 'turret': 3, 'decoration': 1, 'legs': 2,
-              'lift': 2, 'shield': 4, 'hopper': 1}
-# its cosmetic parts (78: wings 9, structural styles 37, decor 13, connectors 19): our wings, our dressing, our lights
-COSMETIC = {'wing': 9, 'decoration': 50, 'light': 19}
+# (its wings our wings, side boosters and fin thrusters; its thrusters our rear engines and thruster stacks; its airlocks
+# ours and the belly lift; its tractor beam ours)
+FUNCTIONAL = {'cockpit': 2, 'hab': 5, 'wing': 2, 'booster': 2, 'fin_thruster': 2, 'drive': 4, 'thrusters': 3, 'generator': 3, 'turret': 3,
+              'decoration': 1, 'legs': 2, 'airlock': 1, 'lift': 1, 'shield': 4, 'tractor': 1}
+# its cosmetic parts (78: wings 9, structural styles 37, decor 13, connectors 19): our wings, our hull styles, our decor
+# and our connectors (and now and then a light or a strapped-on cargo pod, our own)
+COSMETIC = {'wing': 9, 'structure': 37, 'decoration': 13, 'connector': 19, 'light': 3, 'cargo_pod': 3}
 
 def coins(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': money.coins_of_units(lo), 'max': money.coins_of_units(hi)}
 def nanites(lo, hi): return {'give': 'item', 'item': 'gold_coin', 'min': money.coins_of_nanites(lo), 'max': money.coins_of_nanites(hi)}

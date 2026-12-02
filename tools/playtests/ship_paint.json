@@ -1,0 +1,223 @@
+{
+ "_comment": "The ship's paint at the station's build pad (sim/ship_paint.h, sim/ship_build_hands.h): the scout docked, its gunmetal; the paint rack by the pad used twice by hand (the next scheme each time: red and white, then white and blue), the ship shot on the pad each time; a yellow dye in hand, its parts lit in the dye's colour, one looked at (its ghost in yellow) and used: painted. Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 7,
+   "fuel": 10,
+   "power": true
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 1000"
+  },
+  {
+   "wait": 20,
+   "do": "travel",
+   "to": "waystation"
+  },
+  {
+   "secs": 14,
+   "do": "expect",
+   "orbit": "waystation"
+  },
+  {
+   "wait": 30,
+   "do": "tpship"
+  },
+  {
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 900,
+   "secs": 15,
+   "do": "expect",
+   "realm": 8
+  },
+  {
+   "do": "cmd",
+   "text": "/gamemode creative"
+  },
+  {
+   "do": "select",
+   "slot": 0
+  },
+  {
+   "do": "give",
+   "item": "bread",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "viewDocked",
+   "dx": -12,
+   "dy": 3,
+   "dz": -10
+  },
+  {
+   "wait": 100,
+   "do": "shot",
+   "path": "paint_0_gunmetal.png"
+  },
+  {
+   "do": "tp",
+   "x": -26.5,
+   "y": 1664,
+   "z": 21.5
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "x": -27,
+   "y": 1664,
+   "z": 19
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "shipBuild",
+   "expectPaint": "red_white"
+  },
+  {
+   "do": "viewDocked",
+   "dx": -12,
+   "dy": 3,
+   "dz": -10
+  },
+  {
+   "wait": 100,
+   "do": "shot",
+   "path": "paint_1_red_white.png"
+  },
+  {
+   "do": "viewDocked",
+   "dx": -12,
+   "dy": 3,
+   "dz": -10
+  },
+  {
+   "wait": 100,
+   "do": "shot",
+   "path": "paint_1b_red_white_aft.png"
+  },
+  {
+   "do": "tp",
+   "x": -26.5,
+   "y": 1664,
+   "z": 21.5
+  },
+  {
+   "wait": 10,
+   "do": "useBlock",
+   "x": -27,
+   "y": 1664,
+   "z": 19
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "shipBuild",
+   "expectPaint": "white_blue"
+  },
+  {
+   "do": "viewDocked",
+   "dx": -12,
+   "dy": 3,
+   "dz": -10
+  },
+  {
+   "wait": 100,
+   "do": "shot",
+   "path": "paint_2_white_blue.png"
+  },
+  {
+   "do": "give",
+   "item": "yellow_dye",
+   "n": 4,
+   "hand": true
+  },
+  {
+   "wait": 10,
+   "do": "aimSnap",
+   "i": 1,
+   "dist": 8
+  },
+  {
+   "wait": 60,
+   "do": "shot",
+   "path": "paint_3_dye_aimed.png"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "shipBuild",
+   "expectPainted": 1
+  },
+  {
+   "do": "give",
+   "item": "bread",
+   "n": 1,
+   "hand": true
+  },
+  {
+   "do": "viewDocked",
+   "dx": -12,
+   "dy": 3,
+   "dz": -10
+  },
+  {
+   "wait": 100,
+   "do": "shot",
+   "path": "paint_4_dyed_part.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

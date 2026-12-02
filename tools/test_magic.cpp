@@ -280,7 +280,15 @@ int main(int argc, char** argv) {
 
   // ---- the journal ----
   Story s = storyOf(*lv, p);
-  check(s.ch.size() == 13 && s.cur == 0 && s.ch[0].t == "A Village at the Edge", "the journal starts at the village");
+  {   // (the fragment trail added the way in among the stars and the Centre: 15 chapters, once 13)
+    std::string missing;
+    for (const char* id : {"village", "iron", "tear", "keepers", "trail", "centre", "depths", "gateway", "realm", "storm", "seal", "end", "deepdark", "dragons"}) {
+      bool f = false; for (auto& c : s.ch) f = f || c.id == id;
+      if (!f) missing += std::string(" ") + id;
+    }
+    check(s.ch.size() == 15 && missing.empty() && s.cur == 0 && s.ch[0].t == "A Village at the Edge",
+          "the journal starts at the village, every chapter there (" + std::to_string(s.ch.size()) + " chapters" + (missing.empty() ? "" : "; missing" + missing) + ")");
+  }
   p.stats["vseen"] = json{{"v1", 1}};
   s = storyOf(*lv, p);
   check(s.cur == 1 && s.ch[0].done, "...and moves on once you find one");

@@ -1,6 +1,6 @@
 // ui/players_screen.cpp — Players & skins (ui.js renderProfiles + creator.js's "Character creator…" button):
-// your character turning in 3D, your name, "Choose skin.png…" (the system file chooser, like the original's
-// file input; a skin dropped on the window works too; 64x64 and legacy 64x32 skins), Default, the arms
+// your character turning in 3D, your name, "Choose skin.png…" (the game's own file chooser, ui/file_browser.h, where the
+// original had a file input: the pad drives it; a skin dropped on the window works too; 64x64 and legacy 64x32 skins), Default, the arms
 // (work it out / classic / slim), a cosmetic cape, the creator and the skin editor, and every skin and character
 // you have, one click to wear. Mouse, keyboard and controller (the right stick turns the model).
 #include "ui/ui.h"
@@ -47,6 +47,7 @@ public:
   std::vector<std::string> skins, chars; float listT = 0;
 
   int who = 0;   // whose profile is open (Player 1..4)
+  bool focusWho = true;   // (its first frame: the highlight on who's tab)
 
   void onOpen(App& a) override {
     // from a split-screen player's own pause menu: their profile; anywhere else: Player 1's
@@ -107,8 +108,12 @@ public:
     for (int i = 0; i < 4; i++) {
       std::string tl = profileLook(a.settings, i).name + "##who" + std::to_string(i);   // (the chosen one is the lit button)
       if (i) flowLine(buttonWidth(tl.c_str(), true), rowMaxX);
+      // (opened by a split-screen player's pad: the highlight starts on their own tab, not Player 1's, where A would
+      // have turned the screen over to Player 1's profile)
+      if (focusWho && i == who && who > 0 && (navVisible() || a.input.usingPad())) { ImGui::SetKeyboardFocusHere(); ImGui::SetNavCursorVisible(true); }
       if (button(tl.c_str(), i == who ? BTN_PRIMARY : BTN_NORMAL, true)) choose(a, i);
     }
+    focusWho = false;
     ImGui::Dummy(ImVec2(1, 6 * z));
     auto editors = [&]() {   // making your look: the creator, painting a skin, painting a cape
       const float maxX = ImGui::GetCursorScreenPos().x + (bk ? pn.width - 4 * z : std::min(560 * z, pn.width - 32 * z));
@@ -163,7 +168,7 @@ public:
     std::string ref = a.settings.skin;
     bool png = !ref.empty() && !startsWith(ref, "creator:");
     label(F_MID, col::muted, ("Skin: " + skinLabel(ref)).c_str(), rw);
-    if (button(picker.busy() ? "Choosing\xE2\x80\xA6##pick" : "Choose skin.png\xE2\x80\xA6##pick", BTN_NORMAL, true, 0, picker.busy())) { msg.clear(); picker.open("Choose a skin (64\xC3\x97" "64 or 64\xC3\x97" "32 PNG)", "png"); }
+    if (button(picker.busy() ? "Choosing\xE2\x80\xA6##pick" : "Choose skin.png\xE2\x80\xA6##pick", BTN_NORMAL, true, 0, picker.busy())) { msg.clear(); picker.open("Choose a skin (64\xC3\x97" "64 or 64\xC3\x97" "32 PNG)", "png", "", FilePreview::Skin); }
     flowLine(buttonWidth("Default##skin", true), rx + rw);   // (stacked when the page is narrow)
     if (button("Default##skin", BTN_GHOST, true, 0, ref.empty())) { wearSkin(a, ""); msg = "The default skin."; }
     // .pf-arms: work it out / classic / slim (a skin's own arms; a character's come from its build)
