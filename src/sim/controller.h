@@ -39,6 +39,7 @@ public:
   int placeMode = 0;             // 0 normal, 1 vertical slabs / upside-down stairs and trapdoors (R)
   float breakCd = 0, useRepeat = 0, bowPull = 0, landT = 0, shakeAmt = 0;
   bool useArmed = false, jumpWas = false, sneakWas = false, fightHold = false;
+  bool helmTip = false;   // (told once how the helm takes sneak in the air)
   bool handsStations = false;   // Options → Hands-on Stations (set each frame by the client): the grindstone, smithing, loom, fletching and
                                   // cartography tables worked in the world (the hands-on stations): use lays what's held on the spot you point at (an empty
                                   // hand takes it back), striking it does the work; sneak + use opens its scene

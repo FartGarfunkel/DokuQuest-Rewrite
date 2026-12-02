@@ -1,5 +1,6 @@
 // net/server_host.cpp — the host side of net.js (Net.host / hostMsg / welcome / peerLeft) and the parts of
 // game/server.js that aren't screens: the player limit, the welcome message, kick, plus ban and op lists.
+#include "sim/ship_fly.h"
 #include <chrono>
 #include <cmath>
 #include <mutex>
@@ -532,6 +533,10 @@ void ServerHost::update(Level& lv, double dt) {
         snaps.emplace(e->id, std::move(sn));
       }
       for (auto& [id, p] : peers) if (p.ready && p.pl && p.enet && !p.lite) sendEntities(p, snaps, all);
+      // the ship's pose while it flies (sim/ship_fly.h), 20 times a second to every guest: aboard, the world outside moves
+      // past the glass; watching, the hull moves (now and then while it's parked)
+      if (json fl = shipFlightNetState(level); !fl.is_null())
+        for (auto& [id, p] : peers) if (p.ready && p.pl && p.enet && !p.lite) send(p.enet, ES, {{"rl", p.pl->realm}, {"l", json::array()}, {"u", 1}, {"fl", fl}}, CH_MOVE, false);
     }
   }
   if ((tEnv += dt) >= SEND_ENV) { tEnv = 0; sendEnv(); }
@@ -568,6 +573,13 @@ void ServerHost::liveAnchors(std::map<int, std::vector<StreamAnchor>>& out) {
     level.world(r);   // (opened here: someone went where nobody had been since the world was opened)
     auto& v = out[r];
     for (auto& [id, p] : peers) if (p.hello && !p.left && p.pl && p.pl->realm == r) v.push_back({p.pl->pos, std::min(p.R, opts.viewDistance) + 1, true});
+  }
+  // a guest aboard the ship while it flies in a world or stands on it (sim/ship_fly.h): that world round the ship, kept
+  // loaded here (its ground under the legs, the land their game draws outside)
+  ShipXform X;
+  if (liveRealms().count(REALM_SHIP) && shipOuterXform(level, X)) {
+    level.world(X.realm);
+    out[X.realm].push_back({vec3(X.p), std::min(opts.viewDistance, 8) + 1, true});
   }
 }
 

@@ -1,0 +1,139 @@
+// sim/ship_cross.cpp — walking between the landed ship and the world it stands in (sim/ship_fly.h shipCrossing). The ship's
+// rooms stay in their own realm; landed, its pose places them in the world. Aboard, the ramp let down from the big doorway
+// is a floor sloping from the sill to the ground; walk down it and on (or off its side, or under the belly) and you're in
+// the world at the same spot, facing the same way, like stepping through a portal. From the world, walking up onto the
+// ramp's foot brings you aboard; the rest of the hull is solid (you're eased back out of its body). The controller runs
+// it after each move, on whichever game moves that player (a guest's own too: the host takes their new realm).
+#include "sim/ship_fly.h"
+#include "sim/ship_builder.h"
+#include "sim/level.h"
+#include "sim/player.h"
+#include "gen/ship_realm.h"
+#include "core/registry.h"
+#include "world/world.h"
+#include "world/dims.h"
+#include "world/land.h"
+#include <algorithm>
+
+namespace dq {
+
+using glm::dvec3;
+
+namespace {
+
+// the ramp in the ship realm (global): the doorway's outer face (x), its span along the hull (z), the sill (deck) and how
+// far out and down it goes; side: which flank (-1 port)
+struct Ramp { bool has = false; int side = -1; double xOut = 0, z0 = 0, z1 = 0, sill = 0, reach = 3.5, drop = 1.95; };
+
+Ramp rampOf(Level& lv, const ShipFootprint& fp) {
+  Ramp r;
+  const ShipLayout& L = shipLayoutOf(lv);
+  if (L.doorways.empty()) return r;
+  const int base = dimBase(DIM_OVERWORLD);
+  int xmin = 1 << 30, xmax = -(1 << 30), zmin = 1 << 30, zmax = -(1 << 30);
+  for (const ivec3& c : L.doorways) { xmin = std::min(xmin, c.x); xmax = std::max(xmax, c.x); zmin = std::min(zmin, c.z); zmax = std::max(zmax, c.z); }
+  r.has = true;
+  r.side = (xmin + xmax + 1) * 0.5 < fp.anchor.x ? -1 : 1;
+  r.xOut = r.side < 0 ? xmin : xmax + 1.0;
+  r.z0 = zmin; r.z1 = zmax + 1.0;
+  r.sill = base + SHIP_DECK_Y;
+  r.drop = std::max(0.5, r.sill - fp.anchor.y);
+  r.reach = std::sqrt(std::max(1.0, 16.0 - r.drop * r.drop));   // (a 4-block ramp from the sill down to the legs' foot)
+  return r;
+}
+
+// how far out along the ramp a point is (0 the sill .. reach the foot), and whether it's over the ramp at all
+bool overRamp(const Ramp& r, dvec3 q, double& u, double margin) {
+  u = (q.x - r.xOut) * r.side;
+  return r.has && u > -0.4 && u < r.reach + margin && q.z > r.z0 - 0.2 && q.z < r.z1 + 0.2;
+}
+
+// standing room in the world there: lifted out of the land if the spot is in it (the ramp's foot on a rise)
+void standClear(World& w, Player& p) {
+  const Registry& R = reg();
+  const int x = (int)std::floor(p.pos.x), z = (int)std::floor(p.pos.z);
+  for (int k = 0; k < 4; k++) {
+    const int y = (int)std::floor(p.pos.y + 0.05f);
+    const BlockId b = w.getBlock(x, y, z);
+    if (!(R.tSolid[b] || landInside(w.getDens(x, y, z)))) break;
+    p.pos.y = (float)(y + 1); p.prevPos.y = p.pos.y;
+  }
+}
+
+}  // namespace
+
+void shipCrossing(Level& lv, Player& p, float dt) {
+  (void)dt;
+  if (p.dead || p.riding || p.sleeping) return;
+  if (p.realm != REALM_SHIP) {
+    const ShipPose& s0 = shipPoseOf(lv);
+    if (s0.realm != p.realm || (s0.mode != FlyMode::Landed && s0.mode != FlyMode::Air)) return;
+  }
+  ShipXform X;
+  if (!shipOuterXform(lv, X)) return;
+  const ShipPose& s = shipPoseOf(lv);
+  const bool landed = s.mode == FlyMode::Landed;
+  const ShipFootprint fp = shipFootprint(lv);
+  const Ramp ramp = rampOf(lv, fp);
+  const double body = ramp.has ? std::fabs(ramp.xOut - fp.anchor.x) : std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x));
+  if (p.realm == REALM_SHIP) {
+    if (!landed) return;   // (in flight the rooms are shut: a spacewalk keeps to the old rules round the hull)
+    const dvec3 q = dvec3(p.pos);
+    double u = 0;
+    const bool onRamp = overRamp(ramp, q, u, 0.2) && u >= 0;
+    if (onRamp) {   // the ramp's floor: from the sill down to the legs' foot
+      const double floorY = ramp.sill - std::clamp(u / ramp.reach, 0.0, 1.0) * ramp.drop;
+      if (q.y < floorY + 0.02 && q.y > floorY - 0.9 && p.vel.y <= 0.01f) {
+        p.pos.y = (float)floorY; p.vel.y = 0; p.onGround = true; p.fallDist = 0; p.hasFallStart = false;
+      }
+    }
+    const dvec3 l = dvec3(p.pos) - fp.anchor;
+    const bool past = (!onRamp && std::fabs(l.x) > body + 0.35) || (onRamp && u > ramp.reach + 0.15) ||
+                      l.z < fp.lo.z - 0.3 || l.z > fp.hi.z + 0.3 || std::fabs(l.x) > std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x)) + 0.5 || l.y < -0.35;
+    if (!past) return;
+    // out into the world, at the same spot, facing the same way
+    const dvec3 to = X.toOuter(dvec3(p.pos));
+    p.realm = X.realm;
+    p.pos = vec3(to); p.prevPos = p.pos;
+    p.vel = vec3(X.dirToOuter(dvec3(p.vel)));
+    p.yaw += s.yaw; p.bodyYaw += s.yaw; p.prevYaw = p.yaw;
+    p.hasFallStart = false; p.fallDist = 0;
+    standClear(lv.world(X.realm), p);
+    return;
+  }
+  // in the world beside it
+  const dvec3 q = X.toShip(dvec3(p.pos));
+  const dvec3 l = q - fp.anchor;
+  if (l.z < fp.lo.z - 0.5 || l.z > fp.hi.z + 0.5 || l.y < -1.0 || l.y > fp.hi.y + 0.5) return;
+  double u = 0;
+  if (landed && overRamp(ramp, q, u, 0.6) && u > 0.2 && l.y > -0.8 && l.y < 2.8) {   // onto the ramp's foot: aboard
+    p.realm = REALM_SHIP;
+    p.pos = vec3(q); p.prevPos = p.pos;
+    p.vel = vec3(X.dirToShip(dvec3(p.vel)));
+    p.yaw -= s.yaw; p.bodyYaw -= s.yaw; p.prevYaw = p.yaw;
+    p.hasFallStart = false; p.fallDist = 0;
+    const double floorY = ramp.sill - std::clamp(u / ramp.reach, 0.0, 1.0) * ramp.drop;
+    if (p.pos.y < floorY) p.pos.y = p.prevPos.y = (float)floorY;
+    return;
+  }
+  // the hull's body is solid from outside: eased back out the nearest way
+  if (std::fabs(l.x) >= body || l.z <= fp.lo.z || l.z >= fp.hi.z || l.y < -0.6) return;
+  const double outX = body - std::fabs(l.x), outF = l.z - fp.lo.z, outB = fp.hi.z - l.z;
+  dvec3 n = q;
+  if (outX <= outF && outX <= outB) n.x = fp.anchor.x + (l.x < 0 ? -1 : 1) * (body + 0.31);
+  else if (outF < outB) n.z = fp.anchor.z + fp.lo.z - 0.31;
+  else n.z = fp.anchor.z + fp.hi.z + 0.31;
+  const dvec3 w = X.toOuter(n);
+  p.pos.x = (float)w.x; p.pos.z = (float)w.z;
+}
+
+bool shipRampTop(Level& lv, vec3& at, float& yaw) {
+  const ShipFootprint fp = shipFootprint(lv);
+  const Ramp r = rampOf(lv, fp);
+  if (!r.has) return false;
+  at = vec3((float)(r.xOut - r.side * 0.6), (float)r.sill, (float)((r.z0 + r.z1) * 0.5));
+  yaw = r.side < 0 ? PI * 0.5f : -PI * 0.5f;   // (+yaw turns toward -x: the port flank)
+  return true;
+}
+
+} // namespace dq
