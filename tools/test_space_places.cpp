@@ -149,13 +149,14 @@ int main(int argc, char** argv) {
       for (auto& [k, c] : yr.items) if (k == Y["rare"]["main"].get<std::string>()) rareOk += c >= 5 && c <= 10;
       rareGeode += !yr.goods.empty(); locator += yr.locator;
       Rock u = r; u.kind = RK_FUEL;
-      for (auto& [k, c] : rockYield(u).items) if (k == Y["fuel"]["fuel"].get<std::string>()) fuelRock += c >= 3 && c <= 5;
+      const double fm = Y["fuel"].value("fuelMul", 1.0) / Y["fuel"].value("fuelUnit", 1.0);   // (3-5 of the reference's, in our fuel's own units: crude's tens, void ice's sevens)
+      for (auto& [k, c] : rockYield(u).items) if (k == Y["fuel"]["fuel"].get<std::string>()) fuelRock += c >= std::max(1L, std::lround(3 * fm)) && c <= std::lround(5 * fm);
     }
     auto near = [&](int got, double want, double tol = 0.02) { return std::fabs(got / (double)n - want) <= tol; };
     check(mainOk == n, "a common rock: 3-5 of its main metal, every time");
     check(near(second, 0.2) && near(fuel, 0.5) && near(geode, 0.2), "its second metal " + f2(second / (double)n) + " (0.2), its fuel " + f2(fuel / (double)n) + " (0.5), a geode " + f2(geode / (double)n) + " (0.2)");
     check(rareOk == n && near(rareGeode, 0.2) && locator < n * 0.02, "a rare rock: 5-10 of its rare metal, a geode " + f2(rareGeode / (double)n) + " (0.2), a locator " + f2(locator / (double)n) + " (0.005)");
-    check(fuelRock == n, "a fuel rock: the reference's ten times its fuel, in cells' tens (3-5 crude)");
+    check(fuelRock == n, "a fuel rock: the reference's ten times its fuel, in our fuel's units (3-5 crude, 4-7 void ice)");
     bool items = true; for (const char* k : {"gold_nugget", "crushed_silver", "crude_lump", "nebulite_shard"}) items &= reg().item(k) != nullptr;
     check(items, "every thing a rock gives is one of ours");
     const float s = rockBeamSeconds(RK_COMMON, 6);

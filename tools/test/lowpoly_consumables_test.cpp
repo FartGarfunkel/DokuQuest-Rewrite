@@ -239,7 +239,7 @@ static void checkEggs(const TileSet& ts) {
     auto spread = [](const std::vector<vec3>& v) { float s = 0; for (size_t i = 0; i < v.size(); i++) for (size_t j = i + 1; j < v.size(); j++) s = std::max(s, glm::length(v[i] - v[j])); return s; };
     tested++;
     const float sp = spread(pc), sm = spread(mc);
-    if (sm > sp * 0.5f && sm > 30) good++; else if (bad.size() < 200) bad += " " + d.key;
+    if (sm > sp * 0.5f && sm > 30) good++; else if (bad.size() < 900) bad += " " + d.key;
   }
   CHECK(tested >= 140 && good >= tested * 95 / 100, "%d of %d spawn eggs show their picture's colours on their face%s", good, tested, bad.c_str());
 }

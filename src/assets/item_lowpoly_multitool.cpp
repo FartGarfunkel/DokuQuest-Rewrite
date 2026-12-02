@@ -12,6 +12,7 @@
 // with its finger grooves. Its key "mt:<seed>:<class>:<mk>" is the stack's (core/tool_parts.h partToolModelKey), so its
 // icon, its shape in hand, on the ground and on a bench are one tool. Laid like the tools in the picture: the barrel up the
 // diagonal (forward in the hand), the grip hanging from the receiver's back half, the screen on top at the back.
+#include <algorithm>
 #include "assets/item_lowpoly.h"
 #include "assets/item_lowpoly_kit.h"
 #include "assets/tileset.h"
@@ -276,13 +277,15 @@ void buildTool(Kit& K, const TileSet& ts, u32 seed, int cls, int mk) {
   for (int i = 0; i < mk; i++) block(K, P(0.46f + i * 0.026f, topU + 0.05f), Fw, Up, Zs, vec3(0.007f, 0.005f, 0.012f), 0.f, Mat{C.glow, C.glow, C.glow});
 }
 
-// a battery: a dark cell with copper ends, a lit band and a light label
-void buildBattery(Kit& K, const TileSet& ts) {
-  g_piece = 77;
-  const Paints C = paints(K, ts, 0, 0);
+// a battery: a dark cell with copper ends, a lit band and a light label; its stronger tiers (data "batteryClass" 1-3:
+// tools/port/items_space.py) in the classes' colours, a little stouter, a second lit band each tier up
+void buildBattery(Kit& K, const TileSet& ts, int cls = 0) {
+  g_piece = 77 + (u32)cls;
+  const Paints C = paints(K, ts, cls, 0);
   const vec3 Y(0, 1, 0);
   cyl(K, vec3(0, -0.3f, 0), vec3(0, 0.26f, 0), 0.16f, 0.16f, C.dark, 10);
   cyl(K, vec3(0, -0.04f, 0), vec3(0, 0.1f, 0), 0.165f, 0.165f, Mat{C.glow, C.glow, C.glow}, 10, false);
+  for (int i = 0; i < cls; i++) cyl(K, vec3(0, 0.14f + 0.05f * i, 0), vec3(0, 0.165f + 0.05f * i, 0), 0.165f, 0.165f, Mat{C.glow, C.glow, C.glow}, 10, false);
   cyl(K, vec3(0, -0.37f, 0), vec3(0, -0.3f, 0), 0.15f, 0.165f, C.copper, 10);
   cyl(K, vec3(0, 0.26f, 0), vec3(0, 0.33f, 0), 0.165f, 0.14f, C.copper, 10);
   cyl(K, vec3(0, 0.33f, 0), vec3(0, 0.41f, 0), 0.06f, 0.06f, C.light, 8);   // its terminal
@@ -367,7 +370,7 @@ bool buildMultitoolItem(const std::string& key, const TileSet& ts, VoxelModel& o
     const ItemDef* d = reg().item(key);
     const std::string k = d ? d->str("spaceModel") : std::string();
     if (k == "multitool") buildTool(K, ts, 0, CLS_C, 1);
-    else if (k == "battery") buildBattery(K, ts);
+    else if (k == "battery") buildBattery(K, ts, std::clamp(d->props.value("batteryClass", 0), 0, 3));
     else if (k == "techmod") buildModule(K, ts, d->str("techModule", "tool"), CLS_C);
     else return false;
   }

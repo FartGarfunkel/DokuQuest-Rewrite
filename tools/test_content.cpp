@@ -112,7 +112,8 @@ static std::vector<std::string> deadEndItems() {
     "packTech",     // (pack tech: fitted in the pack's sockets in the tablet's Tech tab, sim/jetpack.h)
     "garment",      // (clothes are worn in the clothing slots: sim/clothing.h)
     "coilBooster", "starDrive",   // (fitted on the ship's drive core by hand: the jump coil's boosters, sim/ship.cpp; the colour drives, sim/trail.h)
-    "hazardPack"};  // (the space consumables used from the hand: sim/hazard_packs.h)   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
+    "hazardPack",   // (the space consumables used from the hand: sim/hazard_packs.h)
+    "mtBattery"};   // (a multitool battery's tiers: sim/multitool.h batteryChargeOf)   // (the ship's parts are fitted to its burnt-out panels, a suit is worn: sim/ship.cpp, sim/suit.h)
   // what the ship's repairs ask for (data/space/repairs.json "needs": sim/ship.cpp fits them)
   if (auto rj = readJson(dataDir() / "space" / "repairs.json"))
     if (rj->contains("repairs")) for (const json& r : (*rj)["repairs"]) if (r.contains("needs") && r["needs"].is_object()) for (auto& [k, n] : r["needs"].items()) used.insert(k);

@@ -20,6 +20,12 @@ bool fabPowered(Level& lv, const Player& p);     // aboard the ship it runs once
 // registry's recipes)
 std::vector<int> fabRecipes(Level& lv);
 float fabSeconds(const Recipe& r);               // how long a part prints (bigger kits longer)
+// the holo's filter (ui/screen_apps.cpp FAB): what a recipe makes, by kind — "ship" (repair parts, modules, drives),
+// "components", "packs" (the suit's packs, cells and batteries, its modules), "machines" (refiners, benches, tools),
+// "furniture:<theme>" (the space furniture themes: tools/port/items_space_props.py), "other"; and the order they're listed in
+std::string fabCategory(const Recipe& r);
+const std::vector<std::string>& fabCategoryOrder();
+std::string fabCategoryName(const std::string& cat);   // "SHIP", "FURNITURE: STATION", ...
 // the host's: pay from the bag and start printing (false and a word to the player if it can't); take the finished part
 bool fabStart(Level& lv, Player& p, ivec3 at, int recipe);
 bool fabTake(Level& lv, Player& p, ivec3 at);

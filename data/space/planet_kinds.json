@@ -41,6 +41,7 @@
   "starMetal": {"amber": "heliotite_ore", "red": "rubrite_ore", "green": "verdite_ore", "blue": "azurine_ore", "violet": "violite_ore"},
   "starMetalNear": {"amber": "heliotite_ore", "red": "ruby_ore", "green": "emerald_ore", "blue": "sapphire_ore", "violet": "nebulite_ore"},
   "basics": [{"block": "husk_scrub", "on": "surface", "per": 0.35, "cluster": 3}, {"block": "aerium_cluster", "on": "surface", "per": 0.35, "cluster": 3}, {"block": "salt_crust", "on": "surface", "per": 0.35, "cluster": 3}, {"block": "ironstone", "on": "surface", "per": 0.35, "cluster": 2}],
+  "seaBasics": [{"block": "salt_bed", "on": "seabed", "per": 0.5, "cluster": 3}, {"block": "sea_frond_plant", "on": "seabed", "per": 0.8, "cluster": 4}],
   "fuel": {"lush": "crude_shale", "arid": "crude_shale", "frozen": "frost_fuel", "ocean": "crude_shale", "volcanic": "gas_pocket", "toxic": "gas_pocket", "crystal": "frost_fuel", "fungal": "crude_shale", "barren": "frost_fuel", "dead": "frost_fuel", "exotic": "gas_pocket"},
   "deep": [
    {"block": "mithril_ore", "tier": 3, "minDifficulty": 0.0, "chance": 0.5},

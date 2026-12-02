@@ -50,11 +50,17 @@ void multitoolCycleMode(Level& lv, Player& p) {
   sfx(lv, "click", eyeOf(p), 0.5f, 1.4f);
 }
 
-bool multitoolInsertBattery(ItemStack& tool) {
+float batteryChargeOf(const std::string& item) {
+  if (item == "multitool_battery") return batteryCharge();
+  const ItemDef* d = item.empty() ? nullptr : reg().item(item);
+  return d && d->props.contains("mtBattery") && d->props["mtBattery"].is_number() ? d->props["mtBattery"].get<float>() : 0.f;
+}
+
+bool multitoolInsertBattery(ItemStack& tool, float charge) {
   if (!isMultitool(tool)) return false;
   const float have = multitoolCharge(static_cast<const ItemStack&>(tool)), cap = statsOf(tool).chargeMax;
   if (have >= cap - 0.01f) return false;
-  setMultitoolCharge(tool, have + batteryCharge());
+  setMultitoolCharge(tool, std::min(cap, have + (charge < 0 ? batteryCharge() : charge)));
   return true;
 }
 
@@ -64,9 +70,11 @@ bool multitoolSpend(Level& lv, Player& p, float amount) {
   if (p.creative()) return true;
   float have = multitoolCharge(static_cast<const ItemStack&>(h));
   if (have < amount) {   // a battery from the bag goes in by itself
-    Bags b{&p.inv, nullptr};
-    if (b.count("multitool_battery") > 0 && multitoolInsertBattery(h)) {
-      b.remove("multitool_battery", 1);
+    // (the weakest battery carried first: the strong ones kept for when they're wanted)
+    ItemStack* bat = nullptr; float bc = 0;
+    for (ItemStack& s : p.inv) { const float c = s.empty() ? 0.f : batteryChargeOf(s.id); if (c > 0 && (!bat || c < bc)) { bat = &s; bc = c; } }
+    if (bat && multitoolInsertBattery(h, bc)) {
+      bat->n--; if (bat->n <= 0) bat->clear();
       have = multitoolCharge(static_cast<const ItemStack&>(h));
       say(lv, p, "A fresh battery clicks into the multitool", "good");
       sfx(lv, "click", eyeOf(p), 0.7f, 0.8f);
@@ -185,12 +193,12 @@ bool multitoolUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
   const ItemStack& h = p.held();
   // a battery used from the hand: into the multitool in the other hand, else the first in the bag
-  if (!h.empty() && h.id == "multitool_battery") {
+  if (!h.empty() && batteryChargeOf(h.id) > 0) {
     if (lv.isRemote()) return true;
     ItemStack* tool = !p.offhand.empty() && isMultitool(p.offhand[0]) ? &p.offhand[0] : nullptr;
     for (size_t i = 0; !tool && i < p.inv.size(); i++) if (isMultitool(p.inv[i]) && multitoolCharge(static_cast<const ItemStack&>(p.inv[i])) < statsOf(p.inv[i]).chargeMax - 0.01f) tool = &p.inv[i];
     if (!tool) { say(lv, p, "No multitool wants charge"); return true; }
-    if (!multitoolInsertBattery(*tool)) { say(lv, p, "That multitool is fully charged"); return true; }
+    if (!multitoolInsertBattery(*tool, batteryChargeOf(h.id))) { say(lv, p, "That multitool is fully charged"); return true; }
     if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
     say(lv, p, "The battery goes in: " + std::to_string((int)std::lround(multitoolCharge(static_cast<const ItemStack&>(*tool)))) + " charge", "good");
     sfx(lv, "click", eyeOf(p), 0.7f, 0.8f);
