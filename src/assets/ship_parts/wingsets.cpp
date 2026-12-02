@@ -165,6 +165,17 @@ void wingPod(Builder& b, PartCtx& c) {
       const int m = i == cols - 1 ? M_PLATE_C : i % 3 == 1 ? M_PLATE_E : i % 2 ? M_PLATE_B : M_PLATE;
       b.plate1(vec3((xc + hw) * s, ya, side < 0 ? c0 : c1), side < 0 ? AZ : -AZ, AY, X, c1 - c0, yb - ya, m, 0.05f + 0.03f * (float)(i & 1));
     }
+    // the stepped outer side: a raised block over its middle (the pod's widest), chamfered at its ends, plates on it
+    {
+      const float mz0 = z0 + (z1 - z0) * 0.32f, mz1 = z0 + (z1 - z0) * 0.68f, bo = 0.22f, bh = hh - ch * 0.6f;
+      b.cbox(vec3((xc + hw + bo * 0.5f - 0.02f) * s, y, (mz0 + mz1) * 0.5f), AZ, AY, AX * s, vec3((mz1 - mz0) * 0.5f, bh, bo * 0.5f + 0.02f), 0.f, M_MID_B, M_MID, false);
+      const int cols = std::max(1, (int)std::lround(mz1 - mz0));
+      const float cl = (mz1 - mz0) / (float)cols;
+      for (int i = 0; i < cols; i++) {
+        const float c0 = mz0 + cl * (float)i + 0.04f, c1 = c0 + cl - 0.08f;
+        b.plate1(vec3((xc + hw + bo) * s, y - bh + 0.05f, side < 0 ? c0 : c1), side < 0 ? AZ : -AZ, AY, X, c1 - c0, 2 * bh - 0.1f, i & 1 ? M_PLATE_D : M_LIGHT, 0.04f);
+      }
+    }
     // the lit edge down its outer shoulder
     const vec3 en = glm::normalize(vec3(s, 1, 0)), ea = glm::normalize(vec3(-s, 1, 0)) * (ch * 0.22f);
     const vec3 e0((xc + hw - ch * 0.5f) * s, y + hh - ch * 0.5f, z0 + 0.9f), e1((xc + hw - ch * 0.5f) * s, y + hh - ch * 0.5f, z1 - 0.6f);
@@ -206,6 +217,7 @@ void wingDelta(Builder& b, PartCtx& c) {
   // the root's fairing along the hull
   b.cbox(vec3((xr + 0.05f) * s, y, (z0 + z1) * 0.5f + 0.4f), AX, AY, AZ, vec3(0.4f, P.th0 * 0.5f + 0.12f, (z1 - z0) * 0.5f - 0.5f), 0.12f, M_MID_B, M_DARK, true);
   if (b.detail && fh > 0.05f) fin(b, P.at(0.16f, 0.5f) + up * P.h(0.16f), P.at(0.16f, 0.96f) + up * P.h(0.16f), up, fh, 0.06f);
+  if (b.detail && fh > 0.05f) fin(b, P.at(0.3f, 0.55f) - up * P.h(0.3f), P.at(0.3f, 0.92f) - up * P.h(0.3f), -up, fh * 0.45f, 0.05f, M_MID_B);   // (a ventral fin)
   // the tip: a pod along the tip's chord, its nav light forward and a white light aft
   auto tip = [&](Builder& t) {
     const vec3 pc = (P.tf + P.tb) * 0.5f + AX * (0.1f * s);

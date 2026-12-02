@@ -51,16 +51,21 @@ inline void plume(Builder& b, vec3 root, vec3 axis, vec3 up, float r, float len,
 // a sheet of flame in the slot's plane, drawing in and fading over `len`, a white-hot tongue down its middle, faint sides
 inline void plumeSlot(Builder& b, vec3 root, vec3 axis, vec3 U, vec3 V, float w, float h, float len, int mat = M_PLUME, float k = 1.f) {
   if (!b.detail || len <= 0.05f) return;
-  const vec3 m = root + axis * (len * 0.4f), t = root + axis * len;
-  // the sheet: two bands (root to a waist, the waist to a narrow tip)
-  glowQuad(b, root - V * (h * 0.5f), root + V * (h * 0.5f), m + V * (h * 0.4f), m - V * (h * 0.4f), 0.85f * k, 0.85f * k, 0.4f * k, 0.4f * k, mat);
-  glowQuad(b, m - V * (h * 0.4f), m + V * (h * 0.4f), t + V * (h * 0.12f), t - V * (h * 0.12f), 0.4f * k, 0.4f * k, 0.f, 0.f, mat);
-  // the tongue
-  glowQuad(b, root - V * (h * 0.36f), root + V * (h * 0.36f), root + axis * (len * 0.5f) + V * (h * 0.08f), root + axis * (len * 0.5f) - V * (h * 0.08f), 1.3f * k, 1.3f * k, 0.f, 0.f, M_GLOW_HOT);
-  // its sides: faint, the slot's width drawing in
-  for (float su : {-1.f, 1.f})
-    glowQuad(b, root + U * (w * 0.5f * su) - V * (h * 0.46f), root + U * (w * 0.5f * su) + V * (h * 0.46f), m + U * (w * 0.2f * su) + V * (h * 0.36f), m + U * (w * 0.2f * su) - V * (h * 0.36f),
-             0.3f * k, 0.3f * k, 0.f, 0.f, mat);
+  const vec3 m = root + axis * (len * 0.4f);
+  // a faint sheet joining them, drawing in and fading by half way
+  glowQuad(b, root - V * (h * 0.5f), root + V * (h * 0.5f), m + V * (h * 0.36f), m - V * (h * 0.36f), 0.35f * k, 0.35f * k, 0.f, 0.f, mat);
+  // a row of tongues of flame along the slot, each two crossed planes narrowing to its tip, their lengths uneven, a
+  // white-hot core in each
+  const int n = std::max(2, (int)std::lround(h / 0.6f));
+  for (int i = 0; i < n; i++) {
+    const vec3 c = root + V * (-h * 0.5f + h * ((float)i + 0.5f) / (float)n);
+    const float hw = h * 0.5f / (float)n, li = len * (0.62f + 0.38f * (float)((i * 5 + 3) % 7) / 6.f);
+    const vec3 t = c + axis * li;
+    glowQuad(b, c - V * hw, c + V * hw, t + V * 0.02f, t - V * 0.02f, 0.85f * k, 0.85f * k, 0.f, 0.f, mat);
+    glowQuad(b, c - U * (w * 0.5f), c + U * (w * 0.5f), t + U * 0.02f, t - U * 0.02f, 0.6f * k, 0.6f * k, 0.f, 0.f, mat);
+    const vec3 tc = c + axis * (li * 0.45f);
+    glowQuad(b, c - V * (hw * 0.55f), c + V * (hw * 0.55f), tc + V * 0.015f, tc - V * 0.015f, 1.3f * k, 1.3f * k, 0.f, 0.f, M_GLOW_HOT);
+  }
 }
 
 // the throat's flare: a disc of light over the hot throat, facing out of the bell (brighter the harder the drive burns)
