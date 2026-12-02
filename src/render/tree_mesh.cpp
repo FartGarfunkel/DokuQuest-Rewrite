@@ -377,7 +377,14 @@ bool emitHugePlant(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, i
   if (!joined) return false;
   const BlockDef& self = R.block(id);
   const int tile = self.faces[0];
-  const float sky = (float)c.skyAt(x, y + 1, z), bl = std::max<float>(c.blAt(x, y + 1, z), R.tLight[id]);
+  // (lit by the brightest open cell beside it: a cap's under side by the air under it, a stem by the air round it)
+  float sky = 0, bl = (float)R.tLight[id];
+  { static const int NX6[6] = {1, -1, 0, 0, 0, 0}, NY6[6] = {0, 0, 1, -1, 0, 0}, NZ6[6] = {0, 0, 0, 0, 1, -1};
+    for (int f = 0; f < 6; f++) {
+      const int ax = x + NX6[f], ay = y + NY6[f], az = z + NZ6[f];
+      if (c.fillsCell(ax, ay, az)) continue;
+      sky = std::max<float>(sky, (float)c.skyAt(ax, ay, az)); bl = std::max<float>(bl, (float)c.blAt(ax, ay, az));
+    } }
   if (stem) {   // a thick round stem, wider at its foot, flared over its cell where it stands; up into the cap over it
     WoodDraw W{c, d, tile, tile, sky, bl, (u8)Mat::NoRelief};
     const vec3 ax(x + 0.5f, 0, z + 0.5f);

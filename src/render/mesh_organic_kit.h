@@ -65,10 +65,10 @@ struct Plant {
     face(r, uv, sway);
   }
   // textured leaves (the home world's plants: render/mesh_home_flora.cpp): a leaf, a blade, a petal wears a strip of the
-  // plant's own picture (its pixels, alpha-cut to their shape), not one colour of it; texCols: the picture's columns
-  // with something in them, to lay a strip on
+  // plant's own picture (its pixels, root to tip), not one colour of it; texCols: the picture's unbroken runs of solid
+  // texels down a column (u, v top, v bottom), the strips a leaf can wear whole
   bool textured = false;
-  const std::vector<float>* texCols = nullptr;
+  const std::vector<vec3>* texCols = nullptr;
   void faceUV(const vec3 p[4], const vec2 uv[4], bool sway, float h = -1) {
     if (h < 0) h = swayH;
     MV v[4];
@@ -77,7 +77,7 @@ struct Plant {
       const float up = std::clamp((p[k].y - y0) / h, 0.f, 1.f);
       v[3 - k] = {p[k], uv[k], L.sk, L.bl, shadeOf(-n), sway && up > 0.02f ? (u8)(16 + std::lround(15 * up)) : (u8)0};
     }
-    c.quad(d, v, tile, NORMAL_NONE, Mat::Cutout | Mat::NoRelief);
+    c.quad(d, v, tile, NORMAL_NONE, Mat::NoRelief);
   }
   void bothUV(const vec3 p[4], const vec2 uv[4], bool sway) {
     faceUV(p, uv, sway);
@@ -124,11 +124,12 @@ inline void leafBlade(Plant& P, vec3 foot, vec3 dir, float len, float w, float r
     // (a strip of the picture up its length, from its foot at the picture's bottom to its tip at its top, on a column
     // that has something in it, as wide as the leaf is for its length)
     const u32 hh = (u32)(std::fabs(foot.x) * 7919.f + std::fabs(foot.z) * 104729.f + std::fabs(dir.x + dir.z) * 1301.f + len * 977.f);
-    const float uc = (*P.texCols)[hh % P.texCols->size()], hw = std::clamp(w / std::max(0.02f, len) * 0.75f, 0.05f, 0.3f);
-    const vec2 ua[4] = {{uc - hw * 0.4f, 1.f}, {uc + hw * 0.4f, 1.f}, {uc + hw, 0.55f}, {uc - hw, 0.55f}};
+    const vec3 run = (*P.texCols)[hh % P.texCols->size()];   // (u, v at its top, v at its foot: solid all the way)
+    const float uc = run.x, vt = run.y, vb = run.z, vm = vb + (vt - vb) * 0.45f;
+    const vec2 ua[4] = {{uc, vb}, {uc, vb}, {uc, vm}, {uc, vm}};
     P.bothUV(a, ua, sway);
     const vec3 b[4] = {m - side * w, m + side * w, tipP, tipP};
-    const vec2 ub[4] = {{uc - hw, 0.55f}, {uc + hw, 0.55f}, {uc, 0.f}, {uc, 0.f}};
+    const vec2 ub[4] = {{uc, vm}, {uc, vm}, {uc, vt}, {uc, vt}};
     P.bothUV(b, ub, sway);
     return;
   }

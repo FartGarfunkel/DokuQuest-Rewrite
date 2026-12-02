@@ -43,7 +43,7 @@ std::mutex g_mx;
 u64 g_gen = ~0ull;
 std::unordered_map<BlockId, const PartTree*> g_tree;
 std::unordered_map<int, std::unique_ptr<Palette>> g_green;
-std::unordered_map<int, std::unique_ptr<std::vector<float>>> g_cols;
+std::unordered_map<int, std::unique_ptr<std::vector<vec3>>> g_cols;
 
 void checkGen(const MeshCtx& c) {
   const u64 gen = c.tiles ? c.tiles->gen : 0;
@@ -78,18 +78,21 @@ HomeSpec specOf(const PartTree& T, u64 seed) {
   s.dbl = T.extra.value("double", false); s.stages = T.extra.value("stages", false); s.sway = T.extra.value("sway", true);
   return s;
 }
-// the picture's columns with something in them (a quarter of their texels and more), where a leaf's strip is laid
-const std::vector<float>& columnsOf(const MeshCtx& c, int tile) {
+// the picture's unbroken runs of solid texels down each column, the longest of each (u, v at its top, v at its foot), the
+// strips a leaf wears: the plant's own pixels from root to tip
+const std::vector<vec3>& columnsOf(const MeshCtx& c, int tile) {
   std::lock_guard<std::mutex> lk(g_mx);
   checkGen(c);
   auto it = g_cols.find(tile);
   if (it != g_cols.end()) return *it->second;
-  auto v = std::make_unique<std::vector<float>>();
+  auto v = std::make_unique<std::vector<vec3>>();
   if (c.tiles && tile >= 0 && tile < c.tiles->count) {
     const int S = c.tiles->size;
-    int most = 0; std::vector<int> n(S, 0);
-    for (int i = 0; i < S; i++) { for (int j = 0; j < S; j++) n[i] += c.tiles->px(tile, i, j)[3] >= 128; most = std::max(most, n[i]); }
-    for (int i = 0; i < S; i++) if (n[i] > 0 && n[i] * 3 >= most) v->push_back((i + 0.5f) / S);   // (its fuller columns)
+    for (int i = 0; i < S; i++) {
+      int best = 0, bj = 0, run = 0;
+      for (int j = 0; j < S; j++) { run = c.tiles->px(tile, i, j)[3] >= 128 ? run + 1 : 0; if (run > best) { best = run; bj = j; } }
+      if (best >= std::max(3, S / 8)) v->push_back(vec3((i + 0.5f) / S, (bj - best + 1 + 0.5f) / S, (bj + 0.5f) / S));
+    }
   }
   return *g_cols.emplace(tile, std::move(v)).first->second;
 }
