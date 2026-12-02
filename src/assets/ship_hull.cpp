@@ -19,6 +19,8 @@
 #include "gen/ship_shell.h"
 #include "sim/ship_builder.h"
 #include "gen/ship_realm.h"
+#include "sim/ship_paint.h"
+#include "assets/ship_parts/module_mesh.h"
 #include <algorithm>
 #include <map>
 #include <mutex>
@@ -48,6 +50,46 @@ std::vector<Section> sectionsOf(const ShipAssembly& a) {
     S.push_back(s);
   }
   return S;
+}
+
+// ---- its paint (sim/ship_paint.h): the scheme's main colour on its rooms' plates and fills, its second on the parts bolted
+// on, the trim on the rims, a stripe along the rooms' flanks and across the side parts' tips, the scheme's light in its
+// azure trim lights; a part with its own colour (a dye's, "paint" in its params) that on its plates. The rooms' insides,
+// the dark fills, vents, treads, stencils and glass keep their own pictures.
+u32 rgbOf(u32 hex) { return ((hex >> 16) & 255u) | (hex & 0xFF00u) | ((hex & 255u) << 16) | PAINTED; }   // (0xRRGGBB -> the quads' order)
+bool roomMat(int m) {
+  static std::mutex mu; std::lock_guard<std::mutex> lk(mu);
+  static std::vector<char> room;
+  if (room.empty() || (int)room.size() < hullMaterialCount()) {
+    room.assign((size_t)hullMaterialCount(), 0);
+    const RoomPics& R = roomPics();
+    for (int id : {R.glass, R.deck, R.skirt, R.wall, R.timber, R.upper, R.ceiling, R.bulkhead}) if (id >= 0 && id < (int)room.size()) room[(size_t)id] = 1;
+    for (int i = 0; i < (int)room.size(); i++) if (const char* t = matTile(i)) { const std::string n(t); if (n.rfind("sk_skin", 0) == 0 || n == "sk_carbon_deck" || n.find("wood") != std::string::npos) room[(size_t)i] = 1; }
+  }
+  return m >= 0 && m < (int)room.size() && room[(size_t)m];
+}
+bool bodyMat(int m) { return (matPlate(m) && m != M_STENCIL && m != M_LIGHT && m != M_LIGHT_T && m != M_LIGHT_F) || m == M_MID || m == M_MID_B || m == M_FRAME; }   // (a stencil is a decal, the pale plates its accents)
+bool trimMat(int m) { return m == M_RIM_LIGHT || m == M_RIM_MID || m == M_RIM_DARK; }
+void paintRange(std::vector<Quad>& out, size_t from, size_t to, const ShipPaint* sch, u32 own, bool spine, const Section* sec, bool side) {
+  const bool scheme = sch && !sch->bare;
+  if (!scheme && !own) return;
+  const u32 body = own ? own : spine ? sch->primary : sch->secondary;
+  float xMax = 0.f;   // (a side part's reach: its tips take the stripe)
+  if (side) for (size_t q = from; q < to; q++) for (const vec3& p : out[q].p) xMax = std::max(xMax, std::fabs(p.x));
+  for (size_t i = from; i < to; i++) {
+    Quad& q = out[i];
+    if (q.part == P_PLUME || matGlass(q.mat) || roomMat(q.mat)) continue;
+    if (matGlows(q.mat)) { if (scheme && q.mat == M_GLOW_AZURE && sch->light) q.paint = rgbOf(sch->light); continue; }
+    if (trimMat(q.mat)) { if (scheme && sch->trim) q.paint = rgbOf(sch->trim); continue; }
+    if (!bodyMat(q.mat)) continue;
+    const vec3 c = (q.p[0] + q.p[1] + q.p[2] + q.p[3]) * 0.25f;
+    bool stripe = false;
+    if (scheme && sch->stripe && !own) {
+      if (spine && sec) stripe = std::fabs(c.x) > sec->o.x * 0.8f && c.y > sec->o.yTop * 0.6f && c.y < sec->o.yTop * 0.76f;   // (a band along the flanks)
+      else if (side && xMax > 0.f && sec) stripe = std::fabs(c.x) > xMax - std::max(0.8f, (xMax - sec->o.x) * 0.22f);       // (across the tips)
+    }
+    q.paint = rgbOf(stripe ? sch->stripe : body);
+  }
 }
 
 void build(const ShipAssembly& a, Model& M, std::vector<Quad>& out, bool detail) {
@@ -81,8 +123,12 @@ void build(const ShipAssembly& a, Model& M, std::vector<Quad>& out, bool detail)
     b.part = P_BODY; b.kMul = 1.f;
     (*f)(b, c);
   };
+  const ShipPaint* sch = a.paint.empty() ? nullptr : shipPaint(a.paint);
+  auto ownPaint = [](const PlacedModule& m) { const std::string h = m.params.is_object() ? m.params.value("paint", std::string()) : std::string(); return h.empty() ? 0u : (u32)std::strtoul(h.c_str(), nullptr, 16); };
   for (size_t i = 0; i < a.spine.size(); i++) {
+    const size_t from = out.size();
     run(a.spine[i], (int)i, 0, (float)a.spine[i].z, &passages[i]);
+    paintRange(out, from, out.size(), sch, ownPaint(a.spine[i]), true, &S[i], false);
     // (two modules drawn as one mesh each close their own ends: no ring between them)
     if (i > 0 && !(a.spine[i - 1].params.contains("shape") && a.spine[i].params.contains("shape"))) {   // the step between this section and the one before: a ring facing whichever way is the smaller
       const Outline &p = S[i - 1].o, &o = S[i].o;
@@ -101,11 +147,16 @@ void build(const ShipAssembly& a, Model& M, std::vector<Quad>& out, bool detail)
       const std::vector<Section> one{bs};
       const size_t from = out.size();
       run(m, 0, 0, (float)br.z, &branchPassages[k], &one);
+      paintRange(out, from, out.size(), sch, ownPaint(m), true, &one[0], false);
       for (size_t q = from; q < out.size(); q++) for (vec3& p : out[q].p) p += vec3((float)br.dx, (float)br.dy, 0.f);
       continue;
     }
     const int side = m.face == "port" ? -1 : m.face == "starboard" ? 1 : 0;
+    const size_t from = out.size();
     run(m, m.on, side, (float)a.spine[(size_t)m.on].z);
+    const std::string& kd = m.def->kind;
+    paintRange(out, from, out.size(), sch, ownPaint(m), kd == "structure" || kd == "cowl", &S[(size_t)m.on],
+               side != 0 && (kd == "wing" || kd == "booster" || kd == "fin_thruster"));
   }
   if (!detail) out.erase(std::remove_if(out.begin(), out.end(), [](const Quad& q) { return q.part != P_BODY; }), out.end());
 }

@@ -4,12 +4,29 @@
 //   legs_squat     short struts on wide pads, a white light on each pad (the scout's)
 //   legs_crawler   a mount plate in a rail frame, a column, splayed hydraulic arms onto a wide ribbed crawler foot;
 //                  telescopes up in flight
-//   legs_pods      a wedge plate carrying two round ribbed pod feet; the pods draw up into it in flight
-//   legs_wheels    angled struts on round tyred pads with guard bars; each side's fold in and up in flight
+//   legs_pods      a wedge plate carrying two round ribbed pod feet, each foot a lit hover pad (the reference's mag-field
+//                  landing thrusters: a glowing disc under it, a ring of light round its rim); the pods draw up in flight
+//   legs_measured  the reference's own gear unit measured (legs_strut: a strut on a cross-braced plate; legs_pad: a pod
+//                  under a wide plate, its hover pad lit): one centred under the room at each "at" z, scaled to the height the
+//                  hull stands at; params measured {pieces, bounds} (metres, the plate's top at y 0), hover
+//   legs_wheels    angled struts on round tyred pads with guard bars, a hover pad lit under each (its rover landing
+//                  thrusters); each side's fold in and up in flight
 #include "assets/ship_parts/families.h"
+#include "assets/ship_parts/module_mesh.h"
 
 namespace dq::hull {
 namespace {
+
+// a hover pad under a foot: a glowing disc facing down at `at` (r across), a lit ring round it a little above
+void hoverPad(Builder& b, vec3 at, float r) {
+  std::vector<vec3> disc, ring0, ring1;
+  for (int k = 0; k < 12; k++) {
+    const float a = (float)k / 12.f * TAU;
+    disc.push_back(at + vec3(std::cos(a), 0, -std::sin(a)) * r * 0.82f);
+  }
+  b.poly(disc, M_GLOW_AZURE, -AY);
+  b.drum(at + AY * 0.015f, AY, AZ, 12, {{0.f, r, M_GLOW_AZURE}, {0.05f, r, M_GLOW_AZURE}}, -1, -1);
+}
 
 struct GearCtx { Outline o; float ground, lift; std::vector<std::vector<float>> at; };
 GearCtx gearOf(PartCtx& c) {
@@ -80,6 +97,7 @@ void legsPods(Builder& b, PartCtx& c) {
       b.drum(top, -AY, AZ, 10, {{0.f, r * 0.7f, M_DARK}, {0.f, r, M_RIM_DARK}, {h * 0.3f, r, M_DRUM}, {h * 0.3f, r * 0.92f, M_DRUM}, {h * 0.55f, r * 0.92f, M_DRUM},
                                  {h * 0.55f, r * 0.84f, M_DRUM}, {h - 0.15f, r * 0.7f, M_DARK}, {h - 0.15f, r * 0.8f, M_RIM_DARK}}, -1, M_DARK);
       b.stud(top - AY * (h - 0.3f) + AX * (r * 0.8f * s), AX * s, AZ, 0.08f, 0.04f, 0.02f, M_NAV_WHITE);
+      hoverPad(b, top - AY * (h - 0.13f), r * 0.78f);   // (its mag-field pad, lit under the foot)
     }
     b.part = keep;
   }
@@ -104,14 +122,34 @@ void legsWheels(Builder& b, PartCtx& c) {
       b.drum(f - AZ * 0.16f, AZ, AY, 10, {{0.f, r * 0.55f, M_DARK}, {0.f, r, M_DRUM}, {0.32f, r, M_DRUM}, {0.32f, r * 0.55f, M_DARK}}, M_RIM_DARK, M_RIM_DARK);   // the tyred pad
       b.cbox(f + AY * (r + 0.05f), AX, AY, AZ, vec3(0.06f, 0.03f, 0.3f), 0.01f, M_RIM_LIGHT, M_RIM_LIGHT, true);   // its guard bar
       b.stud(f + AX * ((r * 0.2f) * s) - AZ * 0.17f, -AZ, AX, 0.05f, 0.05f, 0.02f, M_NAV_WHITE);
+      hoverPad(b, vec3(f.x, g.ground + 0.02f, f.z + 0.4f), r * 0.6f);   // (its landing thruster's pad behind the tyre)
+      b.cbox(vec3(f.x, g.ground + 0.08f, f.z + 0.4f), AX, AY, AZ, vec3(r * 0.62f, 0.06f, r * 0.62f), 0.02f, M_DARK, M_RIM_DARK, true);
     }
     b.part = keep;
   }
 }
 
+void legsMeasured(Builder& b, PartCtx& c) {
+  if (!b.detail) return;
+  const GearCtx g = gearOf(c);
+  const json& Ms = c.p.value("measured", json());
+  if (!Ms.is_object() || !Ms.contains("pieces") || !Ms.contains("bounds")) return;
+  const float tall = -Ms["bounds"][0][1].get<float>() * 7.f / 6.f;   // (its height in blocks, plate to foot)
+  const float h = std::max(0.3f, g.o.yKeel - g.ground), sc = std::min(1.f, h / std::max(0.1f, tall)) * 7.f / 6.f;
+  const u8 keep = b.part;
+  b.part = drawnUp(c, g, "legs", g.lift);
+  for (const auto& a : g.at) if (a.size() >= 2) {
+    const mat4 M = glm::translate(mat4(1), vec3(0, g.o.yKeel, c.z0 + a[1])) * glm::scale(mat4(1), vec3(sc, sc, -sc));
+    measuredPiecesAt(b, M, Ms["pieces"]);
+    if (c.num("hover", 0.f) > 0.f) hoverPad(b, vec3(0, g.o.yKeel - tall * sc * 6.f / 7.f + 0.02f, c.z0 + a[1]), 0.9f * sc);
+  }
+  b.part = keep;
+}
+
 } // namespace
 
 void registerLegParts() {
+  registerPartBuilder("legs_measured", legsMeasured);
   registerPartBuilder("legs_squat", legsSquat);
   registerPartBuilder("legs_crawler", legsCrawler);
   registerPartBuilder("legs_pods", legsPods);

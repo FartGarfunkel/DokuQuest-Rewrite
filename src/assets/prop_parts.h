@@ -44,7 +44,7 @@ void bunkFootP(lpi::Kit& K); void bunkHeadP(lpi::Kit& K); void bunkTopFootP(lpi:
 void kitLocker(lpi::Kit& K); void wallLantern(lpi::Kit& K); void toolRackP(lpi::Kit& K);
 // the ship's other interior fittings (assets/prop_ship_fittings.cpp)
 void mediPodP(lpi::Kit& K); void wasteUnitP(lpi::Kit& K); void livingWallP(lpi::Kit& K); void cargoRackP(lpi::Kit& K); void maintBenchP(lpi::Kit& K);
-void nutritionUnitP(lpi::Kit& K); void refinerUnitP(lpi::Kit& K); void missionRadarP(lpi::Kit& K); void miniPortalP(lpi::Kit& K); void holoShelfP(lpi::Kit& K);
+void nutritionUnitP(lpi::Kit& K); void refinerUnitP(lpi::Kit& K); void missionRadarP(lpi::Kit& K); void miniPortalP(lpi::Kit& K); void holoShelfP(lpi::Kit& K); void paintRackP(lpi::Kit& K);
 void menuTablet(lpi::Kit& K);   // the tablet the menus are held up on (assets/prop_tablet.cpp)
 void tabletClip(lpi::Kit& K); void tabletStrap(lpi::Kit& K);   // the carabiner it hangs from at the hip, its lanyard
 

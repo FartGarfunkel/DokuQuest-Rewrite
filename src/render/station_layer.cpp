@@ -88,10 +88,11 @@ private:
     for (const TrafficShip& t : T) {
       const hull::Model* M = hull::shipHull(t.design, t.seed);
       if (!M) continue;
-      Built* B = meshForModel(s, M, "ship:" + t.design + "#" + std::to_string(t.seed));
-      if (!B) continue;
       const mat4 R = glm::rotate(mat4(1), t.pose.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), t.pose.pitch, vec3(1, 0, 0));
       mat4 model = stationTo * glm::translate(mat4(1), t.pose.origin) * R;
+      const bool inside = !far && glm::length(vec3(model * vec4((M->lo + M->hi) * 0.5f, 1)) - eye) - glm::length(M->hi - M->lo) * 0.5f < interiorReach(s);   // (its rooms only near)
+      Built* B = meshForModel(s, M, "ship:" + t.design + "#" + std::to_string(t.seed), !inside);
+      if (!B) continue;
       if (far) model = glm::translate(mat4(1), eye) * glm::scale(mat4(1), vec3(kk)) * glm::translate(mat4(1), -eye) * model;
       const vec3 mid = vec3(model * vec4((M->lo + M->hi) * 0.5f, 1));
       if (!f.cam.frustum.sphere(mid, glm::length(M->hi - M->lo) * 0.5f * (far ? kk : 1.f) + 2)) continue;
@@ -121,11 +122,12 @@ private:
     const std::string design = shipDesignOf(*s.level);
     const hull::Model* M = hull::shipHullFor(*s.level);   // (as it stands, or the ship builder's preview: sim/ship_builder.h)
     if (!M) return;
-    Built* B = meshForModel(s, M, "ship:" + design);
-    if (!B) return;
     const mat4 R = glm::rotate(mat4(1), pose.yaw, vec3(0, 1, 0)) * glm::rotate(mat4(1), pose.pitch, vec3(1, 0, 0));
     const vec3 rel = f.cam.rel(glm::dvec3(0, dimBase(DIM_OVERWORLD), 0));
     const mat4 model = glm::translate(mat4(1), rel + pose.origin) * R;
+    const float away = glm::length(vec3(model * vec4((M->lo + M->hi) * 0.5f, 1))) - glm::length(M->hi - M->lo) * 0.5f;   // (from its nearest)
+    Built* B = meshForModel(s, M, "ship:" + design, away > interiorReach(s));
+    if (!B) return;
     const vec3 mid = vec3(model * vec4((M->lo + M->hi) * 0.5f, 1));
     if (!f.cam.frustum.sphere(mid, glm::length(M->hi - M->lo) * 0.5f + 4)) return;
     const SkyEnv& e = skyOf(f);
@@ -141,7 +143,20 @@ private:
   std::map<std::string, Built> meshes;
 
   Built* meshFor(GameSession& s, const StationKind& k) { return meshForModel(s, hull::stationHull(k), k.key + "#" + std::to_string(k.seed)); }
-  Built* meshForModel(GameSession& s, const hull::Model* M, const std::string& key) {
+  // the reference builder's interior visibility: a ship's rooms (its insides, drawn one mesh with its outside) only within
+  // 25 / 45 / 80 / 150 m of the eye by the quality (blocks at 7/6); past it, its outside alone (its far silhouette's masses,
+  // the glass dark)
+  static float interiorReach(const GameSession& s) {
+    const std::string& p = s.app.settings.preset;
+    const float m = p == "potato" || p == "low" ? 25.f : p == "high" ? 80.f : p == "ultra" ? 150.f : 45.f;
+    return m * 7.f / 6.f;
+  }
+  Built* meshForModel(GameSession& s, const hull::Model* M, const std::string& key, bool outsideOnly = false) {
+    if (!M) return nullptr;
+    if (outsideOnly && !M->far.empty()) return meshForQuads(s, M, M->far, key + "#far");
+    return meshForQuads(s, M, M->quads, key);
+  }
+  Built* meshForQuads(GameSession& s, const hull::Model* M, const std::vector<hull::Quad>& quads, const std::string& key) {
     if (!M) return nullptr;
     if (failed || (!shader.ok() && !shader.load("station_hull.glsl", "station_hull.glsl"))) { failed = true; return nullptr; }
     const TileSet& ts = s.app.tiles;
@@ -155,10 +170,10 @@ private:
       if (const char* t = hull::matTile(i)) { auto it = ts.index.find(t); if (it != ts.index.end()) layer[i] = it->second; }
     }
     std::vector<HV> vb, vs;
-    for (const hull::Quad& q : M->quads) {
+    for (const hull::Quad& q : quads) {
       if (q.part == hull::P_PLUME) continue;   // (a ship's plumes burn only in flight)
       auto& V = q.part == hull::P_SHELL ? vs : vb;
-      const u32 col = hull::matColour(q.mat);
+      const u32 col = q.paint && (hull::matGlows(q.mat) || (q.mat < hull::hullMaterialCount() && hull::matTile(q.mat))) ? (q.paint & 0xFFFFFFu) : hull::matColour(q.mat);   // (its paint: sim/ship_paint.h)
       const int lay = (size_t)q.mat < layer.size() ? layer[(size_t)q.mat] : -1;
       const bool glow = hull::matGlows(q.mat), flat = !glow && lay < 0;
       for (int k2 = 0; k2 < 4; k2++) {
@@ -166,7 +181,7 @@ private:
         h.x = q.p[k2].x; h.y = q.p[k2].y; h.z = q.p[k2].z; h.u = q.uv[k2].x; h.v = q.uv[k2].y;
         h.layer = (float)std::max(0, lay); h.shade = q.shade[k2];
         h.col[0] = (u8)(col & 255); h.col[1] = (u8)((col >> 8) & 255); h.col[2] = (u8)((col >> 16) & 255);
-        h.col[3] = glow ? 255 : flat ? 128 : 0;
+        h.col[3] = glow ? 255 : flat ? 128 : q.paint ? 8 : 0;   // (8: a painted plate: its paint over its picture)
         h.light[0] = 255; h.light[1] = 0;   // (out in space: open to the sky, no lamp)
         V.push_back(h);
       }

@@ -48,7 +48,7 @@ struct PlacedModule {
   json own;                   // the entry's own params (what a record keeps of them)
 };
 
-struct ShipAssembly { std::string design; std::vector<PlacedModule> spine, mounts; };
+struct ShipAssembly { std::string design; std::vector<PlacedModule> spine, mounts; std::string paint; };   // paint: its scheme (sim/ship_paint.h; "": its plates' own)
 
 const ShipModuleKind* shipModuleKind(const std::string& key);
 const ShipModuleDef* shipModule(const std::string& key);
