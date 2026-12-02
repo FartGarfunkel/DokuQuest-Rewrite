@@ -2,6 +2,7 @@
 // armour, air bubbles, XP bar and level, held-item name, toasts and pick-ups, boss bar, dimension name,
 // F3 debug / FPS / coordinates, screen effects, damage numbers, name tags; the chat log and chat line
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
+#include "sim/trail.h"
 #include "sim/suit.h"
 #include "sim/jetpack.h"
 #include "sim/multitool.h"
@@ -760,6 +761,16 @@ public:
       ImVec2 q(W * 0.5f - ts.x * 0.5f, y - ts.y - 4 * z);
       for (ImVec2 o : {ImVec2(0, 2), ImVec2(1, 1), ImVec2(-1, 1), ImVec2(0, 0)}) text(dl, F_BODY, q + o * z, IM_COL32(0, 0, 0, 160), nm.c_str());
       text(dl, F_BODY, q, c, nm.c_str());
+    }
+    // the Rift Compass in hand: where its needle points, in a line over the hotbar (sim/trail.h)
+    if (h.heldId == "rift_compass" && s.level) {
+      const TrailBearing tb = trailBearing(*s.level, p);
+      if (!tb.text.empty()) {
+        const ImVec2 ts = textSize(F_BODY, tb.text.c_str());
+        const ImVec2 q(W * 0.5f - ts.x * 0.5f, y - ts.y * 2 - 10 * z);
+        for (ImVec2 o : {ImVec2(0, 2), ImVec2(1, 1), ImVec2(-1, 1), ImVec2(0, 0)}) text(dl, F_BODY, q + o * z, IM_COL32(0, 0, 0, 160), tb.text.c_str());
+        text(dl, F_BODY, q, IM_COL32(206, 168, 255, 255), tb.text.c_str());
+      }
     }
     hudPieceEnd(a, dl, bars0, "bars");
     // carry hint

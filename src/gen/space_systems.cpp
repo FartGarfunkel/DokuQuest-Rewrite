@@ -9,6 +9,7 @@
 #include "gen/planet_record.h"
 #include "gen/far_life.h"
 #include "gen/galaxy.h"
+#include "gen/trail.h"
 #include "common/fs.h"
 #include "common/noise.h"
 #include "common/seeds.h"
@@ -163,6 +164,14 @@ json recordCard(i32 seed, const StarSystem& S, i32 h, int j) {
   // a place or two to find: an old lander on the bare rock, a camp in the dust and the ice, a rig by the lava
   static const std::map<std::string, std::string> PLACE = {{"barren", "lander"}, {"dust", "camp"}, {"frost", "camp"}, {"ember", "rig"}};
   if (auto pk = PLACE.find(arch); pk != PLACE.end()) c["places"] = json::array({{{"kind", pk->second}, {"cell", 512}, {"chance", 0.35}}});
+  if (S.open) {   // the fragment trail's arena on one world of each fragment system (gen/trail.h)
+    TrailArena ta;
+    if (trailArenaOf(seed, S.key, trailPlanetsOf(S), ta) && ta.world == j) {
+      if (!c.contains("places") || !c["places"].is_array()) c["places"] = json::array();
+      c["places"].push_back(trailArenaPlace(ta));
+      c["notes"] = c["notes"].get<std::string>() + " A circle of rift stone stands on it: something old keeps it.";
+    }
+  }
   c["system"] = S.key;
   c["archetype"] = arch;
   c["biome"] = rec.biome;
@@ -389,6 +398,7 @@ int starStationRealm(const StarSystem& s) {
 const BodyCard* farCard(const std::string& key) {
   std::string star; int p;
   if (!g_seedSet || !parseWorld(key, star, p)) return nullptr;
+  trailPlan(g_seed);   // (the fragment trail's plan made first, outside the lock: making it asks for the near stars, which take it)
   std::lock_guard<std::mutex> lk(g_mu);
   Galaxy& G = galaxyLocked(g_seed);
   const StarSystem* S = starLocked(G, g_seed, star);

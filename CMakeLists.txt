@@ -263,6 +263,12 @@ add_executable(test_space_places tools/test_space_places.cpp)
 target_link_libraries(test_space_places PRIVATE dqcore)
 add_test(NAME space_places COMMAND test_space_places)
 add_dependencies(test_space_places dq_runtime_data)
+# The story's fragment trail (tools/test_fragments.cpp, gen/trail.h, sim/trail.h): one fragment system a band, the tenth at
+# the Centre; every step reachable with what the steps before it give (the no-deadlock proof); old saves' fragments kept.
+add_executable(test_fragments tools/test_fragments.cpp)
+target_link_libraries(test_fragments PRIVATE dqcore)
+add_test(NAME fragments COMMAND test_fragments)
+add_dependencies(test_fragments dq_runtime_data)
 add_executable(test_ship tools/test_ship.cpp)
 target_link_libraries(test_ship PRIVATE dqcore)
 add_test(NAME ship COMMAND test_ship)

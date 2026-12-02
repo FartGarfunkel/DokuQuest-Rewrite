@@ -20,6 +20,8 @@
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/space_places.h"
 #include "sim/derelict.h"
+#include "sim/trail.h"
+#include "sim/endstory.h"
 #include "gen/galaxy.h"
 #include "ui/book_ui.h"
 #include "gen/space_bodies.h"
@@ -853,6 +855,13 @@ void runStep(App& a, const json& st1) {
       const double ly = ok ? glm::distance(g.pos, galaxyHomePos()) : -1;
       result(ok && ly >= st.value("starFromHomeAtLeast", 0.0), "the ship's star " + shipStarKey(*s->level) + " is " + std::to_string((int)std::lround(ly)) + " light-years from home");
     }
+    // the fragment trail (sim/trail.h): the fragments the rift has, the next guardian's step, the ship at a step's star
+    if (st.contains("riftFrags") && s) { const int f = riftRec(*s->level).value("frags", 0); result(f == st.value("riftFrags", 0), "the rift has drunk " + std::to_string(st.value("riftFrags", 0)) + " fragments (" + std::to_string(f) + ")"); }
+    if (st.contains("trailNext") && s) result(trailNext(*s->level) == st.value("trailNext", 0), "the trail's next step " + std::to_string(st.value("trailNext", 0)) + " (" + std::to_string(trailNext(*s->level)) + ")");
+    if (st.contains("atFragmentStar") && s) { const TrailPlan& TP = trailPlanOf(*s->level); const int k = st.value("atFragmentStar", 0); const bool ok = TP.ok() && TP.step(k) && shipStarKey(*s->level) == TP.step(k)->star;
+      result(ok, "the ship at " + trailStepName(k) + "'s star (at " + shipStarKey(*s->level) + ")"); }
+    if (st.contains("driveFitted") && s) result(shipDriveFitted(*s->level, st.value("driveFitted", std::string())), "the drive core carries the " + st.value("driveFitted", std::string()) + " drive");
+    if (st.contains("riftStageAtLeast") && s) { const int g = riftRec(*s->level).value("stage", 0); result(g >= st.value("riftStageAtLeast", 0), "the rift at stage " + std::to_string(g)); }
     if (st.contains("jumpRangeAtLeast") && s) result(shipJumpRange(*s->level) >= st.value("jumpRangeAtLeast", 0.0), "the jump range is " + std::to_string((int)std::lround(shipJumpRange(*s->level))) + " light-years");
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");

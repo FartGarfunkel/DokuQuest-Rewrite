@@ -16,6 +16,7 @@
 #include "gen/space_bodies.h"
 #include "gen/galaxy.h"
 #include "sim/ship.h"
+#include "sim/trail.h"
 #include "sim/suit.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
@@ -521,6 +522,7 @@ std::vector<BeamTarget> beamTargets(Level& lv, Player& p) {
   const json d = !p.data.contains("ship") ? json() : realm == REALM_MAIN ? p.data["ship"].value("down", json())
                : p.data["ship"].contains("downs") ? p.data["ship"]["downs"].value(std::to_string(realm), json()) : json();
   if (d.is_object()) T.push_back({"where you last beamed up from", false, vec3(d.value("x", 0.f), d.value("y", 0.f), d.value("z", 0.f))});
+  if (vec3 ar; realm != REALM_MAIN && trailBeamSpot(lv, realm, ar)) T.push_back({"the rift's mark, by the arena", false, ar});   // (sim/trail.h)
   if (shipRec(lv).contains("pads") && shipRec(lv)["pads"].is_array())
     for (const json& q : shipRec(lv)["pads"]) if (q.value("r", 0) == realm)
       T.push_back({"the beam pad at " + std::to_string(q.value("x", 0)) + ", " + std::to_string(q.value("z", 0)), false, vec3(q.value("x", 0) + 0.5f, (float)q.value("y", 0) + 1.f, q.value("z", 0) + 0.5f)});
@@ -825,12 +827,12 @@ bool shipUse(UseCtx& u) {
   }
   // a jump coil booster (tools/port/galaxy.py) fitted by hand: used on the jump coil's panel or on the drive core, it's
   // the coil's for good (shipRec "boosters"), and the hyperdrive reaches further (shipJumpRange)
-  if (u.hasHit() && !p.held().empty()) if (const ItemDef* bi = reg().item(p.held().id); bi && bi->num("coilBooster", 0) > 0) {
+  if (u.hasHit() && !p.held().empty()) if (const ItemDef* bi = reg().item(p.held().id); bi && (bi->num("coilBooster", 0) > 0 || !bi->str("starDrive").empty())) {
     const BlockDef& hb = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));
     const Repair* at = p.realm == REALM_SHIP ? repairAt(lv, u.hit) : nullptr;
     if ((at && at->key == "jump") || hb.key.rfind("sk_drive_", 0) == 0) {
       if (lv.isRemote()) { contentAction(lv, p, "coilBooster", json{{"x", u.hit.x}, {"y", u.hit.y}, {"z", u.hit.z}}); return true; }
-      shipFitBooster(lv, p);
+      if (!bi->str("starDrive").empty()) trailFitDrive(lv, p); else shipFitBooster(lv, p);   // (a colour drive: sim/trail.h)
       return true;
     }
   }
@@ -1044,6 +1046,7 @@ std::vector<NavDest> navDestinations(Level& lv) {
     if (!shipJumpDest(lv, g.key, d)) continue;
     out.push_back(d); listed++;
   }
+  trailNavDests(lv, out);   // (the rift wells' jumps and the Heart Drive's: sim/trail.h)
   return out;
 }
 static ShipTechStatsFn g_techStats;   // (the rolled ship tech's, when it's there: setShipTechStats)
@@ -1071,6 +1074,7 @@ bool shipJumpDest(Level& lv, const std::string& starKey, NavDest& d) {
   else if (shipLevel(lv) < repairNo("jump")) d.why = "The jump coil must be mended (it needs the Star Chart)";
   else if (range <= 0) d.why = "The ship has no jump drive: its engine carries the jump coil";
   else if (d.ly > range + 1e-9) d.why = std::to_string((int)std::lround(d.ly - range)) + " light-years past the drive's reach";
+  else if (std::string shut; !trailJumpOpen(lv, g, shut)) d.why = shut;   // (a colour the drives don't open: sim/trail.h)
   else {
     std::string below;
     for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm != REALM_SHIP && !static_cast<Player*>(e.get())->dead) { below = static_cast<Player*>(e.get())->name; break; }
