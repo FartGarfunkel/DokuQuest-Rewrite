@@ -15,6 +15,10 @@
 #include "gen/far_life.h"
 #include "gen/space_bodies.h"
 #include "gen/generator.h"
+#include "gen/far_sites.h"
+#include "sim/ship_salvage.h"
+#include "common/seeds.h"
+#include <algorithm>
 #include "core/init.h"
 #include "core/registry.h"
 #include "common/fs.h"
@@ -57,6 +61,27 @@ int main(int argc, char** argv) {
   CoreOptions co; co.server = true; co.userDirOverride = ud;
   if (!initCore(co)) { printf("FAIL initCore\n"); return 1; }
   const Registry& R = reg();
+  for (int i = 1; i + 2 < argc; i++) if (std::string(argv[i]) == "--land") {   // (one far world's land, as its card has it)
+    const i32 seed = seedFromString(argv[i + 1]);
+    setGalaxySeed(seed); setFarLifeSeed(seed);
+    starSystems();
+    if (const BodyCard* c = bodyCard(argv[i + 2])) printf("%s\n", c->land.dump(1).c_str());
+    {   // (and the tops of the ground round its landing ground, counted)
+      const std::string k = argv[i + 2];
+      WorldGenOptions o; o.seed = genSeed(seed, k); o.extra = json{{"body", k}}; o.worldType = "planet";
+      auto gen = std::make_unique<WorldGen>(o);
+      if (DimGenerator* g = gen->forDim(DIM_OVERWORLD)) {
+        int px = 0, pz = 0; g->landingSpot(px, pz);
+        std::map<std::string, int> tops;
+        for (int cz = (pz >> 4) - 2; cz <= (pz >> 4) + 2; cz++) for (int cx = (px >> 4) - 2; cx <= (px >> 4) + 2; cx++) {
+          Chunk c(DIM_OVERWORLD, cx, cz); g->generate(c);
+          for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) for (int y = 250; y > 2; y--) { const BlockId b = c.get(x, y, z); if (b && reg().tSolid[b] && !reg().tOrganic[b]) { tops[reg().block(b).key]++; break; } }
+        }
+        fprintf(stderr, "tops round the landing ground:"); for (auto& [b, n] : tops) fprintf(stderr, " %s=%d", b.c_str(), n); fprintf(stderr, "\n");
+      }
+    }
+    return 0;
+  }
   for (int i = 1; i + 1 < argc; i++) if (std::string(argv[i]) == "--list") {   // (a world seed's far worlds, for playtests and sheets)
     const i32 seed = seedFromString(argv[i + 1]);
     setGalaxySeed(seed); setFarLifeSeed(seed);
@@ -73,9 +98,17 @@ int main(int argc, char** argv) {
              far.contains("boss") ? (" boss " + far["boss"].value("key", std::string()) + " (" + far["boss"].value("base", std::string()) + ") at " + std::to_string(far["boss"]["lair"].value("x", 0)) + "," + std::to_string(far["boss"]["lair"].value("z", 0))).c_str() : "");
       for (const json& f : P->land.value("flora", json::array())) printf(" %s(%.1f)", f.value("block", std::string()).c_str(), f.value("per", 0.0));
       printf("\n   life:");
-      for (const json& sp : far.value("species", json::array())) printf(" %s=%s/%s", sp.value("key", std::string()).c_str(), sp.value("base", std::string()).c_str(), sp.value("role", std::string()).c_str());
+      for (const json& sp : far.value("species", json::array())) printf(" %s=%s/%s%s%s%s", sp.value("key", std::string()).c_str(), sp.value("base", std::string()).c_str(), sp.value("role", std::string()).c_str(),
+                                                                         sp.contains("head") ? ("+head:" + sp["head"].get<std::string>()).c_str() : "", sp.contains("tailFrom") ? ("+tail:" + sp["tailFrom"].get<std::string>()).c_str() : "",
+                                                                         sp.contains("sliders") ? ("[" + sp["sliders"].dump() + (sp.value("plan", std::string()) == "stilt" ? " stilt" : "") + "]").c_str() : "");
       printf("\n   hazards:"); for (auto& h : P->hazards) printf(" %s", h.c_str());
-      printf(" weather %s storms %s\n", P->weather.c_str(), P->storms.c_str());
+      printf(" weather %s storms %s\n   sites:", P->weather.c_str(), P->storms.c_str());
+      if (DimGenerator* g = gen->forDim(DIM_OVERWORLD)) {
+        std::vector<FarSite> v; g->sitesIn(px - 400, pz - 400, px + 400, pz + 400, v);
+        std::sort(v.begin(), v.end(), [&](const FarSite& a, const FarSite& b) { return std::hypot(a.x - px, a.z - pz) < std::hypot(b.x - px, b.z - pz); });
+        for (const FarSite& s : v) printf(" %s@%d,%d,%d", s.kind.c_str(), s.x, s.z, (int)(s.h % 16));
+      }
+      printf("\n");
     }
     for (const GalaxyStar& gs : galaxyStarsNear(seed, galaxyHomePos(), 100)) {   // (the open stars in the drive's first reach, with their moons)
       const StarSystem* S = starSystem(gs.key);
@@ -125,12 +158,28 @@ int main(int argc, char** argv) {
     check(r3.toJson().dump() != r1.toJson().dump(), "another world seed: another world");
   }
 
+  // ---- an older save's far worlds set foot on before far life keep their land whole (no seams); fresh ones take it ----
+  {
+    const i32 seed = 9191;
+    setGalaxySeed(seed); setFarLifeSeed(seed);
+    setFarLandVersions(json{{"s1p0", 2}});
+    const BodyCard* kept = bodyCard("s1p0");
+    const BodyCard* fresh = bodyCard("s1p1");
+    const PlanetRecord* kr = planetRecord("s1p0", seed);
+    auto farIn = [](const json& land) { const std::string d = land.dump(); return d.find("\"far_") != std::string::npos || land.contains("flora") || land.contains("lair"); };
+    check(kept && fresh && kr && !farIn(kept->land) && !kr->card.contains("farLife") && farIn(fresh->land),
+          "an older save's far world set foot on before far life keeps its record's land whole; a fresh one takes its own");
+    setFarLandVersions(json::object());
+    const PlanetRecord* nr = planetRecord("s1p0", seed);
+    check(nr && nr->card.contains("farLife"), "the same world in a new save takes its far life");
+  }
+
   // ---- over many worlds: grounds, plants, rosters, bosses ----
   std::vector<i32> seeds; for (int i = 0; i < 14; i++) seeds.push_back(1000 + i * 37);
   const std::vector<World1> W = worldsOf(seeds);
   {
     int nw = 0, withFlora = 0, floraOk = 0, living = 0, rosterOk = 0, bosses = 0, nonBoss = 0;
-    std::string badGround, badFlora, badRoster;
+    std::string badGround, badFlora, badRoster, bareOk;
     std::set<std::string> turfs, plantFams;
     for (const World1& w : W) {
       setGalaxySeed(w.seed);
@@ -148,6 +197,7 @@ int main(int argc, char** argv) {
       const json far = P->card.value("farLife", json::object());
       turfs.insert(far.value("ground", json::object()).value("turf", std::string()));
       plantFams.insert(far.value("plants", std::string()));
+      if (P->land.value("flora", json::array()).empty() && bareOk.size() < 200) bareOk += " " + w.key + "(" + P->biome + ")";
       if (P->floraLevel >= 1) {
         withFlora++;
         std::set<std::string> kinds;
@@ -167,6 +217,7 @@ int main(int argc, char** argv) {
     printf("     %d rolled worlds: %d with plants, %d with life, %d with a boss; %zu swards, %zu plant families\n", nw, withFlora, living, bosses, turfs.size(), plantFams.size());
     check(nw >= 150 && badGround.empty(), "no rolled world (" + std::to_string(nw) + ") has a home Nether or End tile in its ground" + badGround);
     check(turfs.size() >= 16 && plantFams.size() >= 9, "the worlds' grounds and plants come in many colours (" + std::to_string(turfs.size()) + " swards, " + std::to_string(plantFams.size()) + " plant families)");
+    check(bareOk.empty(), "no world bare: the lowest flora level still has its scrub" + bareOk);
     check(withFlora > 0 && floraOk == withFlora, "every world with plants has three kinds at least (" + std::to_string(floraOk) + "/" + std::to_string(withFlora) + ")" + badFlora);
     check(living > 0 && rosterOk == living, "every living world has a roster of three kinds at least, each one made (" + std::to_string(rosterOk) + "/" + std::to_string(living) + ")" + badRoster);
     check(bosses > nw / 8 && nonBoss > nw / 3, "some worlds have a boss and some don't (" + std::to_string(bosses) + " of " + std::to_string(nw) + ")");
@@ -304,6 +355,80 @@ int main(int argc, char** argv) {
     check(padOk == n, "every landing ground flat (under 20 degrees) and open (60% of the sky at least): " + std::to_string(padOk) + "/" + std::to_string(n) + badPad);
     check(floraNear == floraWorlds, "three plant kinds at least within 32 blocks of the landing ground on every world with plants (" + std::to_string(floraNear) + "/" + std::to_string(floraWorlds) + ")" + badNear);
     check(floating.empty(), "no plant or decor standing in the air" + floating);
+  }
+
+  // ---- places to find (stream 8): two sites at least within 300 blocks of the landing ground on 20 worlds; every kind
+  // somewhere; a site built whole into its chunks (its shell, its crates with their tables); the crates' tables by their
+  // numbers over 1,000 rolls ----
+  {
+    int n = 0, ok = 0, built = 0; std::string bad, badBuilt; std::map<std::string, int> kinds;
+    for (size_t wi = 0; wi < W.size() && n < 20; wi += 3) {
+      const World1& w = W[wi];
+      setGalaxySeed(w.seed);
+      const PlanetRecord* P = planetRecord(w.key, w.seed);
+      const BodyCard* card = bodyCard(w.key);
+      if (!P || !card || P->source != "rolled" || !card->land.contains("sites")) continue;
+      WorldGenOptions o; o.seed = genSeed(w.seed, w.key); o.extra = json{{"body", w.key}}; o.worldType = "planet";
+      auto gen = std::make_unique<WorldGen>(o);
+      DimGenerator* g = gen ? gen->forDim(DIM_OVERWORLD) : nullptr;
+      int px = 0, pz = 0;
+      if (!g || !g->landingSpot(px, pz)) continue;   // (a giant's sky world: no ground to walk out on)
+      n++;
+      std::vector<FarSite> v;
+      g->sitesIn(px - 300, pz - 300, px + 300, pz + 300, v);
+      int near = 0; std::string got;
+      for (const FarSite& s : v) if (std::hypot((double)(s.x - px), (double)(s.z - pz)) <= 300) { near++; got += " " + s.kind; }
+      if (near >= 2) ok++; else bad += " " + w.key + "(" + P->biome + ":" + got + ")";
+      std::vector<FarSite> wide;
+      g->sitesIn(px - 1500, pz - 1500, px + 1500, pz + 1500, wide);
+      for (const FarSite& s : wide) kinds[s.kind]++;
+      if (built < 3 && !v.empty()) {   // (the nearest site's chunks made: its kind's blocks there, every crate with a table)
+        const FarSite& s = v[0];
+        std::map<std::pair<int, int>, std::unique_ptr<Chunk>> C;
+        for (int cz = ((s.z - 16) >> 4); cz <= ((s.z + 16) >> 4); cz++) for (int cx = ((s.x - 16) >> 4); cx <= ((s.x + 16) >> 4); cx++) {
+          auto c = std::make_unique<Chunk>(DIM_OVERWORLD, cx, cz); g->generate(*c); C[{cx, cz}] = std::move(c);
+        }
+        int shells = 0, crates = 0, tables = 0, consoles = 0;
+        for (auto& [k, c] : C) {
+          for (int i = 0; i < 16 * 16 * 256; i++) { const BlockDef& D = R.block(c->get(i & 15, i >> 8, (i >> 4) & 15)); if (D.has("farSite")) shells++; if (D.has("farSignal")) consoles++; }
+          for (auto& [i, e] : c->blockEntities) if (e.is_object() && e.value("type", std::string()) == "chest") { crates++; if (e.contains("farLoot")) tables++; }
+        }
+        const bool wantShell = s.kind == "outpost" || s.kind == "beacon" || s.kind == "monolith" || s.kind == "pod" || s.kind == "crash";
+        const bool good = (!wantShell || shells >= 1) && (s.kind != "beacon" || consoles >= 1) && (s.kind == "beacon" || (crates >= 1 && tables == crates));
+        printf("     %s's %s at %d,%d: %d shell, %d console, %d crates (%d with a table)\n", w.key.c_str(), s.kind.c_str(), s.x, s.z, shells, consoles, crates, tables);
+        built++;
+        if (!good) badBuilt += " " + w.key + ":" + s.kind;
+      }
+    }
+    std::string ks; for (auto& [k, c] : kinds) ks += " " + k + "=" + std::to_string(c);
+    printf("     sites over %d worlds (3,000 blocks round each landing ground):%s\n", n, ks.c_str());
+    check(n >= 20 && ok == n, "two sites at least within 300 blocks of the landing ground on " + std::to_string(ok) + "/" + std::to_string(n) + " worlds" + bad);
+    bool every = true; for (const char* k : {"outpost", "beacon", "depot", "monolith", "cave", "wreck", "pod", "crash"}) every &= kinds[k] > 0;
+    check(every, "every kind of site is found somewhere:" + ks);
+    check(built >= 3 && badBuilt.empty(), "a site built into its chunks: its shell, its console, its crates each with its table" + badBuilt);
+    std::string badT;
+    for (const std::string& t : {std::string("far_abandoned_crate"), std::string("far_abandoned_lootbox"), std::string("far_little_wreck"), std::string("crash_container_s"), std::string("crash_container_m")}) {
+      std::map<std::string, int> hits; int empty = 0;
+      for (int i = 0; i < 1000; i++) {
+        const SalvageLoot L = salvageRoll(t, seeds::child(0xC0FFEEull, (u64)i, Purpose::Loot), true);
+        for (const std::string& l : L.lines) hits[l]++;
+        if (L.items.empty() && L.holdSlots == 0) empty++;
+      }
+      if (empty > 20 && t.rfind("far_", 0) == 0) badT += " " + t + " gave nothing " + std::to_string(empty) + " times in 1000";
+      const json tabs = farLifeTable().value("tables", json::object());
+      json lines;
+      if (tabs.contains(t)) lines = tabs[t]["lines"];
+      else if (auto j = readJson(dataDir() / "space" / "salvage.json")) lines = (*j)["tables"][t]["lines"];
+      double sum = 0; for (const json& l : lines) sum += l.value("chance", 0.0);
+      for (size_t i = 0; i < lines.size(); i++) {
+        const double want = lines[i].value("chance", 0.0) / sum, got = hits[t + "#" + std::to_string(i)] / 1000.0;
+        if (std::fabs(want - got) > 0.03) badT += " " + t + "#" + std::to_string(i) + "(" + std::to_string(got) + " for " + std::to_string(want) + ")";
+      }
+    }
+    check(badT.empty(), "each site's crate table gives its lines by the reference's numbers over 1,000 rolls (within 3%)" + badT);
+    bool tabsOk = true; const std::vector<std::string> all = salvageTables();
+    for (auto& [k, I] : farLifeTable()["sites"]["kindsInfo"].items()) for (const json& t : I.value("loot", json::array())) tabsOk &= std::find(all.begin(), all.end(), t.get<std::string>()) != all.end();
+    check(tabsOk, "every site's crates name tables there are");
   }
 
   // ---- creatures: shaped low-poly whole, painted in the world's colours ----

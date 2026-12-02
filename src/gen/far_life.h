@@ -27,6 +27,9 @@ void farLifeApply(PlanetRecord& R, const PlanetAddress& a);
 // tests only: records rolled with it off are the planet records as the generation core made them (tools/test_galaxy.cpp
 // checks the near stars against what they were before the galaxy that way); on by default
 void setFarLifeEnabled(bool on);
+// while one lives, records rolled on this thread have no far life (a far world an older save set foot on before it: its land
+// kept whole as it was made then)
+struct NoFarLife { NoFarLife(); ~NoFarLife(); NoFarLife(const NoFarLife&) = delete; NoFarLife& operator=(const NoFarLife&) = delete; };
 
 // a species of a far world ("far_<world key>_<n>", "far_<world key>_boss"): its creature kind (mobs.json form) and its
 // model (models.json form); false: no such species (no such world, or its roster has no such)

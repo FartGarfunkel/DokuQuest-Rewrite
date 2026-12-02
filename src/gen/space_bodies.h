@@ -84,6 +84,9 @@ void setGalaxySeed(i32 seed);                 // the open world's (sim/level.cpp
 // far worlds this save keeps on the land they had before the planet records ({"s0p1": 1}: an archetype's card, land and
 // look, so its saved chunks meet land made the same way); every other far world's card is its record's (sim/level.cpp)
 void setFarLandVersions(const json& v);
+// the land a far world keeps in this save: 0 its record's (with its far life), 1 an archetype's (set foot on before the
+// records), 2 its record's without its far life (set foot on before it: gen/far_life.h)
+int farLandVersion(const std::string& key);
 const std::vector<StarSystem>& starSystems();   // the six near stars
 const StarSystem* starSystem(const std::string& key);   // a near star or an open one ("s3", "s1048923745"); null: none
 const StarSystem* systemOfWorld(const std::string& worldKey);   // a far world's star; null for the home system's
