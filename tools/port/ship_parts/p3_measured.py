@@ -19,10 +19,16 @@ GUNS = {'a': 'Photon Array', 'b': 'Twin Array', 'c': 'Phase Beam', 'd': 'Cyclotr
 def _cut(d):   # (silTol: how far, in blocks, our straight runs between its sections stray from its silhouettes at worst)
     return {'pieces': d['pieces'], 'nozzles': d.get('nozzles', []), 'silhouette': d['silhouette'], 'silTol': d.get('silTol', 0.25)}
 
+# (left out for now: parts whose far ends or many small parts our pieces don't follow, or too heavy to draw: a hand pass)
+LEFT_OUT = {'airlock_d', 'gun_h', 'generator_3', 'decoration_10', 'tractor_1x2'}
+# (the game's own build of these strays a little more than our study's loft: their tolerance as built, blocks)
+AS_BUILT = {'connector_1x1_9': 0.35, 'connector_1x1_13': 0.6, 'gun_a': 1.0, 'generator_0': 0.45}
+
 MODULES = {}
 def _add(key, meas, kind, name, stats, extra=None, face='top'):
-    if meas not in MEAS: return
+    if meas not in MEAS or meas in LEFT_OUT: return
     params = {face: _cut(MEAS[meas])}
+    if meas in AS_BUILT: params[face]['silTol'] = max(params[face]['silTol'], AS_BUILT[meas])
     if extra: params.update(extra)
     MODULES[key] = {'kind': kind, 'name': name, 'build': 'measured_mount', 'params': params, 'variants': [{'id': 'measured'}], 'stats': stats}
 
