@@ -57,6 +57,12 @@
     "n": 4,
     "price": 6,
     "itemsSpace": true
+   },
+   {
+    "item": "void_ice",
+    "n": 6,
+    "price": 8,
+    "itemsSpace": true
    }
   ]
  },
@@ -300,6 +306,24 @@
     "item": "sunbrass_ingot",
     "n": 1,
     "price": 8
+   },
+   {
+    "item": "hull_spine",
+    "n": 1,
+    "price": 14,
+    "itemsSpace": true
+   },
+   {
+    "item": "jump_coil_assembly",
+    "n": 1,
+    "price": 23,
+    "itemsSpace": true
+   },
+   {
+    "item": "drift_platinum",
+    "n": 2,
+    "price": 36,
+    "itemsSpace": true
    }
   ]
  },
@@ -404,6 +428,12 @@
     "n": 2,
     "price": 14,
     "itemsSpace": true
+   },
+   {
+    "item": "med_pack",
+    "n": 1,
+    "price": 16,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -414,6 +444,12 @@
    },
    {
     "item": "salt_crystal",
+    "n": 4,
+    "price": 6,
+    "itemsSpace": true
+   },
+   {
+    "item": "sea_salt",
     "n": 4,
     "price": 6,
     "itemsSpace": true
@@ -462,6 +498,12 @@
     "item": "field_refiner",
     "n": 1,
     "price": 24,
+    "itemsSpace": true
+   },
+   {
+    "item": "battery_dense",
+    "n": 2,
+    "price": 18,
     "itemsSpace": true
    }
   ],
@@ -529,6 +571,12 @@
     "n": 1,
     "price": 48,
     "itemsSpace": true
+   },
+   {
+    "item": "battery_flux",
+    "n": 1,
+    "price": 45,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -539,8 +587,8 @@
    },
    {
     "item": "data_shard",
-    "n": 1,
-    "price": 10,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
@@ -553,6 +601,18 @@
     "item": "logic_lattice",
     "n": 1,
     "price": 60,
+    "itemsSpace": true
+   },
+   {
+    "item": "neural_cache",
+    "n": 1,
+    "price": 14,
+    "itemsSpace": true
+   },
+   {
+    "item": "mind_crystal",
+    "n": 1,
+    "price": 23,
     "itemsSpace": true
    }
   ]
@@ -655,20 +715,56 @@
    },
    {
     "item": "ore_concentrate",
-    "n": 1,
-    "price": 10,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
     "item": "fastener_kit",
-    "n": 1,
-    "price": 10,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
     "item": "ration_crate",
+    "n": 4,
+    "price": 5,
+    "itemsSpace": true
+   },
+   {
+    "item": "drift_silver",
+    "n": 4,
+    "price": 22,
+    "itemsSpace": true
+   },
+   {
+    "item": "drift_gold",
+    "n": 2,
+    "price": 22,
+    "itemsSpace": true
+   },
+   {
+    "item": "prism_geode",
     "n": 1,
-    "price": 10,
+    "price": 14,
+    "itemsSpace": true
+   },
+   {
+    "item": "stellar_core_sample",
+    "n": 1,
+    "price": 23,
+    "itemsSpace": true
+   },
+   {
+    "item": "plasma_flask",
+    "n": 1,
+    "price": 14,
+    "itemsSpace": true
+   },
+   {
+    "item": "sun_capsule",
+    "n": 1,
+    "price": 23,
     "itemsSpace": true
    }
   ]
@@ -712,6 +808,12 @@
     "n": 1,
     "price": 16,
     "itemsSpace": true
+   },
+   {
+    "item": "dream_amber",
+    "n": 1,
+    "price": 16,
+    "itemsSpace": true
    }
   ],
   "buys": [
@@ -732,26 +834,62 @@
    },
    {
     "item": "star_pearl",
-    "n": 1,
-    "price": 9,
+    "n": 4,
+    "price": 5,
     "itemsSpace": true
    },
    {
     "item": "cut_geode",
-    "n": 1,
-    "price": 26,
+    "n": 2,
+    "price": 5,
     "itemsSpace": true
    },
    {
     "item": "builder_idol",
     "n": 1,
-    "price": 66,
+    "price": 7,
     "itemsSpace": true
    },
    {
     "item": "heartsteel_billet",
     "n": 1,
-    "price": 66,
+    "price": 7,
+    "itemsSpace": true
+   },
+   {
+    "item": "dream_amber",
+    "n": 1,
+    "price": 14,
+    "itemsSpace": true
+   },
+   {
+    "item": "void_bloom",
+    "n": 1,
+    "price": 23,
+    "itemsSpace": true
+   },
+   {
+    "item": "starforged_plate",
+    "n": 1,
+    "price": 14,
+    "itemsSpace": true
+   },
+   {
+    "item": "heart_alloy",
+    "n": 1,
+    "price": 23,
+    "itemsSpace": true
+   },
+   {
+    "item": "vintage_cask",
+    "n": 1,
+    "price": 14,
+    "itemsSpace": true
+   },
+   {
+    "item": "heirloom_tapestry",
+    "n": 1,
+    "price": 23,
     "itemsSpace": true
    }
   ]
@@ -820,9 +958,34 @@
     "item": "breathleaf",
     "n": 4,
     "price": 6
+   },
+   {
+    "item": "med_patch",
+    "n": 2,
+    "price": 14,
+    "itemsSpace": true
+   },
+   {
+    "item": "med_pack",
+    "n": 1,
+    "price": 16,
+    "itemsSpace": true
+   },
+   {
+    "item": "trauma_kit",
+    "n": 1,
+    "price": 34,
+    "itemsSpace": true
    }
   ],
-  "buys": []
+  "buys": [
+   {
+    "item": "sea_frond",
+    "n": 4,
+    "price": 6,
+    "itemsSpace": true
+   }
+  ]
  },
  "talk": {
   "greet": [

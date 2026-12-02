@@ -99,13 +99,13 @@
      3,
      5
     ],
-    "main": "crushed_silver",
-    "second": "gold_nugget",
+    "main": "drift_silver",
+    "second": "drift_gold",
     "secondOdds": 0.2,
-    "fuel": "crude_lump",
+    "fuel": "void_ice",
     "fuelOdds": 0.5,
     "fuelMul": 5,
-    "fuelUnit": 10,
+    "fuelUnit": 7,
     "geodeOdds": 0.2,
     "geode": "minerals"
    },
@@ -114,17 +114,17 @@
      3,
      5
     ],
-    "fuel": "crude_lump",
+    "fuel": "void_ice",
     "fuelOdds": 1.0,
     "fuelMul": 10,
-    "fuelUnit": 10
+    "fuelUnit": 7
    },
    "rare": {
     "count": [
      5,
      10
     ],
-    "main": "nebulite_shard",
+    "main": "drift_platinum",
     "geodeOdds": 0.2,
     "geode": "exotics",
     "locatorOdds": 0.005
@@ -687,8 +687,8 @@
     {
      "give": "item",
      "item": "gold_coin",
-     "min": 1,
-     "max": 4,
+     "min": 8,
+     "max": 40,
      "chance": 10,
      "ref": "units, the larger"
     },
@@ -703,8 +703,8 @@
     {
      "give": "item",
      "item": "gold_coin",
-     "min": 1,
-     "max": 1,
+     "min": 2,
+     "max": 4,
      "chance": 40,
      "ref": "units"
     },
@@ -856,8 +856,8 @@
     {
      "give": "item",
      "item": "gold_coin",
-     "min": 1,
-     "max": 1,
+     "min": 2,
+     "max": 4,
      "chance": 20,
      "ref": "units"
     },
@@ -1105,8 +1105,8 @@
     {
      "give": "item",
      "item": "gold_coin",
-     "min": 1,
-     "max": 2,
+     "min": 4,
+     "max": 20,
      "chance": 25,
      "ref": "units"
     },
@@ -1433,5 +1433,9 @@
   "takeShare": 0.1,
   "hail": "Pirates! They are scanning your hold. Fight them off from outside, or set a course to get away.",
   "loot": "pirate_loot"
+ },
+ "money": {
+  "unitsPerCoin": 2500,
+  "nanitesPerCoin": 10
  }
 }

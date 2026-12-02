@@ -12,6 +12,7 @@
 #include "core/registry.h"
 #include "world/world.h"
 #include <cmath>
+#include <cctype>
 
 namespace dq {
 
@@ -35,6 +36,32 @@ std::vector<int> fabRecipes(Level& lv) {
 float fabSeconds(const Recipe& r) {
   int n = 0; for (auto& [k, c] : recipeIngredients(r)) n += c;
   return std::clamp(3.5f + n * 0.4f, 4.f, 12.f);
+}
+
+std::string fabCategory(const Recipe& r) {
+  const ItemDef* d = reg().item(r.out);
+  if (!d) return "other";
+  const std::string& k = d->key;
+  if (d->has("theme") && d->props["theme"].is_string()) { std::string t = d->props["theme"].get<std::string>(); for (char& c : t) c = (char)std::tolower((unsigned char)c); return "furniture:" + t; }
+  static const char* COMP[] = {"metal_plating", "carbon_weave", "seal_strip", "micro_chip", "wiring_loom", "bonding_gel", "flux_core", "logic_lattice",
+                               "copper_wire", "circuit_board", "logic_core", "copper_coil", "prism_alloy"};
+  for (const char* c : COMP) if (k == c) return "components";
+  if (d->has("hazardPack") || d->has("airCanister") || d->has("mtBattery") || d->has("suitModule") || k == "pack_canister" || k == "multitool_battery") return "packs";
+  if (d->has("shipPart") || d->has("shipModule") || d->has("starDrive") || d->has("coilBooster") || d->has("keelKit") || d->has("shipBeacon") || k.rfind("sk_", 0) == 0) return "ship";
+  if (d->has("tool") || d->has("techModule") || d->has("oreScanner") || d->has("hullWelder") || d->has("shipWrench") || d->has("ventTap") || d->has("surveyScanner")
+      || d->has("terrainShaper") || k.find("multitool") != std::string::npos || k == "tool_bench" || k == "field_refiner" || k == "refinery" || k == "fabricator" || k == "suit_bench") return "machines";
+  if (const BlockDef* b = d->block.empty() ? nullptr : &reg().block(reg().blockId(d->block)); b && (b->has("refiner") || b->has("fabricator") || b->has("toolBench"))) return "machines";
+  return "other";
+}
+const std::vector<std::string>& fabCategoryOrder() {
+  static const std::vector<std::string> O = {"", "ship", "components", "packs", "machines", "furniture:station", "furniture:outpost", "furniture:alien", "furniture:derelict", "other"};
+  return O;
+}
+std::string fabCategoryName(const std::string& cat) {
+  if (cat.empty()) return "ALL";
+  if (cat.rfind("furniture:", 0) == 0) { std::string t = cat.substr(10); for (char& c : t) c = (char)std::toupper((unsigned char)c); return "FURNITURE: " + t; }
+  std::string t = cat; for (char& c : t) c = (char)std::toupper((unsigned char)c);
+  return t == "PACKS" ? "PACKS AND CELLS" : t == "MACHINES" ? "MACHINES AND TOOLS" : t;
 }
 
 FabState fabState(Level& lv, World& w, ivec3 at) {
