@@ -1,5 +1,5 @@
 {
- "_doc": "The home system's other worlds (the first milestone's section 4: docs/superpowers/specs/2026-12-01-first-milestone-design.md; tools/port/starting_system.py writes their lists). Each is a realm of its own (realm id), its land made by gen/planet_gen.cpp from the card's land section (band-local y, 0..255): a height or (deck, islands) a cloud deck with floating islands; its ores in veins; its flora (on: surface, ground, cave, crater, under: hanging under an island). Its place read by the game: gravity (1 = home), air (breathable, thin, none, poison), warmth in degrees C (day, night, deep = 12+ blocks down, or under a giant's cloud deck), radiation (0-5, on the surface), storms (dust, snow, lightning), the sky's look, its day in home days. reach: the ship's repairs done before it can go there (sim/ship.cpp). trip: the ship's cruise from home orbit (seconds) and fuel cells each way; hops: a shorter way to a neighbour. life: its creatures (sim/space_life.cpp), where (surface, cave or air), how often (weight), how many together, day or night only.",
+ "_doc": "The home system's other worlds (the first milestone's section 4: docs/superpowers/specs/2026-12-01-first-milestone-design.md; tools/port/starting_system.py writes their lists). Each is a realm of its own (realm id), its land made by gen/planet_gen.cpp from the card's land section (band-local y, 0..255): a height or (deck, islands) a cloud deck with floating islands; its ores in veins; its flora (on: surface, ground, cave, crater, under: hanging under an island). Its place read by the game: gravity (1 = home), air (breathable, thin, none, poison), warmth in degrees C (day, night, deep = 12+ blocks down, or under a giant's cloud deck), radiation (0-5, on the surface), storms (dust, snow, lightning), the sky's look, its day in home days. reach: the ship's repairs done before it can go there (sim/ship.cpp). trip: the ship's cruise from home orbit (seconds) and fuel cells each way; hops: a shorter way to a neighbour. life: its creatures (sim/space_life.cpp), where (surface, cave or air), how often (weight), how many together, day or night only. decor: the land's stones, boulders, spires, bones, wreckage and vents (tools/port/planet_life.py), placed as the flora is (stack: pieces high, a range; patch: [scale, min] only where a slow noise is past min; noCrater: never in a crater's bowl; above: only where the land is higher), before it, so a plant never stands where a boulder is.",
  "bodies": {
   "moon": {
    "name": "the Moon",
@@ -143,6 +143,62 @@
       "block": "frost_bloom",
       "on": "cave",
       "per": 2
+     }
+    ],
+    "decor": [
+     {
+      "block": "moon_stones",
+      "on": "surface",
+      "per": 11
+     },
+     {
+      "block": "moon_rock",
+      "on": "surface",
+      "per": 5
+     },
+     {
+      "block": "moon_boulder",
+      "on": "surface",
+      "per": 0.8,
+      "noCrater": true
+     },
+     {
+      "block": "rime_formation",
+      "on": "crater",
+      "per": 0.5,
+      "stack": [
+       1,
+       2
+      ]
+     },
+     {
+      "block": "builder_pillar",
+      "on": "surface",
+      "per": 0.12,
+      "stack": [
+       1,
+       3
+      ],
+      "cluster": 3,
+      "patch": [
+       300,
+       0.45
+      ],
+      "noCrater": true
+     },
+     {
+      "block": "lander_wreck",
+      "on": "surface",
+      "per": 0.04
+     },
+     {
+      "block": "moon_stalagmite",
+      "on": "cave",
+      "per": 5,
+      "stack": [
+       1,
+       3
+      ]
      }
     ]
    },
@@ -347,6 +403,61 @@
       "on": "surface",
       "per": 1.5
      }
+    ],
+    "decor": [
+     {
+      "block": "rust_stones",
+      "on": "surface",
+      "per": 9
+     },
+     {
+      "block": "rust_rock",
+      "on": "surface",
+      "per": 2.5
+     },
+     {
+      "block": "rust_boulder",
+      "on": "surface",
+      "per": 0.4
+     },
+     {
+      "block": "rust_spire",
+      "on": "surface",
+      "per": 0.35,
+      "stack": [
+       2,
+       5
+      ],
+      "cluster": 2,
+      "patch": [
+       180,
+       0.2
+      ]
+     },
+     {
+      "block": "fossil_ribs",
+      "on": "surface",
+      "per": 0.25
+     },
+     {
+      "block": "fossil_skull",
+      "on": "surface",
+      "per": 0.12
+     },
+     {
+      "block": "crashed_probe",
+      "on": "surface",
+      "per": 0.03
+     },
+     {
+      "block": "rust_stalagmite",
+      "on": "cave",
+      "per": 5,
+      "stack": [
+       1,
+       3
+      ]
+     }
     ]
    },
    "life": [
@@ -533,6 +644,32 @@
       "block": "storm_glass_cluster",
       "on": "under",
       "per": 1.5
+     }
+    ],
+    "decor": [
+     {
+      "block": "skyrock_stones",
+      "on": "surface",
+      "per": 6
+     },
+     {
+      "block": "skyrock_boulder",
+      "on": "surface",
+      "per": 0.3
+     },
+     {
+      "block": "storm_formation",
+      "on": "surface",
+      "per": 0.4,
+      "stack": [
+       1,
+       3
+      ]
+     },
+     {
+      "block": "crashed_hull",
+      "on": "surface",
+      "per": 0.06
      }
     ]
    },
@@ -728,6 +865,78 @@
       "block": "char_root_plant",
       "on": "surface",
       "per": 2.5
+     }
+    ],
+    "decor": [
+     {
+      "block": "ash_stones",
+      "on": "surface",
+      "per": 8
+     },
+     {
+      "block": "ash_rock",
+      "on": "surface",
+      "per": 3
+     },
+     {
+      "block": "basalt_boulder",
+      "on": "surface",
+      "per": 0.8
+     },
+     {
+      "block": "basalt_spire",
+      "on": "surface",
+      "per": 3,
+      "stack": [
+       1,
+       2
+      ]
+     },
+     {
+      "block": "basalt_spire",
+      "on": "surface",
+      "per": 1.5,
+      "stack": [
+       3,
+       6
+      ]
+     },
+     {
+      "block": "ash_vent",
+      "on": "surface",
+      "per": 0.5
+     },
+     {
+      "block": "charred_snag",
+      "on": "surface",
+      "per": 1.2,
+      "stack": [
+       2,
+       4
+      ],
+      "patch": [
+       140,
+       -0.1
+      ]
+     },
+     {
+      "block": "fire_opal_formation",
+      "on": "surface",
+      "per": 0.2,
+      "stack": [
+       1,
+       2
+      ],
+      "below": 150
+     },
+     {
+      "block": "ash_stalagmite",
+      "on": "cave",
+      "per": 5,
+      "stack": [
+       1,
+       3
+      ]
      }
     ]
    },

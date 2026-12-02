@@ -418,6 +418,7 @@ static const std::vector<lpc::Species>& speciesList() {
 static const lpc::Species* speciesFor(const RigModel& M) {
   auto fits = [&](const lpc::Species& s) { return !s.rig || M.rig == s.rig; };
   for (const auto& s : speciesList()) if (M.key == s.name && fits(s)) return &s;
+  if (!M.lowPolyAs.empty()) for (const auto& s : speciesList()) if (M.lowPolyAs == s.name && fits(s)) return &s;   // (a kit creature: its plan's shaper)
   if (!M.packBase.empty()) for (const auto& s : speciesList()) if (M.packBase == s.name && fits(s)) return &s;
   for (const auto& s : speciesList()) if (s.prefix && M.key.rfind(std::string(s.name) + "_", 0) == 0 && fits(s)) return &s;
   return nullptr;

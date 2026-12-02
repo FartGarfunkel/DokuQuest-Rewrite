@@ -69,6 +69,7 @@ void registerDreamlightLayer();
 void registerStatueLayer();
 void registerHeadLayer();   // render/head_layer.cpp
 void registerNetherFxLayer();   // render/nether_fx_layer.cpp
+void registerPlanetFxLayer();   // render/planet_fx_layer.cpp
 void registerWeaponTrailLayer();   // render/weapon_trail_layer.cpp
 void registerFurnaceLayer();   // render/furnace_layer.cpp
 void registerHandsFurnaces();   // render/hands_furnaces.cpp
@@ -122,6 +123,7 @@ void registerItemLayers() {
   registerWaystoneLayer();  // the waystones' runes lit for the ones you know, motes, their names (render/waystone_layer.cpp)
   registerHeadLayer();      // placed mob heads (render/head_layer.cpp)
   registerNetherFxLayer();  // the Nether lands' eruptions, embers, fumes and glints (render/nether_fx_layer.cpp)
+  registerPlanetFxLayer();  // the other worlds' vents breathing (render/planet_fx_layer.cpp)
 }
 
 // ------------------------------------------------------------------ the arm

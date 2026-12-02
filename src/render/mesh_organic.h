@@ -10,5 +10,11 @@ namespace dq {
 // reeds, bulb, root, tuft, bladder, cap) are low-poly shapes, each facet one colour of the plant's own picture
 bool emitOrganic(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int y, int z);
 bool organicShapeKnown(const std::string& shape);
+// the other worlds' land decor (render/mesh_decor.cpp: rocks, rock, boulder, spire, pillar, formation, vent, ribs, skull,
+// wreck, snag) and their plants past the first few (render/mesh_flora.cpp), by "organicShape"; false: not one of them
+bool emitDecorShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, const std::string& shape, int x, int y, int z);
+bool emitFloraShape(MeshCtx& c, std::vector<ChunkVertex>& d, const BlockDef& b, const std::string& shape, int x, int y, int z);
+bool decorShapeKnown(const std::string& shape);
+bool floraShapeKnown(const std::string& shape);
 
 } // namespace dq
