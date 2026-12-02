@@ -7,6 +7,7 @@
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/content.h"
+#include "sim/way_net.h"
 #include "sim/events.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
@@ -539,8 +540,39 @@ void visitorPosesFromNet(Level& lv, const json& j) {
   }
 }
 
+bool visitorFollow(Level& lv, const std::string& owner, int realm, const std::string& place, glm::dvec3 at, vec3 front, std::string& said) {
+  VisitorFly* f = flyOf(lv);
+  const int shipRealm = visitorRealmOf(lv, owner);
+  if (!f || shipRealm < 0 || lv.isRemote()) return false;
+  if (realm == shipRealm) return true;   // (a hop aboard it: it stays where it is)
+  for (auto& e : lv.entities())
+    if (!e->removed && e->isPlayer() && e->realm == shipRealm && static_cast<Player*>(e.get())->name != owner && !static_cast<Player*>(e.get())->dead) {
+      said = "Your ship stays where it is: " + static_cast<Player*>(e.get())->name + " is aboard"; return true;
+    }
+  const bool land = realm == REALM_MAIN ? (place.empty() || place == "home") : bodyOfRealm(realm) != nullptr;
+  if (!land) { said = "Your ship can't follow you there: it waits where it stood"; return true; }
+  VisitorFly::V& v = f->of(owner);
+  const ShipPose& s = v.pose;
+  if ((s.mode == FlyMode::Landed || s.mode == FlyMode::Air) && s.realm == realm && glm::length(glm::dvec2(s.p.x - at.x, s.p.z - at.z)) < 160) return true;   // (there already)
+  // out in front of the stone, coming down by itself (the landing spirals out from there to flat clear ground)
+  ShipPose n; n.mode = FlyMode::Air; n.phase = FlyPhase::Air; n.realm = realm; n.body = realm == REALM_MAIN ? std::string("home") : place;
+  n.gear = 0; n.yaw = s.yaw;
+  n.p = glm::dvec3(at.x + front.x * 26.0, bandBase() + 200, at.z + front.z * 26.0);
+  v.pose = n; v.prev = n; v.autoLand = true; v.searchAt = n.p; v.searchN = 0; v.searchT = 0;
+  json& vr = visitorsOf(lv)[owner]; vr["pose"] = n.toJson(); vr["autoLand"] = true;
+  lv.world(realm);
+  said = "Your own ship came with you: it's coming down by the waystone";
+  DQ_LOG("visitors: %s's ship follows them through a waystone to realm %d", owner.c_str(), realm);
+  return true;
+}
+
 void registerVisitorShips() {
   registerLevelSystem([](Level& lv) -> std::shared_ptr<LevelSystem> { return std::make_shared<VisitorFly>(lv); });
+  // a waystone hop (sim/way_net.h): a traveller's own ship follows them; the world's ship is left to its own crew
+  setWayShipHook([](Level& lv, Player& p, const WayStone& to, std::string& said) {
+    if (!visitorRecord(lv, p.name)) return false;
+    return visitorFollow(lv, p.name, to.realm, to.place, glm::dvec3(to.pos) + glm::dvec3(0.5, 0, 0.5), wayFront(to.facing), said);
+  });
 }
 
 } // namespace dq

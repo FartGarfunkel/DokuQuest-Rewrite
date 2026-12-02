@@ -23,6 +23,8 @@
 #include "sim/ship_modules.h"
 #include "sim/ship_fly.h"
 #include "sim/content.h"
+#include "sim/way_net.h"
+#include "gen/space_bodies.h"
 #include "sim/wallet.h"
 #include "sim/clothing.h"
 #include "gen/ship_realm.h"
@@ -378,6 +380,20 @@ static void netTests(ThreadPool* pool, int port) {
   // set it down again and get up
   onHost<bool>(g, [&](Level& lv) { visitorLandNow(lv, NAME); Player* gp = hostPlayer(lv, NAME); if (gp) gp->riding = 0; return true; }, false);
   pump(g, 2, [] { return false; });
+  // a waystone hop (sim/way_net.h): their own ship follows them to the Moon, coming down by the stone; the host's stays
+  struct Hop { bool took = false; int realm = -1, mode = -1; bool hostSame = false; std::string said; };
+  const Hop hop = onHost<Hop>(g, [&](Level& lv) {
+    Hop o; Player* gp = hostPlayer(lv, NAME); const ShipPose hb = shipPoseOf(lv);
+    const BodyCard* moon = bodyOfRealm(REALM_BODY0);
+    WayStone to; to.realm = REALM_BODY0; to.place = moon ? moon->key : std::string("moon"); to.pos = ivec3(10, dimBase(DIM_OVERWORLD) + 90, 10); to.facing = 0;
+    std::string said;
+    o.took = gp && wayShipFollow(lv, *gp, to, &said); o.said = said;
+    const ShipPose v = visitorPose(lv, NAME); o.realm = v.realm; o.mode = (int)v.mode;
+    const ShipPose ha = shipPoseOf(lv); o.hostSame = ha.mode == hb.mode && ha.realm == hb.realm && glm::distance(ha.p, hb.p) < 0.01;
+    return o; }, Hop());
+  check(hop.took && hop.realm == REALM_BODY0 && hop.mode == (int)FlyMode::Air && hop.hostSame,
+        "through a waystone to the Moon: their own ship follows them, coming down by the stone; the host's stays put (" + hop.said + ")");
+  check(pump(g, 15, [&] { return visitorPose(*g.lv, NAME).realm == REALM_BODY0; }), "and the guest's game sees their ship over the Moon");
   // write-ahead: 4 diamonds thrown down; the file has them gone before the host can have them
   const int before = g.nc->stats.travellerWrites;
   g.me->inv[0].n -= 4;

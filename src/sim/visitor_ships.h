@@ -57,6 +57,10 @@ bool visitorHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, boo
 bool visitorHelmSteers(Level& lv, const Player& p);
 // walking between any visiting ship and the world it stands in (the controller, after each move)
 void visitorCrossing(Level& lv, Player& p, float dt);
+// its owner went through a waystone (sim/way_net.h's hook): their ship follows, coming down by the far stone on a world (at:
+// the stone, front: the way out in front of it); it stays (and says why) when someone else is aboard or it can't go there
+// (a station, a pocket realm). True: the hop was this ship's to answer (the world's own ship is left alone)
+bool visitorFollow(Level& lv, const std::string& owner, int realm, const std::string& place, glm::dvec3 at, vec3 front, std::string& said);
 // (tests: set down at once where it would land; true once it stands)
 bool visitorLandNow(Level& lv, const std::string& owner);
 
