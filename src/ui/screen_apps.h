@@ -10,7 +10,8 @@
 //              STARS (the galaxy round the ship from above: every star by its colour, the drive's reach, the stars been
 //              to, the way to the Centre; a star touched, its card and JUMP), NAV
 //   HelmStatus the helm's left screen: SHIP;  HelmPower the right one: POWER
-//   Kiosk      the status kiosk: SHIP, REPAIRS, LOG;  Terminal the wall terminal: LOG, REPAIRS, SHIP
+//   Kiosk      the status kiosk: SHIP, REPAIRS, LOG;  Terminal the wall terminal: AI (the ship's mind, sim/ship_mind.h:
+//              its face, the line it's saying typed out, REBOOT / NEXT / STATUS as the terminal's own use), LOG, REPAIRS, SHIP
 //   PowerBoard the power board: POWER;  Breaker the breaker panel: its main breaker (thrown by the block's use)
 //   Trade      the waystation's depot, trade terminal and shipyard: the stall's deals;  Jobs the job board
 //   Repair     a burnt-out panel's readout: the repair it stands for, what it still wants from your bags, Fit (its use)
@@ -31,7 +32,7 @@ namespace dq {
 class GameSession;
 
 enum class SiteKind : u8 { Computer, HelmNav, HelmStatus, HelmPower, Kiosk, Terminal, PowerBoard, Breaker, Trade, Jobs, Repair, Holo, Scan, Fab, StarMap, Waystone, Talk, Count };
-enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug, Stars, Ways, Talk, Wares, Work };
+enum class SApp : u8 { Run, Prog, Ship, Power, Log, Repairs, Nav, Trade, Jobs, Breaker, Fix, Scan, Fab, Debug, Stars, Ways, Talk, Wares, Work, Mind };
 const std::vector<SApp>& siteApps(SiteKind k);
 const char* siteKindName(SiteKind k);
 const char* appName(SApp a);

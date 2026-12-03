@@ -13,6 +13,7 @@
 #include "render/item_layers.h"
 #include "render/content_draw.h"
 #include "sim/ship.h"
+#include "sim/ship_mind.h"
 #include "sim/ship_fly.h"
 #include "sim/ship_combat.h"
 #include "sim/ship_alerts.h"
@@ -177,8 +178,38 @@ const char* const LOG_LINES[] = {"DIAG BUS 1  OK", "COOLANT    71%", "HULL TEMP 
                                  "AUX PWR  STBY", "SCAN SWEEP", "GYRO TRIM  OK", "COMMS  QUIET", "FILTER 3   OK", "PUMP 2     OK",
                                  "SEALS      OK", "GRAV TRIM  OK", "LOG ROTATE", "RAD  NOMINAL"};
 constexpr int LOG_N = (int)(sizeof(LOG_LINES) / sizeof(LOG_LINES[0]));
+// the ship's mind on the wall terminal by the pad (sim/ship_mind.h), on the reserve cells: asleep, asking to be rebooted;
+// a line just said (for 15 seconds), its name over the line typed out at its speed, wrapped to the screen
+struct MindPic { bool on = false; std::vector<std::string> rows; };
+MindPic mindPic(Level& lv) {
+  MindPic m;
+  if (!lv.info.rules.is_object() || !lv.info.rules.value("shipStart", false)) return m;
+  const MindView v = shipMindView(lv);
+  static int seenId = -1; static double seenAt = 0;
+  if (v.id != seenId) { seenId = v.id; seenAt = nowSeconds(); }
+  const double age = nowSeconds() - seenAt;
+  if (v.awake && !(v.talking && (age < 15 || v.more))) return m;
+  m.on = true;
+  if (!v.awake && !v.talking) { m.rows = {"SYSTEM DOWN", "", "PLEASE REBOOT"}; return m; }
+  m.rows.push_back(upper(v.name) + ":");
+  std::string t = v.text.substr(0, std::min(v.text.size(), (size_t)std::max(0.0, age * v.cps)));
+  std::string row, word;
+  for (size_t i = 0; i <= t.size() && m.rows.size() < 5; i++) {   // (a word at a time, 15 to a row; "$ ..." left off)
+    const bool end = i == t.size() || t[i] == '\n' || t[i] == ' ';
+    if (!end) { word += t[i]; continue; }
+    if (word.rfind("$", 0) == 0 && row.empty() && m.rows.size() == 1) { while (i < t.size() && t[i] != '\n') i++; word.clear(); continue; }
+    if (word != ">") { if (!row.empty() && row.size() + 1 + word.size() > 15) { m.rows.push_back(row); row.clear(); } row += (row.empty() ? "" : " ") + word; }
+    word.clear();
+    if (i < t.size() && t[i] == '\n' && !row.empty()) { m.rows.push_back(row); row.clear(); }
+  }
+  if (!row.empty() && m.rows.size() < 5) m.rows.push_back(row);
+  if (m.rows.size() > 5) m.rows.resize(5);
+  for (std::string& r : m.rows) r = upper(r);
+  return m;
+}
 std::string logKey(Level& lv) {
   const json& sh = lv.info.data.value("ship", json::object());
+  if (const MindPic m = mindPic(lv); m.on) { std::string k = "mind" + std::to_string((long long)(nowSeconds() * 2.0) % 2); for (auto& r : m.rows) k += "|" + r; return k; }
   return std::to_string(sh.value("power", false)) + shipFaultKind(lv) + "@" + std::to_string((long long)(nowSeconds() * 2.0));
 }
 std::vector<u8> paintLog(Level& lv) {
@@ -186,6 +217,10 @@ std::vector<u8> paintLog(Level& lv) {
   const json& sh = lv.info.data.value("ship", json::object());
   const long long t2 = (long long)(nowSeconds() * 2.0);   // (half seconds: the cursor blinks, the lines move every other)
   const bool cursor = t2 % 2 == 0;
+  if (const MindPic m = mindPic(lv); m.on) {
+    for (size_t i = 0; i < m.rows.size(); i++) glyphs(px, 2, (int)i * 8, m.rows[i] + (i + 1 == m.rows.size() && cursor ? "_" : ""), i == 0 ? 0x8CFFA8 : 0xD8FFE4);
+    return px;
+  }
   if (!sh.value("power", false)) { if (cursor) glyphs(px, 2, 32, "_", 0x39FF6A); return px; }
   const long long first = t2 / 2;
   for (int i = 0; i < 4; i++) glyphs(px, 2, i * 8, "> " + std::string(LOG_LINES[(first + i) % LOG_N]), i == 3 ? 0x8CFFA8 : 0x39FF6A);

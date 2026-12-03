@@ -23,6 +23,8 @@
 #include "sim/travel.h"
 #include "core/registry.h"
 #include "world/world.h"
+#include "sim/ship_mind.h"
+#include <map>
 #include <algorithm>
 #include <cmath>
 #include <set>
@@ -36,7 +38,7 @@ const std::vector<SApp>& siteApps(SiteKind k) {
       {SApp::Ship},                                                   // HelmStatus
       {SApp::Power},                                                  // HelmPower
       {SApp::Ship, SApp::Repairs, SApp::Log},                         // Kiosk
-      {SApp::Log, SApp::Repairs, SApp::Ship},                         // Terminal
+      {SApp::Mind, SApp::Log, SApp::Repairs, SApp::Ship},             // Terminal (AI: the ship's mind)
       {SApp::Power},                                                  // PowerBoard
       {SApp::Breaker},                                                // Breaker
       {SApp::Trade},                                                  // Trade
@@ -55,7 +57,7 @@ const char* siteKindName(SiteKind k) {
   return N[std::clamp((int)k, 0, (int)SiteKind::Count - 1)];
 }
 const char* appName(SApp a) {
-  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG", "STARS", "WAYS", "TALK", "WARES", "WORK"};
+  static const char* N[] = {"RUN", "PROG", "SHIP", "POWER", "LOG", "REPAIRS", "NAV", "TRADE", "JOBS", "BREAKER", "FIX", "SCAN", "FAB", "DEBUG", "STARS", "WAYS", "TALK", "WARES", "WORK", "AI"};
   return N[(int)a];
 }
 SApp currentApp(const ScreenState& st) { const auto& A = siteApps(st.kind); return A[(size_t)std::clamp(st.app, 0, (int)A.size() - 1)]; }
@@ -230,6 +232,78 @@ void appLog(TouchUi& ui, ScreenState& st, AppCtx& c, float y) {
   L.push_back({std::fmod(ui.time, 1.0) < 0.5 ? "> _" : "> ", ui.th.ink});
   const Rows r = rows(ui, st, vec2(M, y), vec2(ui.size.x - M, ui.size.y - M), (int)L.size(), 15);
   for (int i = r.first; i < (int)L.size() && i < r.first + r.shown; i++) ui.text(vec2(M, y + (i - r.first) * 15), fit(ui, L[(size_t)i].first, ui.size.x - 2 * M - 4), L[(size_t)i].second);
+}
+
+// ---- AI: the ship's mind (sim/ship_mind.h): its face, the line it's saying typed out, the terminal's use as a button ----
+void appMind(TouchUi& ui, ScreenState&, AppCtx& c, float y) {
+  Level* lv = levelOf(c);
+  if (!lv) { header(ui, y, "SHIP'S MIND"); noSignal(ui, y + 20, "NO SHIP ON THE BUS"); return; }
+  const MindView v = shipMindView(*lv);
+  header(ui, y, v.name + (v.awake ? "  ONLINE" : "  OFFLINE"));
+  y += 20;
+  // the line's start, as this screen saw it (a new id: typed from the first letter)
+  static std::map<std::string, std::pair<int, double>> seen;
+  std::pair<int, double>& S = seen[std::to_string(c.pos.x) + "," + std::to_string(c.pos.y) + "," + std::to_string(c.pos.z)];
+  if (S.first != v.id) { S.first = v.id; S.second = ui.time; }
+  const size_t shown = (size_t)std::max(0.0, (ui.time - S.second) * v.cps);
+  const bool typing = v.talking && shown < v.text.size();
+  // its face: a screen in the screen, scan lines over it; asleep its eyes shut and static, rebooting its eyes sweep,
+  // talking its mouth works (two frames a half second), idle a blink every few seconds
+  const float fs = std::min(ui.size.y - y - 44, ui.size.x * 0.36f);
+  const vec2 f0(M, y), f1(M + fs, y + fs);
+  if (ui.dl && fs > 20) {
+    ui.rect(f0, f1, ui.th.bg, 255); ui.frame(f0, f1, ui.th.dim);
+    const vec2 cc = (f0 + f1) * 0.5f; const float u = fs / 16;
+    const std::string anim = !v.awake && v.id == 0 ? "sleep" : v.anim;
+    if (anim == "sleep") {
+      ui.line(cc + vec2(-4.5f * u, -1.5f * u), cc + vec2(-1.5f * u, -1.5f * u), ui.th.dim, 255, u * 0.6f);
+      ui.line(cc + vec2(1.5f * u, -1.5f * u), cc + vec2(4.5f * u, -1.5f * u), ui.th.dim, 255, u * 0.6f);
+      ui.line(cc + vec2(-1.5f * u, 3 * u), cc + vec2(1.5f * u, 3 * u), ui.th.dim, 255, u * 0.5f);
+      const float zt = (float)std::fmod(ui.time, 3.0);
+      ui.text(cc + vec2(3 * u + zt * u, -5 * u - zt * 1.5f * u), "z", ui.th.dim, 1, (int)(255 * (1 - zt / 3)));
+    } else {
+      const bool blink = std::fmod(ui.time, 3.0) < 0.12;
+      const float sweep = anim == "unique" ? (float)std::sin(ui.time * 6) * 1.5f * u : 0;
+      for (int s = -1; s <= 1; s += 2) {
+        const vec2 e = cc + vec2(s * 3 * u + sweep, -1.5f * u);
+        if (blink) ui.line(e - vec2(1.2f * u, 0), e + vec2(1.2f * u, 0), ui.th.hot, 255, u * 0.6f);
+        else ui.rect(e - vec2(1.1f * u, 1.4f * u), e + vec2(1.1f * u, 1.4f * u), ui.th.hot);
+      }
+      const bool open = typing && std::fmod(ui.time, 0.5) < 0.25;
+      if (open) ui.rect(cc + vec2(-2 * u, 2.4f * u), cc + vec2(2 * u, 4.2f * u), ui.th.hot);
+      else ui.line(cc + vec2(-2.5f * u, 3.2f * u), cc + vec2(2.5f * u, 3.2f * u), ui.th.hot, 255, u * 0.5f);
+    }
+    for (float sy = f0.y + 1; sy < f1.y; sy += 3) ui.line(vec2(f0.x + 1, sy), vec2(f1.x - 1, sy), ui.th.scan, 60);
+    if (anim == "sleep" || anim == "unique")   // (static: a few specks a frame)
+      for (int i = 0; i < 24; i++) {
+        const u32 h = ((u32)i * 2654435761u) ^ ((u32)(ui.time * 20) * 40503u);
+        const vec2 at(f0.x + 1 + (h % 997) / 997.f * (fs - 3), f0.y + 1 + ((h >> 10) % 991) / 991.f * (fs - 3));
+        ui.rect(at, at + vec2(2, 2), ui.th.ink, 50);
+      }
+  }
+  // (asleep, the whole screen is the terminal's use: a press anywhere on it reboots it; awake, a press brings its page up)
+  if (!v.awake && ui.spot(touchId("mind-face"), vec2(0, y), vec2(ui.size.x, ui.size.y - M - 34), !c.remote)) ui.passUse = true;
+  // the line, typed: "$ ..." its command (dim), the last line of a status green
+  const float tx = fs > 20 ? f1.x + M : M, tw = ui.size.x - tx - M;
+  float ty = y;
+  if (v.talking) {
+    const std::string t = v.text.substr(0, std::min(shown, v.text.size()));
+    const bool status = v.text.rfind("$ ", 0) == 0;
+    const size_t lastNl = v.text.rfind('\n');
+    size_t a = 0; int li = 0;
+    while (ty < ui.size.y - 44) {
+      const size_t b = t.find('\n', a);
+      const std::string part = t.substr(a, b == std::string::npos ? std::string::npos : b - a);
+      const bool cmd = status && li == 0, last = status && lastNl != std::string::npos && a > lastNl;
+      ty += 14.f * (float)std::max(1, ui.wrap(vec2(tx, ty), tw, part, cmd ? ui.th.dim : last ? ui.th.good : ui.th.ink, 1, 8, 14));
+      if (b == std::string::npos) break;
+      a = b + 1; li++;
+    }
+    if (!typing && v.more && std::fmod(ui.time, 1.0) < 0.6) ui.text(vec2(ui.size.x - M - 10, ui.size.y - 56), "v", ui.th.hot);
+  } else ui.wrap(vec2(tx, ty), tw, v.awake ? "Ready." : "...", ui.th.dim, 1, 4, 14);
+  // the button: the terminal's own use (the world's: a guest's goes to the host)
+  const char* label = !v.awake ? "REBOOT" : v.more ? "NEXT" : "STATUS";
+  if (ui.button(touchId("mind"), vec2(M, ui.size.y - M - 34), vec2(ui.size.x - M, ui.size.y - M), label, !c.remote, false, true)) ui.passUse = true;
 }
 
 // ---- REPAIRS: the list in order, the next one's needs ----
@@ -913,6 +987,7 @@ void drawScreenApp(TouchUi& ui, ScreenState& st, AppCtx& c) {
     case SApp::Fab: appFab(ui, st, c, y); break;
     case SApp::Stars: appStars(ui, st, c, y); break;
     case SApp::Ways: appWays(ui, st, c, y); break;
+    case SApp::Mind: appMind(ui, st, c, y); break;
     case SApp::Talk: case SApp::Wares: case SApp::Work: settleTalkApp(ui, st, c, y, A[(size_t)st.app]); break;
   }
   if (ui.time - st.noteAt < 1.6 && !st.note.empty() && ui.dl) {   // a word after a press
