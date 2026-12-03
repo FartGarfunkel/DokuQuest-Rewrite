@@ -1,0 +1,123 @@
+{
+ "_comment": "A pulse encounter (sim/ship_fly.cpp encounters): the drive meets the system's derelict ahead, she drops out, flies to it and parks alongside.",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 30"
+  },
+  {
+   "wait": 10,
+   "do": "sit",
+   "find": "sk_captain_seat"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/ship fly space"
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "flyMode": "space"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly aim moon"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship encounter"
+  },
+  {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "wait": 10,
+   "do": "press",
+   "key": "Space"
+  },
+  {
+   "secs": 2.6,
+   "do": "release",
+   "key": "Space"
+  },
+  {
+   "do": "expect",
+   "flyPhase": "space",
+   "untilFly": "space",
+   "max": 8
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly"
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "enc_01_dropped_out_chase.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly aim homedr"
+  },
+  {
+   "do": "press",
+   "key": "W"
+  },
+  {
+   "do": "press",
+   "key": "Left Shift"
+  },
+  {
+   "do": "expect",
+   "orbit": "homedr",
+   "untilFly": "homedr",
+   "max": 40
+  },
+  {
+   "do": "release",
+   "key": "W"
+  },
+  {
+   "do": "release",
+   "key": "Left Shift"
+  },
+  {
+   "secs": 2,
+   "do": "shot",
+   "path": "enc_02_alongside_chase.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

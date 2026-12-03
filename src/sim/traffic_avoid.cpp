@@ -86,7 +86,7 @@ bool shipAvoidAtPlace(Level& lv, const std::string& place, ShipAvoid& out) {
   }
   if (s.mode != FlyMode::Space) return false;
   glm::dvec3 spot;
-  if (const SpacePlace* P = spacePlace(place, (i32)lv.info.seed)) { if (P->body != s.body) return false; spot = P->at; }
+  if (const SpacePlace* P = spacePlace(place, (i32)lv.info.seed)) { if (P->body != s.body) return false; spot = spacePlaceAt(lv.info, *P); }
   else {
     if (place != s.body) return false;
     glm::dvec3 c; glm::dmat3 M; double r = 0;

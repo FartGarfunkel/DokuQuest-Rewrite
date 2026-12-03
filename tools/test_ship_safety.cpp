@@ -152,7 +152,7 @@ int main(int argc, char** argv) {
       for (const std::string& k : shipDamagedTech(*lv)) if (k != "launcher") wrongPart++;
       lv->info.data["ship"].erase("damaged"); lv->info.data["ship"].erase("hull");
     }
-    check(bumped == n && outward == n && clear == n, "flown into rocks at 60-250 a second: bounced off and out every time (" + std::to_string(bumped) + "/" + std::to_string(n) + ")");
+    check(bumped == n && outward == n && clear == n, "flown into rocks at 60-250 a second: bounced off and out every time (" + std::to_string(bumped) + "/" + std::to_string(n) + " bumped, " + std::to_string(outward) + " outward, " + std::to_string(clear) + " clear)");
     check(maxDmg > 0 && maxDmg <= shipBumpDamageMax() + 1e-3f, "each bump the damage its size gives, at most " + f2(shipBumpDamageMax()) + " (the most " + f2(maxDmg) + ")");
     check(wrongPart == 0, "a bump never damages anything but the launch thrusters: no drive, no shield (" + std::to_string(broke) + " of " + std::to_string(n) + " bumps broke the launch thrusters)");
     check(shipFaultKind(*lv).empty(), "and never a whole-ship fault");

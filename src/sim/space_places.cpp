@@ -148,9 +148,26 @@ bool spacePlacePosition(const LevelInfo& info, const std::string& key, glm::dvec
   glm::dvec3 c; glm::dmat3 M; double r = 0;
   if (!placeSkyFrame(info, P->body, c, M, r, ahead)) return false;
   const glm::dmat3 Mt = glm::transpose(M);   // (the land's sky -> the system's frame)
-  pos = c + Mt * (P->at / SPACE_BLOCKS_PER_UNIT);
+  pos = c + Mt * (spacePlaceAt(info, *P) / SPACE_BLOCKS_PER_UNIT);
   if (frame) *frame = Mt;
   return true;
+}
+
+glm::dvec3 spacePlaceAt(const LevelInfo& info, const SpacePlace& P) {
+  if (info.data.is_object() && info.data.contains("spaceplaces") && info.data["spaceplaces"].is_object()) {
+    const json& M = info.data["spaceplaces"];
+    if (M.contains("moved") && M["moved"].is_object() && M["moved"].contains(P.key)) {
+      const json& a = M["moved"][P.key];
+      if (a.is_array() && a.size() == 3) return glm::dvec3(a[0].get<double>(), a[1].get<double>(), a[2].get<double>());
+    }
+  }
+  return P.at;
+}
+void spacePlaceMove(LevelInfo& info, const std::string& key, glm::dvec3 at) {
+  if (!info.data.is_object()) info.data = json::object();
+  json& M = info.data["spaceplaces"];
+  if (!M.is_object()) M = json::object();
+  M["moved"][key] = json::array({at.x, at.y, at.z});
 }
 
 bool spacePlaceSkyTurn(const LevelInfo& info, const std::string& key, SkyTurn& out, std::string& body) {

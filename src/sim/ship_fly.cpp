@@ -303,6 +303,7 @@ struct ShipFly : LevelSystem {
       if (!bk.empty() && bk != pose.body && best < here * 0.8) rebase(bk);
       if (pose.phase != FlyPhase::Pulse && pose.phase != FlyPhase::PulseExit) rockBumps(dt);   // (a field's rocks are solid: she glances off them, slowed; the pulse drive's field shoulders them aside)
       fight(in, piloted, dt);   // (her cannon, her shields, the raiders: sim/ship_combat.h)
+      encounters(dt);           // (the pulse's: something met out in the dark)
       if (ev.entered) enter(pose.entryBody);
       else if (pose.phase == FlyPhase::Space || pose.phase == FlyPhase::Exit) nearPlaces(B);   // (a station's reach: docking; a field or a derelict: parked there)
       if (ev.pulseStart) { say("Pulse drive", "rare"); sound("ship_jump_charge", 60, 0.7f); }
@@ -336,6 +337,38 @@ struct ShipFly : LevelSystem {
     if (ev.dry) sound("ship_no_fuel", 30);
     if (!ev.say.empty()) { say(ev.say, ev.dry ? "warn" : ""); if (std::getenv("DQ_FLY_DEBUG")) DQ_LOG("fly: %s", ev.say.c_str()); }
     finish(dt);
+  }
+  // ---- the pulse drive's encounters, the reference's (gcgameplayglobals PulseEncounter*; its table's standard ones,
+  // metadata/simulation/scene/experiencespawntable PulseEncounters SPACE_EGG and DERELICT_1..3): every second after the
+  // first in the drive, a roll by the star's colour (a yellow star 0.0033, red 0.0005, green and blue 0.001); met, the drive
+  // stops hard (its StopPower) and the system's derelict freighter drifts ahead of her, its own place moved out here (its
+  // hangar, its loot and its teleporter's reach as ever: sim/derelict.h). /ship encounter makes the next second meet it.
+  double encT = 0; bool encForce = false;
+  void encounters(double dt) {
+    if (pose.phase != FlyPhase::Pulse) { encT = 0; return; }
+    const double was = encT; encT += dt;
+    if (!encForce && (encT < 1.0 || std::floor(encT) == std::floor(was))) return;   // (once a second, after the first)
+    const SystemModel* S = systemOfPlace(pose.body);
+    if (!S) return;
+    const StarSystem* st = S->key == "home" ? nullptr : starSystem(S->key);
+    const std::string cls = st ? st->cls : std::string("amber");
+    const double chance = cls == "red" ? 0.0005 : (cls == "green" || cls == "blue") ? 0.001 : 0.0033;
+    if (!encForce && frand() >= chance) return;
+    encForce = false;
+    const std::string dk = derelictKey(S->key);
+    const SpacePlace* P = spacePlace(dk, (i32)lv.info.seed);
+    if (!P) return;   // (no derelict in this system)
+    const dvec3 fwd = pose.q * dvec3(0, 0, -1), up = pose.q * dvec3(0, 1, 0);
+    const dvec3 q = pose.p + fwd * 3500.0 + up * 150.0;   // (ahead of her nose and a little over her line)
+    dvec3 c0, cP; dmat3 M0, MP; double r;
+    if (!shipFlightFrame(lv.info, pose.body, c0, M0, r) || !placeSkyFrame(lv.info, P->body, cP, MP, r)) return;
+    const dvec3 sys = c0 + glm::transpose(M0) * (q / shipFlightNums().blocksPerUnit);
+    spacePlaceMove(lv.info, dk, MP * (sys - cP) * SPACE_BLOCKS_PER_UNIT);
+    pose.pulseSpeed = std::min(pose.pulseSpeed, 2500.f);   // (the encounter's hard stop, then the drop-out's last half second)
+    pose.phase = FlyPhase::PulseExit; pose.t = 0; pose.pulseCool = shipFlightNums().pulse.cooldown; pose.pulseCharge = 0;
+    say("Out of the pulse drive: something drifts in the dark ahead (" + P->name + ")", "rare");
+    sound("ship_klaxon", 40, 0.5f); sound("ship_arrive", 60, 0.6f);
+    store();
   }
   // ---- her own fight: the cannon from the helm, a raid's raiders as real ships, what's brought down into the hold ----
   dvec3 realmOf(dvec3 framePoint) { return shipFootprint(lv).anchor + shipFrameTurn(pose) * (framePoint - pose.p); }
@@ -878,6 +911,8 @@ bool shipFlightAimAt(Level& lv, glm::dvec3 at) {
   f->pose.speed = 0; f->prev = f->pose;
   return true;
 }
+
+void shipPulseEncounterNext(Level& lv) { if (ShipFly* f = flyOf(lv)) f->encForce = true; }
 
 bool shipFlightAim(Level& lv, const std::string& body) {
   ShipFly* f = flyOf(lv);

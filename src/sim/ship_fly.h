@@ -91,6 +91,7 @@ void shipFlightToOrbit(Level& lv);                       // parked over ship.orb
 bool shipFlightTouchdown(Level& lv, const std::string& place, double x, double z, bool at, std::string* why = nullptr);
 bool shipFlightSpace(Level& lv);                         // from orbit to flying in space (as the helm's first push)
 bool shipFlightAim(Level& lv, const std::string& body);
+void shipPulseEncounterNext(Level& lv);   // (playtests: the pulse drive's next second meets the system's derelict: sim/ship_fly.cpp encounters)
 bool shipFlightAimAt(Level& lv, glm::dvec3 at);           // (playtests: the nose on a point of the frame she flies in)
 bool shipFightTrack(Level& lv, bool on);
 std::string shipFlightLineNote(Level& lv, const std::string& key);   // (debug: how far, and how near the line passes the bodies)                  // (playtests: the nose kept on the nearest raider's lead)    // (playtests: in space, the nose turned to a body)
