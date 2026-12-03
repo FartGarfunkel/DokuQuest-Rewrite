@@ -3,7 +3,7 @@
 The owner played the first round (the ship, suits, the waystation, jumps, keels...) and set the bar higher. This file
 records what they asked for, the order agreed, and where each part stands, so no session loses it. Keep it current:
 tick a stage when it is done, add what was learned. (No other game is named in this repo: the references are "the
-references", described by what they do. The owner's decompiled study copies are in ~/Documents/Decompiled/; we study
+references", described by what they do. The owner's decompiled study copies are in ~/Documents/GameCode/; we study
 them closely and make our own code, models, pictures and sounds to match: the game is released publicly.)
 
 ## What the owner wants (their words, condensed)
@@ -40,7 +40,7 @@ them closely and make our own code, models, pictures and sounds to match: the ga
   detailed creator with many options.
 - **Study every decompile**, not only when reminded: ship systems, planets, tech, computers, items, creatures, the
   character creator, space looks. Some decompiles are being completed by another tool: watch
-  ~/Documents/Decompiled/ for finished ones.
+  ~/Documents/GameCode/ for finished ones.
 - **Progression by gear, not character levels** (the owner, 2026-12-01: "skill trees don't really work in my mind"): as the
   references do it, power comes from better gear tiers, gear levelling (kept), tech upgrades and gem setting. The skill
   trees, the 1–99 skills and their perks, the paths and the six stats go; magic stays as spells and mana with its strength
@@ -57,7 +57,7 @@ them closely and make our own code, models, pictures and sounds to match: the ga
 
 | # | Stage | Status |
 |---|---|---|
-| 0 | Research every reference, written up in docs/research/ (no names) | ship kit done (SHIP_KIT_NOTES.md); the open-space reference done (OPEN_SPACE_NOTES.md: sky, flight, loop, planets, portable saves, creator); the creator, clothing layers and portable characters done (CHARACTER_CREATOR_NOTES.md); bosses, alien life, hostile plants, guardians and the fragment trail done (CREATURES_AND_BOSSES_NOTES.md). Stage 0 done; keep checking ~/Documents/Decompiled/ for newly completed folders |
+| 0 | Research every reference, written up in docs/research/ (no names) | ship kit done (SHIP_KIT_NOTES.md); the open-space reference done (OPEN_SPACE_NOTES.md: sky, flight, loop, planets, portable saves, creator); the creator, clothing layers and portable characters done (CHARACTER_CREATOR_NOTES.md); bosses, alien life, hostile plants, guardians and the fragment trail done (CREATURES_AND_BOSSES_NOTES.md). Stage 0 done; keep checking ~/Documents/GameCode/ for newly completed folders |
 | 1 | Ships, fittings and machines in the game's low-poly style (the owner's rule 2026-12-01: blocks only for player building; ships, fittings, multitools, weapons, props low-poly) | redesigned: docs/superpowers/specs/2026-12-01-lowpoly-ships-design.md (low-poly hulls and fittings over invisible frame blocks, a generated low-poly interior skin), approved; building (plan docs/superpowers/plans/2026-12-01-lowpoly-props-and-skin.md, ledger .superpowers/sdd/2026-12-01-lowpoly-props-and-skin/progress.md): the prop pipeline and six low-poly fittings done (captain's seat, crew seat, helm console, cargo crate, bunk, locker), and the interior skin (frame blocks panelled inside with bevels, ribs, fillets, strips, runners, ceiling lights, window frames; commit c604f2f3); the plan's final review waits for the study (one helper at a time); next, from the study: the hulls, the five ships rebuilt in frame blocks with low-poly fittings, the remaining fittings and machines as props, the station; a study of the open-space reference's ship and station models is running and will feed the hulls and the station (docs/research/SHIPS_AND_STATIONS_NOTES.md). Done before the redesign and kept: the kit's building blocks and the systems behind the fittings (tasks 1–6 of the first plan, last commit 60ccc971); task 7 (dressing the five block ships) stopped |
 | 2 | Suits remodelled; immersive jetpack and space flight | gloves done |
 | 3 | Modular ships: the cell grid, modules, the Ship Assembly Console, the captain's seat as the helm | design agreed |

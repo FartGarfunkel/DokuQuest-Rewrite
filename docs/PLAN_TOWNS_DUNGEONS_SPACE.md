@@ -7,7 +7,7 @@ The owner's words, so later sessions keep the aim straight:
 - "I want to look at removing the aether all together and making our pocket dimention use a diffrent resource to make it."
 - "Then adding space ... near infinate universes, solarsystems that orbit their sun, and the day night cycles are real via
   their orbit. It would be a large task."
-- Ideas from every folder in ~/Documents/Decompiled (look only: never copy code, data, art or geometry; never name another
+- Ideas from every folder in ~/Documents/GameCode (look only: never copy code, data, art or geometry; never name another
   game, studio, mod or author in code, comments, data or docs), and from what is publicly known of an unreleased space
   game with programmable ship computers (described in our own words only).
 
@@ -37,7 +37,7 @@ In our own words (the owner's message named the games it draws on; the docs neve
 - **The wider gap check.** Beyond space, compare DokuQuest with the reference games for what it still lacks: other
   planets' biomes, blocks, resources, creatures and anything else, ready for the expansion update (its name to be
   chosen; "Expanse" or "Exploration" were floated).
-- **Research to redo against this picture.** Analyse every folder in ~/Documents/Decompiled again. Research what is
+- **Research to redo against this picture.** Analyse every folder in ~/Documents/GameCode again. Research what is
   publicly known of the unreleased programmable-ship game. docs/research/SPACE_IDEAS.md (written before this message)
   proposed a rocket from the home world. Revise it for the broken ship in orbit, beaming down, stations, the suit layer,
   fuel from deep mining, and per-planet resources. Add a gap report: biomes, blocks, resources and creatures to add.
