@@ -17,8 +17,8 @@ namespace {
 struct Ride { float t = 0; int dir = 0; float ground = 0; };   // t: 0 on the ground, 1 at the deck; dir +1 up, -1 down
 std::map<u32, Ride> g_rides;
 float g_at = -1.f;
-// the platform's speed: the reference's hatch lift (its open animation) lowers 5.4 m in 140 frames at 30 a second, at
-// 7/6 blocks a metre: a ride's time is the drop over that, either way
+// the platform's speed: the reference's hatch lift (its open animation) lowers 5.4 m in 140 frames (taken at 30 a
+// second: the file doesn't say), at 7/6 blocks a metre: a ride's time is the drop over that, either way
 constexpr float RIDE_SPEED = 5.4f * 7.f / 6.f / (140.f / 30.f);
 
 bool hatchOpen(World& w, ivec3 h) { return (w.getMeta(h.x, h.y, h.z) & 4) != 0; }
