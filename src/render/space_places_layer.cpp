@@ -49,7 +49,15 @@ public:
     Level& lv = *s.level;
     if (isDerelictRealm(s.player->realm)) { drawHazards(s, f); return; }
     if (s.player->realm != REALM_SHIP || shipInTransit(lv)) return;
-    if (const SpacePlace* atField = shipField(lv)) drawField(s, f, *atField);
+    if (const SpacePlace* atField = shipField(lv)) drawField(s, f, *atField, glm::dmat3(1), glm::dvec3(0));
+    else {   // flying free (sim/ship_fly.h): any field near, its rocks where they are in the world
+      const ShipPose fp = shipPoseDrawn(lv, nowSeconds());
+      if (fp.mode == FlyMode::Space) if (const SystemModel* S = systemOfPlace(fp.body))
+        for (const SpacePlace& P : systemSpacePlaces(S->key, (i32)lv.info.seed)) {
+          glm::dmat3 T; glm::dvec3 off;
+          if (P.kind == 'f' && shipPlaceFrame(lv, P, T, off, &fp) && glm::length(off) < 60000) drawField(s, f, P, T, off);
+        }
+    }
     const SpacePlace* here = spacePlace(shipOrbitKey(lv), (i32)lv.info.seed);
     if (here && here->kind == 'd') drawDerelictAlongside(s, f, *here);
     else drawDerelictInSky(s, f);
@@ -137,17 +145,19 @@ private:
     return &M;
   }
 
-  void drawField(GameSession& s, const FrameCtx& f, const SpacePlace& F) {
+  // T, off: the field's frame into the ship realm's (sim/ship_fly.h shipPlaceFrame): parked, as it is; flying free, turned
+  void drawField(GameSession& s, const FrameCtx& f, const SpacePlace& F, const glm::dmat3& T, const glm::dvec3& off) {
     FieldMesh* M = meshFor(s, F);
     if (!M) return;
     Level& lv = *s.level;
     const SkyEnv& e = skyOf(f);
     const vec3 sunCol = glm::mix(vec3(1), e.sysLight, 0.35f);
-    const vec3 rel = f.cam.rel(glm::dvec3(shipRealmMiddle(lv)));
+    const vec3 rel = f.cam.rel(glm::dvec3(shipRealmMiddle(lv)) + off);
+    const mat4 turn = mat4(glm::mat3(T));
     const vec3 eye = vec3(f.cam.pos - f.cam.origin);
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     if (M->hasFar) {   // (out in the sky's band: shrunk about the eye, the same picture)
-      const mat4 model = glm::translate(mat4(1), eye) * glm::scale(mat4(1), vec3(FAR_DS)) * glm::translate(mat4(1), -eye) * glm::translate(mat4(1), rel);
+      const mat4 model = glm::translate(mat4(1), eye) * glm::scale(mat4(1), vec3(FAR_DS)) * glm::translate(mat4(1), -eye) * glm::translate(mat4(1), rel) * turn;
       const float d0 = std::max(0.f, M->farLo - 300.f) * FAR_DS, d1 = (M->farHi + 300.f) * FAR_DS;
       begin(s, f, sunCol, true, vec2(d0, d1), 0.5f);
       shader.set("uModel", model);
@@ -155,7 +165,7 @@ private:
     }
     if (M->hasNear) {
       begin(s, f, sunCol, false, vec2(0, 1), 1.f);
-      shader.set("uModel", glm::translate(mat4(1), rel));
+      shader.set("uModel", glm::translate(mat4(1), rel) * turn);
       M->nearM.draw();
     }
     if (!cull) glDisable(GL_CULL_FACE);
@@ -219,7 +229,10 @@ private:
     if (!sys) return;
     const SpacePlace* D = spacePlace(derelictKey(sys->key), (i32)lv.info.seed);
     if (!D) return;
-    const SystemSkyView V = systemSkyView(lv.info, here, true, e.globeDir, e.globeDist);
+    SkyTurn flyTurn; std::string flyPlace;   // (flying free: from where the ship really is, turned with it: sim/ship_fly.h)
+    const ShipPose fp = shipPoseDrawn(lv, nowSeconds());
+    const bool flying = shipFlightSkyTurn(lv, flyPlace, flyTurn, &fp);
+    const SystemSkyView V = systemSkyView(lv.info, flying ? flyPlace : here, true, e.globeDir, e.globeDist, flying ? &flyTurn : nullptr);
     glm::dvec3 at; glm::dmat3 frame;
     if (!spacePlacePosition(lv.info, D->key, at, &frame)) return;
     // its middle: the park spot plus the hull's middle turned half round, in the system's frame
@@ -317,9 +330,29 @@ private:
     const vec3 white(0.85f, 0.92f, 1.f), red(1.f, 0.3f, 0.22f);
     const ShipPose fp = shipPoseDrawn(lv, nowSeconds());   // (flying free: the traffic stays where it is in the world, sim/ship_fly.h)
     ShipAvoid me; shipAvoidAtPlace(lv, place, me);   // (they swerve round your ship: sim/traffic_avoid.h)
-    for (const SpaceShip& t : spaceTraffic(lv.info, place, ahead, me.on ? &me : nullptr)) {
+    // over a world (in its air, taking off, landing, landed) the system's ships cross HIGH over the land, the reference's way
+    // (its clouds 650-900 m: they cruise in and over that band, never down among the hills): placed in the land itself,
+    // round a spot that keeps still as you fly (moved on only in 8,192-block steps), so they never ride along with the hull
+    ShipXform OX; bool overLand = false; glm::dvec3 landAnchor(0);
+    if (fp.mode != FlyMode::Space && fp.mode != FlyMode::Orbit && shipOuterXform(lv, OX, &fp)) {
+      overLand = true;
+      const glm::dvec3 here = OX.p;
+      landAnchor = glm::dvec3(std::round(here.x / 8192.0) * 8192.0, dimBase(DIM_OVERWORLD) + 64.0 + 760.0, std::round(here.z / 8192.0) * 8192.0);
+    }
+    for (const SpaceShip& t : spaceTraffic(lv.info, place, ahead, overLand ? nullptr : me.on ? &me : nullptr)) {
       ModelMesh* M = shipMesh(s, t.cls, t.look);
       if (!M) continue;
+      if (overLand) {   // (in the land: the cloud band's floor, a little higher by its own height in the place, level-ish)
+        const glm::dvec3 at = landAnchor + glm::dvec3(t.pos.x, std::clamp((double)t.pos.y * 0.25, 0.0, 300.0), t.pos.z);
+        glm::dvec3 fw(t.fwd.x, t.fwd.y * 0.15, t.fwd.z); fw = glm::length(fw) > 1e-6 ? glm::normalize(fw) : glm::dvec3(0, 0, -1);
+        if (t.phase == SpaceShip::WARP_OUT && t.left < 0.05) continue;
+        const WarpFlash wf = t.phase == SpaceShip::WARP_IN ? warpInFlash(t.since) : t.phase == SpaceShip::WARP_OUT ? warpOutFlash(t.left) : WarpFlash();
+        const vec3 col = t.pirate ? red : white;
+        const vec3 tp = vec3(OX.toShip(at) - glm::dvec3(shipRealmMiddle(lv))), tf = vec3(OX.dirToShip(fw));
+        drawShipAt(s, f, M, rel + tp, tf, col, wf.fadeIn);
+        if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + tp, 30.f, tf, col, wf.flash, wf.line});
+        continue;
+      }
       const WarpFlash wf = t.phase == SpaceShip::WARP_IN ? warpInFlash(t.since) : t.phase == SpaceShip::WARP_OUT ? warpOutFlash(t.left) : WarpFlash();
       if (t.phase == SpaceShip::WARP_OUT && t.left < 0.05) continue;
       const vec3 col = t.pirate ? red : white;
@@ -331,7 +364,7 @@ private:
     ShipAvoid hull; hull.on = true; hull.along = 34; hull.lateral = 18;   // (the raiders keep to your ship: round it, never into it)
     hull.fwd = fp.mode == FlyMode::Space ? vec3(glm::mat3_cast(fp.q) * glm::dvec3(0, 0, -1)) : vec3(0, 0, -1);
     const PirateRaid R = pirateRaid(lv.info, ahead, &hull);
-    if (R.on && R.place == place) {
+    if (R.on && R.place == place && !shipCombatOwnsRaid(lv)) {   // (flying free they're real ships: render/ship_combat_layer.cpp)
       for (const Pirate& p : R.ships) {
         if (p.down || p.hidden) continue;
         ModelMesh* M = shipMesh(s, p.cls, p.look);

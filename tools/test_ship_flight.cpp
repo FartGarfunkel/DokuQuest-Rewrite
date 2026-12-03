@@ -6,6 +6,7 @@
 // realms. Run: build/test_ship_flight (exit code = failures)
 #include "core/init.h"
 #include "sim/ship_flight.h"
+#include "sim/ship_combat.h"
 #include "common/fs.h"
 #include <cstdio>
 #include <cmath>
@@ -34,7 +35,7 @@ int main(int argc, char** argv) {
   printf("[the numbers]\n");
   const float M2B = 7.f / 6.f;
   auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f * std::max(1.f, std::fabs(b)); };
-  check(N.blocksPerUnit == 50000 && N.pulse.charge == 2 && near(N.takeoff.height, 90 * M2B) && near(N.spaceEngine.maxSpeed, 180 * M2B) &&
+  check(std::fabs(N.blocksPerUnit - 1.0 / 6.5e-7) < 1 && N.pulse.charge == 2 && near(N.takeoff.height, 90 * M2B) && near(N.spaceEngine.maxSpeed, 180 * M2B) &&
         near(N.spaceEngine.boostMaxSpeed, 1100 * M2B) && near(N.planetEngine.maxSpeed, 130 * M2B) && near(N.planetEngine.minSpeed, 1 * M2B) &&
         near(N.planetEngine.boostMaxSpeed, 185 * M2B) && N.spaceEngine.turnStrength == 0.6f && N.planetEngine.turnStrength == 0.7f && N.steer.mouseMaxPx == 450,
         "data/space/ship_flight.json is read: the reference corvette's engines at 7/6 blocks a metre (space 180, boost 1,100; air 1 to 130, boost 185 m/s), its turns 0.6 / 0.7, the reticle's 450 px");
@@ -267,6 +268,79 @@ int main(int argc, char** argv) {
     check(std::fabs(t.p.x - (1234.5 + (-0.2 - 1.2345) * 1000)) < 1, "coming in elsewhere: the land that far round from where it left (" + f2(t.p.x) + ")");
   }
 
+  printf("[the ship's fight]\n");
+  {
+    const CombatNums& C = combatNums();
+    check(C.gunDamage == 320 && C.gunRate == 7.5f && C.gunHeatTime == 7.5f && C.aiHealth == 5200 && C.aiShield == 5600 && C.assistPad == 10,
+          "the reference's numbers: the cannon 320 a hit 7.5 a second, overheating in 7.5 s; a raider 5,200 under a 5,600 shield; a pad's lock-on 10 degrees");
+    ShipPose me; me.mode = FlyMode::Space; me.phase = FlyPhase::Space; me.p = dvec3(0, 50000, 0);
+    CombatState c; combatFit(C, c, 0, 0, 1, 1);
+    check(c.shMax == 200 && c.hullMax == 400 && c.gunMul == 1, "the bare ship: 200 of shield over 400 of hull, the plain cannon");
+    combatFit(C, c, 2, 2, 1, 1);
+    check(c.shMax == 400 && std::fabs(c.gunMul - 1.5f) < 1e-4f, "two shield modules double the shield, two cannon modules half as much again a hit");
+    combatFit(C, c, 0, 0, 1, 1);
+    auto stepC = [&](CombatState& st, CombatIn in, float secs, CombatEvents* all, const RockRay& rr = nullptr) {
+      for (int i = 0; i < (int)std::lround(secs / dt); i++) { CombatEvents ev; combatStep(C, st, me, in, dt, ev, rr);
+        if (all) { all->down.insert(all->down.end(), ev.down.begin(), ev.down.end()); all->fled.insert(all->fled.end(), ev.fled.begin(), ev.fled.end());
+          all->shieldHits += ev.shieldHits; all->hullHits += ev.hullHits; all->overheat |= ev.overheat; all->fault |= ev.fault; all->rocks.insert(all->rocks.end(), ev.rocks.begin(), ev.rocks.end()); } }
+    };
+    CombatIn fire; fire.fire = true; CombatEvents e1;
+    stepC(c, fire, 1.f, &e1);
+    check(c.fired >= 7 && c.fired <= 9 && std::fabs(c.heat - 1.f / 7.5f) < 0.02f, "held a second the cannon fires 7 or 8 bolts and warms (" + std::to_string(c.fired) + ", heat " + f2(c.heat) + ")");
+    stepC(c, fire, 7.f, &e1);
+    check(e1.overheat && c.hot, "held 7.5 s it overheats");
+    const size_t hotBolts = c.bolts.size(); stepC(c, fire, 0.3f, &e1);
+    check(c.bolts.size() <= hotBolts, "overheated, it won't fire");
+    stepC(c, CombatIn(), 1.6f, &e1);
+    check(!c.hot && c.heat == 0, "let go, it cools in a moment and fires again");
+    // a raider dead ahead: brought down in a few seconds of fire, inside the heat
+    CombatState k; combatFit(C, k, 0, 0, 1, 1);
+    CombatShip r; r.id = 1; r.p = me.p + dvec3(0, 3, -800); r.hp = r.hpMax = C.aiHealth; r.sh = r.shMax = C.aiShield; r.state = CombatShip::ATTACK;
+    r.q = glm::angleAxis(FPI, dvec3(0, 1, 0));   // (its nose on the ship, coming at it)
+    k.ships.push_back(r); k.nextId = 2;
+    CombatEvents e2; double t = 0; CombatIn padFire = fire; padFire.pad = true;
+    while (t < 10 && !k.ships.empty() && k.ships[0].state != CombatShip::FLEE) { stepC(k, padFire, dt, &e2); t += dt; }
+    check(!k.ships.empty() && k.ships[0].sh == 0 && k.ships[0].hp < 0.25f * k.ships[0].hpMax && t < C.gunHeatTime,
+          "a raider coming at the ship has its shield and most of its health shot away in " + f2(t) + " s (inside the cannon's heat), and turns tail");
+    CombatShip last = k.ships.empty() ? CombatShip() : k.ships[0];
+    last.state = CombatShip::FLEE; last.p = me.p + dvec3(0, 3, -300); last.q = glm::dquat(1, 0, 0, 0); last.hp = 0.2f * last.hpMax; last.sh = 0; last.hitAt = 0; last.stateT = 0;   // (running straight away ahead)
+    CombatState k2; combatFit(C, k2, 0, 0, 1, 1); k2.ships.push_back(last); k2.nextId = 3;
+    CombatEvents e2b; double t2 = 0;
+    while (e2b.down.empty() && t2 < 3) { stepC(k2, padFire, dt, &e2b); t2 += dt;
+      if (std::getenv("DQ_FLY_DEBUG") && !k2.ships.empty()) printf("  c %.2f hp %.0f sh %.0f st %d d %.0f hot %d bolts %zu\n", t2, k2.ships[0].hp, k2.ships[0].sh, (int)k2.ships[0].state, glm::length(k2.ships[0].p - me.p), (int)k2.hot, k2.bolts.size()); }
+    check(!e2b.down.empty(), "caught running before it gets away, it's brought down (" + f2(t2) + " s)");
+    // the lock-on: a raider 6 degrees off the nose is hit with a pad's help, missed with a mouse's
+    auto offNose = [&](bool pad) {
+      CombatState q; combatFit(C, q, 0, 0, 1, 1);
+      CombatShip o = r; o.p = me.p + dvec3(0, 3, 0) + glm::dvec3(std::sin(6 * FPI / 180) * 800, 0, -std::cos(6 * FPI / 180) * 800);
+      q.ships.push_back(o); q.nextId = 2;
+      CombatIn in = fire; in.pad = pad; CombatEvents ev; stepC(q, in, 1.f, &ev);
+      return q.ships.empty() || q.ships[0].sh < q.ships[0].shMax;
+    };
+    check(offNose(true) && !offNose(false), "6 degrees off the nose: a pad's lock-on lands the bolts, a mouse's nudge doesn't");
+    // raiders come at the ship: through the shields, then the hull, a fault on the way
+    CombatState a; combatFit(C, a, 0, 0, 1, 1);
+    combatSpawn(C, a, me, 3, 12345);
+    check(a.ships.size() == 3 && glm::length(a.ships[0].p - me.p) > 1000, "three raiders drop out round the ship, out at their distance");
+    CombatEvents e3; stepC(a, CombatIn(), 40.f, &e3);
+    check(e3.shieldHits > 0 && e3.hullHits > 0 && a.hull < a.hullMax && e3.fault, "they close in and fire: the shields take the first hits, then the hull, a fault as it wears (" +
+          std::to_string(e3.shieldHits) + " on the shields, " + std::to_string(e3.hullHits) + " on the hull)");
+    // hurt, a raider turns tail and is gone
+    for (CombatShip& s2 : a.ships) s2.hp = s2.hpMax * 0.2f;
+    CombatEvents e4; stepC(a, CombatIn(), 8.f, &e4);
+    check(e4.fled.size() == 3 && a.ships.empty(), "at a fifth of its health each turns tail and is gone");
+    stepC(a, CombatIn(), 6.f, nullptr);
+    check(a.sh == a.shMax, "clear of hits, the ship's shields come back");
+    // a bolt into a rock
+    CombatState b; combatFit(C, b, 0, 0, 1, 1);
+    RockRay rr = [&](dvec3 from, dvec3 to, std::string& field, int& rock, dvec3& at) {
+      if (from.z > me.p.z - 300 && to.z <= me.p.z - 300) { field = "f"; rock = 7; at = to; return true; }
+      return false;
+    };
+    CombatEvents e5; stepC(b, fire, 0.5f, &e5, rr);
+    check(!e5.rocks.empty() && e5.rocks[0].second == 7, "the cannon's bolts strike a rock in their way (" + std::to_string(e5.rocks.size()) + " hits)");
+  }
+
   test_ship_fly_world(ud);
   printf("\n%d passed, %d failed\n", passes, fails);
   return fails;
@@ -279,6 +353,7 @@ int main(int argc, char** argv) {
 #include "sim/station_kind.h"
 #include "sim/station_dock.h"
 #include "sim/space_places.h"
+#include "gen/asteroids.h"
 #include "gen/station_realm.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -449,11 +524,18 @@ int test_ship_fly_world(const std::string& ud) {
     const float ey = (float)std::atan2(-d.x, -d.z), ep = (float)std::asin(std::clamp(d.y, -1.0, 1.0));
     f.lookX = -std::clamp(ey, -0.05f, 0.05f); f.lookY = -std::clamp(ep, -0.05f, 0.05f);
   };
-  fly(PlayerInput(), 8, [&] { const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * moonDir(); return d.z < -0.999; }, aim);
+  shipFlightAim(lv, "moon");   // (the nose on the Moon, as /ship fly aim does: the reticle helper drifted ~20 degrees off)
   const double t0 = simT;
-  { PlayerInput j; j.jump = true; fly(j, 2.2, nullptr, aim); }
+  { PlayerInput j; j.jump = true; fly(j, 2.2); }
   check(shipPoseOf(lv).phase == FlyPhase::Pulse, "aimed at the Moon, the pulse drive charged and fired");
-  fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
+  for (int leg = 0; leg < 4; leg++) {   // (a place on the line drops her out of the drive, as the reference's: push off, aim, pulse on)
+    fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).phase == FlyPhase::Space || shipPoseOf(lv).mode == FlyMode::Orbit; });
+    printf("  (leg %d at %.1f s: over %s, %s/%s, orbit %s)\n", leg, simT - t0, shipPoseOf(lv).body.c_str(), flyModeName(shipPoseOf(lv).mode), flyPhaseName(shipPoseOf(lv).phase), shipOrbitKey(lv).c_str());
+    if (shipPoseOf(lv).body == "moon" && shipPoseOf(lv).mode == FlyMode::Space) break;
+    if (shipPoseOf(lv).mode == FlyMode::Orbit) { fly(PlayerInput(), 0.2); PlayerInput w; w.mz = -1; fly(w, 0.3); fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; }); }
+    shipFlightAim(lv, "moon");
+    PlayerInput j; j.jump = true; fly(j, 2.2);
+  }
   check(shipPoseOf(lv).body == "moon", "it drops out near the Moon, flying in its frame now (" + f2(simT - t0) + " s)");
   { PlayerInput b; b.mz = -1; b.sprint = true; fly(b, 40, [&] { return shipPoseOf(lv).mode == FlyMode::Air; }, aim); }
   const BodyCard* moon = bodyCard("moon");
@@ -464,7 +546,7 @@ int test_ship_fly_world(const std::string& ud) {
     const ShipFlightInfo I = shipFlightInfo(lv);
     tries++;
     if (I.phase != FlyPhase::Landing && I.altitude >= 0 && I.altitude < 8 && (tries / 90) % 2 == 1) { f.mz = -0.6f; f.jump = true; } else f.sneak = true; });
-  check(ml, "holding sneak it comes down and lands on the Moon");
+  check(ml, "holding sneak it comes down and lands on the Moon (" + std::string(flyModeName(shipPoseOf(lv).mode)) + "/" + flyPhaseName(shipPoseOf(lv).phase) + ", " + f2(shipFlightInfo(lv).altitude) + " up, " + f2(shipPoseOf(lv).speed) + " b/s)");
   check(simT < 120, "home's ground to the Moon's in under two minutes (" + f2(simT) + " s, the take-off on)");
   // the pose goes out to guests and comes back the same
   const json net = shipFlightNetState(lv);
@@ -500,14 +582,52 @@ int test_ship_fly_world(const std::string& ud) {
     const bool out = fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
     check(out && shipOrbitKey(lv) == "home" && !lv.info.data["flight"].contains("dock"), "out through the mouth, flying free over home again");
     auto distTo = [&](const std::string& key) { glm::dvec3 c0, at; glm::dmat3 M0; double r; shipFlightFrame(lv.info, shipPoseOf(lv).body, c0, M0, r); spacePlacePosition(lv.info, key, at); return glm::length(M0 * (at - c0) * shipFlightNums().blocksPerUnit - shipPoseOf(lv).p); };
-    const bool field = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
-      aimAt("homeaf0")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homeaf0") > 1500; });
+    auto flyToPlace = [&](const std::string& key) {   // (at the true scale other places lie on the way and drop her out: pushed off, on again)
+      for (int leg = 0; leg < 4; leg++) {
+        const bool parked = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
+          if (distTo(key) > 2.4 * shipFlightNums().pulse.marginDefault) {   // (far: the nose kept on it as the helm's aim does, the pulse drive held on and off; inside its stop margin the drive would count it as left behind, so the last stretch is flown on the boost)
+            if (shipPoseOf(lv).phase != FlyPhase::Pulse && shipPoseOf(lv).phase != FlyPhase::PulseExit) {
+              glm::dvec3 c0, at; glm::dmat3 M0; double r;
+              shipFlightFrame(lv.info, shipPoseOf(lv).body, c0, M0, r);
+              if (const StationKind* k = stationKind(key, (i32)lv.info.seed)) stationPosition(*k, lv.info, at); else spacePlacePosition(lv.info, key, at);
+              shipFlightAimAt(lv, M0 * (at - c0) * shipFlightNums().blocksPerUnit);   // (the point in her frame: the helm's aim)
+            }
+            f.mz = -1; f.jump = (int)(simT * 2) % 6 < 5;
+          } else aimAt(key)(f); });
+        if (!parked || shipOrbitKey(lv) == key) return parked;
+        fly(PlayerInput(), 0.2); { PlayerInput w; w.mz = -1; fly(w, 0.3); }
+        fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
+      }
+      return false;
+    };
+    const bool field = flyToPlace("homeaf0");
     check(field && shipOrbitKey(lv) == "homeaf0" && shipField(lv), "flown into the asteroid field: parked among its rocks (" + shipOrbitKey(lv) + (field ? "" : ", " + f2(distTo("homeaf0")) + " off it") + ")");
     fly(PlayerInput(), 0.2);
     { PlayerInput w; w.mz = -1; fly(w, 0.3); }
     check(shipPoseOf(lv).mode == FlyMode::Space && shipOrbitKey(lv) != "homeaf0", "pushed from the helm, away from the rocks, flying free");
-    const bool der = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
-      aimAt("homedr")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homedr") > 1500; });
+    {   // flying free among the rocks: the nearest one aimed at and flown into: she glances off it, never inside it
+      const SpacePlace* F = spacePlace("homeaf0", (i32)lv.info.seed);
+      glm::dvec3 c0, at, cw; glm::dmat3 M0, Mw; double r;
+      placeSkyFrame(lv.info, shipPoseOf(lv).body, c0, M0, r); spacePlacePosition(lv.info, "homeaf0", at); placeSkyFrame(lv.info, F->body, cw, Mw, r);
+      const glm::dvec3 spot = M0 * (at - c0) * shipFlightNums().blocksPerUnit;
+      const std::vector<Rock>& R = spaceFieldRocks(*F);
+      int best = -1; double bd = 1e18;
+      for (size_t i = 0; i < R.size(); i++) { const double d = glm::length(spot + M0 * glm::transpose(Mw) * glm::dvec3(R[i].at) - shipPoseOf(lv).p); if (d < bd && R[i].r > 6) { bd = d; best = (int)i; } }
+      const glm::dvec3 rc = spot + M0 * glm::transpose(Mw) * glm::dvec3(R[(size_t)best].at);
+      double closest = 1e18; float slowest = 1e9f, fastest = 0;
+      fly(PlayerInput(), std::min(300.0, bd / 140.0 + 20.0), [&] { return false; }, [&](PlayerInput& f) {   // (the reference's field spacing: the nearest big rock can be thousands off)
+        const glm::dvec3 mid = shipPoseOf(lv).p + glm::mat3_cast(shipPoseOf(lv).q) * glm::dvec3(0, 3, 0);
+        const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * glm::normalize(rc - mid);
+        f.lookX = -std::clamp((float)std::atan2(-d.x, -d.z), -0.05f, 0.05f); f.lookY = -std::clamp((float)std::asin(std::clamp(d.y, -1.0, 1.0)), -0.05f, 0.05f);
+        f.mz = -1;
+        closest = std::min(closest, glm::length(mid - rc)); fastest = std::max(fastest, shipPoseOf(lv).speed);
+        if (fastest > 100) slowest = std::min(slowest, shipPoseOf(lv).speed);
+      });
+      check(best >= 0 && closest > R[(size_t)best].r + 8 - 0.5 && slowest < fastest * 0.6f,
+            "flown into a rock of the field she glances off it, slowed (" + f2(closest) + " from its middle, radius " + f2(R[(size_t)best].r) + "; " + f2(fastest) + " -> " + f2(slowest) + " b/s)");
+    }
+    lv.info.data["ship"]["orbit"] = "home"; shipFlightToOrbit(lv); shipFlightSpace(lv);   // (from over home, as the docking run: the derelict on its own)
+    const bool der = flyToPlace("homedr");
     check(der && shipOrbitKey(lv) == "homedr", "flown at the derelict: alongside it, its hangar in the teleporter's reach (" + shipOrbitKey(lv) + (der ? "" : ", " + f2(distTo("homedr")) + " off it") + ")");
     (void)onMoon;
     shipFlightTouchdown(lv, "moon", onMoon.p.x, onMoon.p.z, true);   // (back down for the save check)

@@ -111,12 +111,12 @@ bool stationPosition(const StationKind& k, const LevelInfo& info, glm::dvec3& po
 }
 double stationRadiusUnits(const StationKind& k) { return 230.0 * k.scale * STATION_UNITS_PER_BLOCK; }
 
-bool stationSight(const LevelInfo& info, const StationKind& k, const std::string& place, bool orbit, vec3 belowDir, float belowDist, StationSight& out) {
+bool stationSight(const LevelInfo& info, const StationKind& k, const std::string& place, bool orbit, vec3 belowDir, float belowDist, StationSight& out, const SkyTurn* turn) {
   glm::dvec3 at; glm::dmat3 frame;
   if (!stationPosition(k, info, at, &frame)) return false;
   glm::dvec3 eye, c; glm::dmat3 M; double r = 0;
   if (orbit) {
-    const SystemSkyView V = systemSkyView(info, place, true, belowDir, belowDist);
+    const SystemSkyView V = systemSkyView(info, place, true, belowDir, belowDist, turn);
     if (!V.sys || V.sys->key != k.systemKey) return false;
     eye = V.eye; M = glm::dmat3(V.eclToSky);
   } else {

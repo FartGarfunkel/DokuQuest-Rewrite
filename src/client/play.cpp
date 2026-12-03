@@ -94,6 +94,7 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     pi.techHead = in.pressed(Act::TechHead);   // (sim/tech.h)
     pi.dampers = in.pressed(Act::Dampers);   // (floating: the pack's dampening; sim/space_move.cpp)
     pi.attack = in.down(Act::Attack); pi.attackPressed = in.pressed(Act::Attack);
+    pi.padAim = in.usingPad(); pi.padFire = in.usingPad() && in.padButtonDown(5);
     pi.use = in.down(Act::Use); pi.usePressed = in.pressed(Act::Use);
     // a press with the crosshair on a screen is the screen's: its button pressed where it stands (ui/world_screens.h)
     // (flying from the helm the triggers are the throttle and the brake, not the screens before the pilot: sim/ship_fly.h)
@@ -117,7 +118,10 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
       pi.padRoll = (rb ? 1.f : 0.f) - (lb ? 1.f : 0.f); pi.padChord = lb && rb;
       pi.sprint = pi.sprint || in.padButtonDown(1);   // B: boost
       pi.sneak = in.padButtonDown(2);                  // X: land (held), not B
+      pi.padAim = true; pi.padFire = in.padButtonDown(0);   // A: the ship's weapons (the reference's pad)
       pi.drop = pi.dropAll = false;
+    } else if (in.usingPad() && atHelm(*s.level, p) && shipPoseOf(*s.level).mode == FlyMode::Landed && in.padButtonDown(2)) {
+      pi.sneak = true;   // (landed, at the helm: X gets up out of the seat, the reference's pad exit)
     }
     if (in.pressed(Act::Debug)) s.debugOverlay = !s.debugOverlay;
     if (in.pressed(Act::HideHud)) s.hudHidden = !s.hudHidden;

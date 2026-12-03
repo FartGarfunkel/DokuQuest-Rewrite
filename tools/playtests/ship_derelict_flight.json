@@ -1,5 +1,5 @@
 {
- "_comment": "The places in space by flight (sim/ship_fly.h): from orbit over home the nose set on the asteroid field, the pulse drive brings her in among its rocks: parked there; away again from the helm; the nose on the derelict freighter, the pulse drive brings her alongside it: parked; up from the helm, beamed over to the derelict's hangar (as its pad does). Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (sprint on Left Shift, sneak on Left Ctrl).",
+ "_comment": "The places in space by flight (sim/ship_fly.h): from orbit over home the nose set on the asteroid field, the pulse drive brings her in among its rocks: parked there; away again from the helm; the nose on the derelict freighter, the pulse drive brings her alongside it: parked; up from the helm, beamed over to the derelict's hangar (as its pad does). Start: --rule _v=1 --rule smoothTerrain=true --rule commands=true, the owner's settings (sprint on Left Shift, sneak on Left Ctrl). Home sits between the field and the derelict at the true scale: the pulse goes round it by a waypoint above (/ship fly aim x y z), braked out of after 5 s.",
  "steps": [
   {
    "wait": 30,
@@ -44,21 +44,26 @@
    "text": "/ship fly space"
   },
   {
+   "secs": 1,
+   "do": "expect",
+   "flyMode": "space"
+  },
+  {
    "do": "cmd",
    "text": "/ship fly aim homeaf0"
   },
   {
    "do": "press",
-   "key": "Left Ctrl"
+   "key": "W"
   },
   {
-   "do": "key",
-   "key": "W",
-   "hold": 200
+   "secs": 3,
+   "do": "cmd",
+   "text": "/ship fly"
   },
   {
    "do": "release",
-   "key": "Left Ctrl"
+   "key": "W"
   },
   {
    "do": "cmd",
@@ -74,9 +79,10 @@
    "key": "Space"
   },
   {
-   "secs": 3,
    "do": "expect",
-   "flyPhase": "pulse"
+   "flyPhase": "pulse",
+   "untilFly": "pulse",
+   "max": 8
   },
   {
    "do": "release",
@@ -119,6 +125,40 @@
   },
   {
    "do": "cmd",
+   "text": "/ship fly aim 9780 46200 37560"
+  },
+  {
+   "wait": 10,
+   "do": "press",
+   "key": "Space"
+  },
+  {
+   "do": "expect",
+   "flyPhase": "pulse",
+   "untilFly": "pulse",
+   "max": 10
+  },
+  {
+   "do": "release",
+   "key": "Space"
+  },
+  {
+   "secs": 5,
+   "do": "key",
+   "key": "S",
+   "hold": 30
+  },
+  {
+   "secs": 3,
+   "do": "expect",
+   "flyPhase": "space"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly"
+  },
+  {
+   "do": "cmd",
    "text": "/ship fly aim homedr"
   },
   {
@@ -127,9 +167,10 @@
    "key": "Space"
   },
   {
-   "secs": 3,
    "do": "expect",
-   "flyPhase": "pulse"
+   "flyPhase": "pulse",
+   "untilFly": "pulse",
+   "max": 8
   },
   {
    "do": "release",
@@ -156,9 +197,13 @@
   },
   {
    "wait": 10,
-   "do": "key",
-   "key": "Left Shift",
-   "hold": 4
+   "do": "press",
+   "key": "Left Ctrl"
+  },
+  {
+   "wait": 8,
+   "do": "release",
+   "key": "Left Ctrl"
   },
   {
    "wait": 30,

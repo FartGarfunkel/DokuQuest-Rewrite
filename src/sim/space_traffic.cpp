@@ -192,6 +192,7 @@ std::string shipHoldTakeShare(Level& lv, float share) {
 }
 bool shipOutInSpace(Level& lv) {
   if (shipInTransit(lv)) return false;
+  { const FlyMode m = shipPoseOf(lv).mode; if (m == FlyMode::Air || m == FlyMode::Landed) return false; }   // (down in a world's air or on its land: sim/ship_fly.h)
   const std::string k = shipOrbitKey(lv);
   return !isStation(k);
 }
@@ -272,7 +273,7 @@ bool pirateRay(Level& lv, vec3 from, vec3 dir, float reach, int& pirate, vec3& h
   ShipAvoid hull; hull.on = true; hull.along = 34; hull.lateral = 18;   // (as they're drawn: round your hull)
   { const ShipPose& fp = shipPoseOf(lv); hull.fwd = fp.mode == FlyMode::Space ? vec3(glm::mat3_cast(fp.q) * glm::dvec3(0, 0, -1)) : vec3(0, 0, -1); }
   const PirateRaid R = pirateRaid(lv.info, 0, &hull);
-  if (!R.on || R.place != shipOrbitKey(lv)) return false;
+  if (!R.on || R.place != shipOrbitKey(lv) || shipCombatOwnsRaid(lv)) return false;   // (flying free the fight is the ship's own: sim/ship_combat.h)
   const vec3 mid = shipRealmMiddle(lv);
   float best = reach; pirate = -1;
   for (const Pirate& p : R.ships) {
@@ -287,6 +288,14 @@ bool pirateRay(Level& lv, vec3 from, vec3 dir, float reach, int& pirate, vec3& h
   if (pirate < 0) return false;
   hit = from + dir * best;
   return true;
+}
+
+std::string pirateTakeShare(Level& lv, float share) { return shipHoldTakeShare(lv, share); }
+
+void pirateRaidEnd(Level& lv) {
+  json& rec = raidRec(lv);
+  rec.erase("on");
+  rec["next"] = stationClock(lv.info) + lerp2(sub(PR(), "timer"), 1.0, 300, 500);
 }
 
 void pirateHit(Level& lv, Player& p, int i, float damage) {
@@ -381,6 +390,7 @@ struct TrafficSystem : LevelSystem {
         for (size_t k = 0; k < on["sh"].size() && k < on["hitAt"].size(); k++)
           if (now - on["hitAt"][k].get<double>() >= raider().delay) on["sh"][k] = std::min(raider().shield, on["sh"][k].get<double>() + raider().shield / std::max(0.5, raider().recharge) * dt);
       }
+      if (shipCombatOwnsRaid(lv)) return;   // (flying free: its raiders are real ships the flight fights: sim/ship_combat.h)
       // their shots at the ship (the reference's ship gun, a pirate's half again): the shields take them first, then the
       // hull, and now and then one of the parts that fire may break (sim/ship_damage.h): never the launch thrusters
       int shotsNow = 0;

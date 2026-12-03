@@ -105,6 +105,7 @@ void registerItemLayers() {
   registerHullLayer();           // render/hull_layer.cpp: the ship's sculpted hull round its rooms (assets/ship_hull.h)
   registerVisitorHullLayer();    // render/visitor_hull_layer.cpp: travellers' own ships in this world (sim/visitor_ships.h)
   registerShipOutsideLayer();    // render/ship_outside_layer.cpp: the world outside the flying ship, the ship's rooms from outside
+  registerShipCombatLayer();     // render/ship_combat_layer.cpp: the ship's fight: raiders and bolts
   registerShipThrustFx();       // render/ship_thrust_fx.cpp: the ship's small jets
   registerPackFlames();          // render/pack_flames.cpp: the flames out of a worn jetpack's or thruster pack's nozzles
   registerStationLayer();        // render/station_layer.cpp: a station's outside, round its rooms or in the sky (assets/station_hull.h)

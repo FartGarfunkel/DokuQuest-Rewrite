@@ -14,6 +14,7 @@
 #include "render/content_draw.h"
 #include "sim/ship.h"
 #include "sim/ship_fly.h"
+#include "sim/ship_combat.h"
 #include "sim/ship_alerts.h"
 #include "sim/shipcomp_font.h"
 #include "client/app.h"
@@ -98,7 +99,7 @@ struct Bar { std::string label; float v; };
 std::vector<Bar> powerBars(Level& lv) {
   const json& sh = lv.info.data.value("ship", json::object());
   return {{"PWR", sh.value("power", false) ? 1.f : 0.f}, {"FUEL", std::clamp(shipFuel(lv) / (float)shipFuelCap(lv), 0.f, 1.f)},
-          {"LIFT", std::clamp(shipLaunchCharge(lv) / std::max(1.f, shipFlightNums().launch.charge), 0.f, 1.f)}, {"REP", std::clamp(sh.value("level", 0) / 8.f, 0.f, 1.f)}};   // (the launch thrusters' charge: sim/ship_fly.h)
+          {"LIFT", std::clamp(shipLaunchCharge(lv) / std::max(1.f, shipFlightNums().launch.charge), 0.f, 1.f)}, {"SHLD", std::clamp(shipCombatOf(lv).sh / std::max(1.f, shipCombatOf(lv).shMax), 0.f, 1.f)}};   // (the launch thrusters' charge, the shields: sim/ship_fly.h)
 }
 
 std::vector<u8> paintStatus(const std::vector<std::string>& L) {

@@ -24,7 +24,7 @@ namespace dq {
 constexpr double FPI = 3.14159265358979323846;   // (the flight's own pi, in double)
 
 struct ShipFlightNums {
-  double blocksPerUnit = 50000;   // one system unit (the home world's orbit) in blocks
+  double blocksPerUnit = 1538461.5384615385;   // one system unit (the home world's orbit) in blocks: the stations' scale
   struct Air {
     float thrust = 16, top = 30, topHigh = 45; int highFrom = 200;   // band-local y over which it may go faster
     float boostThrust = 34, boostTop = 45, boostTopHigh = 60;
@@ -35,7 +35,7 @@ struct ShipFlightNums {
     float aimMax = 0.6f, clearance = 3; int ceilingY = 252;            // the look's turn held back at most; over the ground
   } air;
   struct Space {
-    float thrust = 40, top = 60, boostThrust = 120, boostTop = 150, brake = 30, coast = 6;
+    float thrust = 40, top = 180, boostThrust = 500, boostTop = 1200, brake = 120, coast = 40;
     float yawRate = 0.8f, pitchRate = 0.8f, rollRate = 2, aimMax = 0.6f;
   } space;
   // the reference's ship engine, one per mode (data "engines": its "space" and "planet" control sets, numbers as it has them):
@@ -64,8 +64,8 @@ struct ShipFlightNums {
     float landingMaxSpeed = 93.33f, m2b = 7.f / 6.f;
   } steer;
   struct Pulse {
-    float charge = 2, spool = 0.1f, speedMin = 600, speedMax = 30000, speedPerBlock = 0.5f;   // speed: the clear space ahead x this
-    float stopRadii = 0.5f, stopMin = 400, exitSpeed = 60, cooldown = 2, cellSeconds = 20;   // drops out this far over a body
+    float charge = 2, spool = 0.1f, speedMin = 2000, speedMax = 250000, speedPerBlock = 0.5f;   // speed: the clear space ahead x this
+    float stopRadii = 0.15f, stopMin = 1500, exitSpeed = 180, cooldown = 2, cellSeconds = 20;   // drops out this far over a body
     float alignDeg = 10, alignRate = 0.6f;                                                     // a body near the nose draws it in
     // the reference's (blocks): its speed x the corvette's boost; how far short of a planet's face / anything else it drops
     // out; no pulse this near a station; out at exitSpeed (exitStation at a station)
@@ -98,7 +98,8 @@ struct HelmIn {
   float stickX = 0, stickY = 0;       // a pad's steering stick (-1..1: + right, + nose up): the reticle held out that far
   bool stick = false;                 // (the pad steers: the reticle is the stick's, not the mouse's)
   bool boost = false, pulse = false, land = false;
-  bool any() const { return thrust > 0.05f || brake > 0.05f || std::fabs(roll) > 0.05f || up > 0.05f || down > 0.05f || std::fabs(aimYaw) > 1e-4f || std::fabs(aimPitch) > 1e-4f || std::fabs(stickX) > 0.1f || std::fabs(stickY) > 0.1f || boost || pulse; }
+  bool fire = false, pad = false;     // the cannon held (attack / the right trigger); the pilot on a pad (its lock-on)
+  bool any() const { return thrust > 0.05f || brake > 0.05f || std::fabs(roll) > 0.05f || up > 0.05f || down > 0.05f || std::fabs(aimYaw) > 1e-4f || std::fabs(aimPitch) > 1e-4f || fire || std::fabs(stickX) > 0.1f || std::fabs(stickY) > 0.1f || boost || pulse; }
 };
 
 // the ship's hull about its anchor (ship-local: x across, y up from the legs' foot, z toward the stern; the nose is -z)

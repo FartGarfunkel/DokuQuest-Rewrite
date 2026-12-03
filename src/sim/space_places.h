@@ -61,4 +61,8 @@ void shipTetherRange(Level& lv, float& pull, float& catchAt);
 
 void registerSpacePlaces();   // the rocks' system: mined rocks drifting back, a spacewalker kept out of the rocks (core/init.cpp)
 
+// a rock broken by the ship's cannon (sim/ship_fly.cpp): out of the field a while, its pieces flying apart at realmAt (the ship
+// realm's place), what it gives into the ship's hold; what went in, for the pilot ("" nothing, or it was gone already)
+std::string spaceRockBreakToHold(Level& lv, const std::string& field, int rock, vec3 realmAt);
+
 } // namespace dq

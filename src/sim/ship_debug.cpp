@@ -16,10 +16,12 @@
 //   /ship fly [orbit|space|aim <body>] where it flies now; parked in orbit again; from orbit out flying in space; the nose
 //                          on a body (in space)
 //   /ship pirates [n]      a pirate raid now, one to three of them (sim/space_traffic.h)
+//   /ship fight [track|free]  the ship's fight: shields, hull, heat, raiders (track: the nose kept on them, for playtests)
 //   /ship travel <place>   set off as the nav table does (a real trip, not arrived at once); /ship calloff: call it off
 //   /ship fix <part>       a damaged part repaired from the bag (half its bill); /ship break <part>: one damaged now
 #include "sim/ship_damage.h"
 #include "sim/ship.h"
+#include "sim/ship_combat.h"
 #include "sim/ship_fly.h"
 #include "sim/space_traffic.h"
 #include "sim/trail.h"
@@ -119,11 +121,21 @@ void registerShipDebug() {
       const std::string w = a.size() >= 2 ? a[1] : std::string();
       if (w == "orbit") { shipFlightToOrbit(lv); return "Parked in orbit over " + shipOrbitName(lv); }
       if (w == "space") return shipFlightSpace(lv) ? "Flying in space over " + shipOrbitName(lv) : std::string("It can't: not parked in orbit (or docked)");
-      if (w == "aim" && a.size() >= 3) return shipFlightAim(lv, placeKey(lv, a[2])) ? "The nose on " + a[2] : std::string("It can't: flying in space, a body of this system");
+      if (w == "aim" && a.size() >= 5)   // (aim x y z: a point of the frame, the body's land frame: a waypoint round a world)
+        return shipFlightAimAt(lv, glm::dvec3(std::atof(a[2].c_str()), std::atof(a[3].c_str()), std::atof(a[4].c_str()))) ? std::string("The nose on the point") : std::string("It can't: flying in space");
+      if (w == "aim" && a.size() >= 3) return shipFlightAim(lv, placeKey(lv, a[2])) ? "The nose on " + a[2] + " (" + shipFlightLineNote(lv, placeKey(lv, a[2])) + ")" : std::string("It can't: flying in space, a body of this system");
       const ShipFlightInfo I = shipFlightInfo(lv);
       const ShipPose& s = shipPoseOf(lv);
       char b[200]; snprintf(b, sizeof b, "%s (%s) over %s, %.0f b/s, %.0f up, at %.1f %.1f %.1f", flyModeName(I.mode), flyPhaseName(I.phase), I.body.c_str(), I.speed, I.altitude, s.p.x, s.p.y, s.p.z);
       return b;
+    }
+    if (op == "fight") {   // /ship fight [track|free]: her fight's state; track keeps the nose on the nearest raider (playtests)
+      const std::string w = a.size() >= 2 ? a[1] : "";
+      if (w == "track" || w == "free") shipFightTrack(lv, w == "track");
+      const CombatState& C = shipCombatOf(lv);
+      int on = 0; for (const CombatShip& e : C.ships) on += e.state < CombatShip::GONE;
+      char b[200]; snprintf(b, sizeof b, "Shield %.0f/%.0f, hull %.0f/%.0f, heat %.0f%%%s; %d raiders on, %d down; %d bolts fired", C.sh, C.shMax, C.hull, C.hullMax, C.heat * 100, C.hot ? " (overheated)" : "", on, C.downs, C.fired);
+      return std::string(b) + (w == "track" ? " - tracking" : w == "free" ? " - free" : "");
     }
     if (op == "fix" || op == "break") {   // a damaged part repaired from the bag, as the status screen does; or one broken now (sim/ship_damage.h)
       if (a.size() < 2) { std::string s; for (const std::string& k : shipDamagedTech(lv)) s += (s.empty() ? "" : ", ") + k; return "Usage: /ship " + op + " <launcher|pulse|hyperdrive|shield|weapons>; damaged now: " + (s.empty() ? "none" : s); }

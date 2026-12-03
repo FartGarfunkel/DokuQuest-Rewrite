@@ -20,6 +20,7 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/ship_fly.h"
+#include "sim/ship_combat.h"
 #include "sim/space_places.h"
 #include "sim/derelict.h"
 #include "sim/space_traffic.h"
@@ -232,12 +233,15 @@ void runStep(App& a, const json& st1) {
     SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
     if (sc == SDL_SCANCODE_UNKNOWN) { DQ_WARN("test: unknown key '%s'", st.value("key", "").c_str()); return; }
     pushKey(sc, true); R.later.push_back({f + hold, [sc] { pushKey(sc, false); }});
-  } else if (op == "press") {   // press{key}: a key held down until a release step lets it go (holds that outlast a step's timing)
-    SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
-    if (sc != SDL_SCANCODE_UNKNOWN) pushKey(sc, true);
-  } else if (op == "release") {   // release{key}: a key held by an earlier step let go now
-    SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
-    if (sc != SDL_SCANCODE_UNKNOWN) pushKey(sc, false);
+  } else if (op == "press" || op == "release") {   // press{key | button}: a key or a mouse button held down until a release step lets it go
+    const bool down = op == "press";
+    if (st.contains("button")) {   // ("left", "right", "middle": the mouse's)
+      const std::string b = st.value("button", "left");
+      pushMouseButton(b == "right" ? SDL_BUTTON_RIGHT : b == "middle" ? SDL_BUTTON_MIDDLE : SDL_BUTTON_LEFT, down, a.width / 2, a.height / 2);
+    } else {
+      SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
+      if (sc != SDL_SCANCODE_UNKNOWN) pushKey(sc, down);
+    }
   } else if (op == "type") {
     SDL_Event e{}; e.type = SDL_TEXTINPUT; std::string t = st.value("text", "");
     std::snprintf(e.text.text, sizeof e.text.text, "%s", t.c_str()); e.text.windowID = SDL_GetWindowID(a.window);
@@ -966,6 +970,16 @@ void runStep(App& a, const json& st1) {
     if (st.contains("jumpRangeAtLeast") && s) result(shipJumpRange(*s->level) >= st.value("jumpRangeAtLeast", 0.0), "the jump range is " + std::to_string((int)std::lround(shipJumpRange(*s->level))) + " light-years");
     if (st.contains("orbit") && s) result(shipOrbitKey(*s->level) == st.value("orbit", std::string()), "the ship over " + st.value("orbit", std::string()) + " (over " + shipOrbitKey(*s->level) + ")");
     if (st.contains("flyMode") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(flyModeName(I.mode) == st.value("flyMode", std::string()), "the ship " + st.value("flyMode", std::string()) + " (" + flyModeName(I.mode) + ", " + flyPhaseName(I.phase) + " over " + I.body + ", " + std::to_string((int)I.speed) + " b/s, " + std::to_string((int)I.altitude) + " up)"); }
+    if (st.contains("raidersDownAtLeast") && s) { const CombatState& C = shipCombatOf(*s->level); result(C.downs >= st.value("raidersDownAtLeast", 1), "raiders brought down: " + std::to_string(C.downs) + " (bolts fired " + std::to_string(C.fired) + ")"); }
+    if (st.contains("shieldsHit") && s) { const CombatState& C = shipCombatOf(*s->level); result((C.sh < C.shMax || C.hull < C.hullMax) == st.value("shieldsHit", true), "the ship's shields " + std::to_string((int)C.sh) + "/" + std::to_string((int)C.shMax) + ", hull " + std::to_string((int)C.hull)); }
+    if (st.contains("firedAtLeast") && s) { const CombatState& C = shipCombatOf(*s->level); result(C.fired >= st.value("firedAtLeast", 1), "the cannon has fired " + std::to_string(C.fired) + " bolts"); }
+    {   // (fireMark: the bolts fired so far marked; firedSinceMark: n, at least n more since)
+      static int mark = 0;
+      if (st.contains("fireMark") && s) { mark = shipCombatOf(*s->level).fired; result(true, "the cannon's count marked at " + std::to_string(mark)); }
+      if (st.contains("firedSinceMark") && s) { const int n = shipCombatOf(*s->level).fired - mark; result(n >= st.value("firedSinceMark", 1), "the cannon has fired " + std::to_string(n) + " bolts since the mark"); }
+    }
+    if (st.contains("raidersOn") && s) { int on = 0; for (const CombatShip& e : shipCombatOf(*s->level).ships) on += e.state < CombatShip::GONE; result(on == st.value("raidersOn", 0), "raiders on: " + std::to_string(on)); }
+    if (st.contains("holdHas") && s) { const int n = shipHoldCount(*s->level, st.value("holdHas", std::string())); result(n > 0, "the hold has " + std::to_string(n) + " " + st.value("holdHas", std::string())); }
     if (st.contains("flySpeedAbove") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(I.speed > st.value("flySpeedAbove", 0.f), "the ship faster than " + std::to_string(st.value("flySpeedAbove", 0)) + " b/s (" + std::to_string((int)I.speed) + ")"); }
     if (st.contains("flyPhase") && s) { const ShipFlightInfo I = shipFlightInfo(*s->level); result(flyPhaseName(I.phase) == st.value("flyPhase", std::string()), std::string("the ship's phase ") + st.value("flyPhase", std::string()) + " (" + flyPhaseName(I.phase) + ")"); }
     if (st.contains("fuel") && s) result(shipFuel(*s->level) == st.value("fuel", 0), "the ship's fuel " + std::to_string(st.value("fuel", 0)) + " (has " + std::to_string(shipFuel(*s->level)) + ")");
@@ -1532,7 +1546,13 @@ void testScriptFrame(App& a) {
       if (R.untilAt < 0) R.untilAt = nowSeconds() + pk.value("max", 60.0);
       const ShipFlightInfo I = shipFlightInfo(*a.session->level);
       const std::string want = pk["untilFly"].get<std::string>();
-      if (want != flyPhaseName(I.phase) && want != flyModeName(I.mode) && want != shipOrbitKey(*a.session->level) && nowSeconds() < R.untilAt) break;
+      bool there = want == flyPhaseName(I.phase) || want == flyModeName(I.mode) || want == shipOrbitKey(*a.session->level);
+      if (pk.contains("within")) { const double d = shipDistanceTo(*a.session->level, want); there = d >= 0 && d < pk.value("within", 0.0); }   // (untilFly a place within so far)
+      if (want == "raiders" || want == "clear") {   // (her fight: raiders on, or none left)
+        int on = 0; for (const CombatShip& e : shipCombatOf(*a.session->level).ships) on += e.state < CombatShip::GONE;
+        there = want == "raiders" ? on > 0 : on == 0;
+      }
+      if (!there && nowSeconds() < R.untilAt) break;
       R.untilAt = -1;
     }
     const json st = R.steps[R.next++];

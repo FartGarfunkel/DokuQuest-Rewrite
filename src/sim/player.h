@@ -46,6 +46,7 @@ struct PlayerInput {
   bool techHead = false;   // the head tech's button (sim/tech.h)
   bool dampers = false;    // the pack's dampening switched (floating in no gravity: sim/space_move.cpp; tapping sneak twice does it too)
   bool hotRow = false;   // the hotbar swaps with the next row of the bag (the rows turn round like pages)
+  bool padAim = false, padFire = false;   // (padFire: the right bumper held on a pad: the ship's cannon at the helm)   // the person plays on a pad just now (the ship's cannon locks on for them: sim/ship_combat.h)
   // at the helm in flight on a pad (src/client/play.cpp), the reference's pad flight: the left stick steers, the triggers
   // throttle and brake, B boosts, X lands, the bumpers roll (both at once: the pulse drive)
   bool padHelm = false; float padRT = 0, padLT = 0, padRoll = 0; bool padChord = false;

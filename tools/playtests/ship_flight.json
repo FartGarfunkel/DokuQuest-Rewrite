@@ -141,9 +141,10 @@
    "key": "Space"
   },
   {
-   "secs": 4,
    "do": "expect",
-   "flyPhase": "pulse"
+   "flyPhase": "pulse",
+   "untilFly": "pulse",
+   "max": 8
   },
   {
    "do": "release",

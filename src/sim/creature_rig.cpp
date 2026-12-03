@@ -342,12 +342,17 @@ static void animFish(Creature& m, const RigModel& d, Pose& P) {
 }
 
 static void animSquid(Creature& m, const RigModel& d, Pose& P) {   // aquatic.js: point the way you swim
-  float t = age(m) + m.id; bool wet = m.inWater || m.ghost;
+  // (a jelly that floats in the air, the hydrogen jellyfish and its kin, is never in water: it floats as one swims, not
+  // stranded on its side; and a jelly keeps its bell up, leaning only a little into its drift, where a squid swims nose-first)
+  const bool floater = m.T && (m.T->fly > 0 || m.T->ai == "flyer" || m.T->flyer || m.T->floaty);
+  const bool jelly = m.T && (m.T->model == "hydrogen_jellyfish" || m.T->model == "cubozoa");
+  float t = age(m) + m.id; bool wet = m.inWater || m.ghost || floater;
   float now = age(m), dt = m.life.sqAge < 0 ? 0 : clampv(now - m.life.sqAge, 0.f, 0.1f); m.life.sqAge = now;
   if (wet) {
     float hs = m.speedNow, vy = m.vel.y, s = std::hypot(hs, vy);
     float k = clampv((s - 0.2f) / 0.9f, 0.f, 1.f), rest = 0.18f + std::sin(t * 0.37f) * 0.12f;
     float want = rest + (std::atan2(hs, vy) - rest) * k;
+    if (jelly) want = clampv(want, 0.f, 0.35f);   // (bell up: a lean of at most 20 degrees into the drift)
     if (m.life.tilt < 0) m.life.tilt = rest;
     m.life.tilt += (want - m.life.tilt) * std::min(1.f, dt * 2.2f);
     float dy = std::atan2(std::sin(m.yaw - m.life.sqYaw), std::cos(m.yaw - m.life.sqYaw)); m.life.sqYaw = m.yaw;
@@ -356,6 +361,7 @@ static void animSquid(Creature& m, const RigModel& d, Pose& P) {   // aquatic.js
     float pulse = (std::sin(t * 2.6f) + 1) / 2, open = (0.1f + pulse * 0.55f) * (1 - 0.45f * k);
     for (int i = 0; i < 8; i++) { float a = i / 8.f * TAU, wob = std::sin(t * 3.1f + i * 1.7f) * 0.06f; P.set("tent" + std::to_string(i), {-open * std::sin(a) + wob, 0, open * std::cos(a) + wob}); }
     P.pitch = -m.life.tilt; P.roll = m.life.sqRoll;
+    if (jelly) { P.roll *= 0.3f; P.lift = (pulse - 0.5f) * 0.12f; }   // (a jelly rises a little on each beat of its bell)
     return;
   }
   m.life.tilt = 0; m.life.sqRoll = 0;

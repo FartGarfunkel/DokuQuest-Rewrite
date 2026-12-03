@@ -150,6 +150,48 @@
    "op": "add",
    "better": "high",
    "unit": " cells"
+  },
+  "launchCost": {
+   "name": "Take-off cost",
+   "op": "mul",
+   "better": "low",
+   "unit": "%"
+  },
+  "launchRegen": {
+   "name": "Launch recharge",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "shipGun": {
+   "name": "Cannon damage",
+   "op": "add",
+   "better": "high",
+   "unit": "%"
+  },
+  "gunRate": {
+   "name": "Cannon fire rate",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "gunHeat": {
+   "name": "Cannon heat time",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
+  },
+  "shipShield": {
+   "name": "Shield strength",
+   "op": "add",
+   "better": "high",
+   "unit": "%"
+  },
+  "shipScan": {
+   "name": "Scanner reach",
+   "op": "mul",
+   "better": "high",
+   "unit": "%"
   }
  },
  "families": {
@@ -226,7 +268,22 @@
   "launch": {
    "target": "ship",
    "name": "Launch Upgrade",
-   "does": "Each trip takes less fuel."
+   "does": "A take-off costs the launch thrusters less of their charge, and it fills again sooner."
+  },
+  "cannon": {
+   "target": "ship",
+   "name": "Cannon Upgrade",
+   "does": "The ship's cannon: each bolt hits harder, it fires faster and runs longer before it overheats."
+  },
+  "deflector": {
+   "target": "ship",
+   "name": "Shield Upgrade",
+   "does": "The ship's shields hold more before the hull takes the hits."
+  },
+  "radar": {
+   "target": "ship",
+   "name": "Ship Scanner Upgrade",
+   "does": "The ship's scanner reaches further: raiders are picked out and locked on from further away."
   },
   "hold": {
    "target": "ship",
@@ -1622,11 +1679,16 @@
     "int": true
    },
    "stats": {
-    "tripFuel": {
+    "launchCost": {
      "min": 0.9,
      "max": 0.95,
      "curve": "min_uncommon",
      "always": true
+    },
+    "launchRegen": {
+     "min": 1.01,
+     "max": 1.01,
+     "curve": "max_uncommon"
     }
    }
   },
@@ -1637,16 +1699,21 @@
    "name": "Launch Upgrade",
    "n": {
     "min": 1,
-    "max": 1,
-    "curve": "even",
+    "max": 2,
+    "curve": "max_super_rare",
     "int": true
    },
    "stats": {
-    "tripFuel": {
+    "launchCost": {
      "min": 0.85,
      "max": 0.9,
      "curve": "min_uncommon",
      "always": true
+    },
+    "launchRegen": {
+     "min": 1.02,
+     "max": 1.05,
+     "curve": "max_uncommon"
     }
    }
   },
@@ -1657,16 +1724,21 @@
    "name": "Launch Upgrade",
    "n": {
     "min": 1,
-    "max": 1,
-    "curve": "even",
+    "max": 2,
+    "curve": "max_uncommon",
     "int": true
    },
    "stats": {
-    "tripFuel": {
+    "launchCost": {
      "min": 0.8,
      "max": 0.85,
      "curve": "min_uncommon",
      "always": true
+    },
+    "launchRegen": {
+     "min": 1.05,
+     "max": 1.08,
+     "curve": "max_uncommon"
     }
    }
   },
@@ -1676,16 +1748,297 @@
    "class": "S",
    "name": "Launch Upgrade",
    "n": {
+    "min": 2,
+    "max": 2,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "launchCost": {
+     "min": 0.8,
+     "max": 0.8,
+     "curve": "even",
+     "always": true
+    },
+    "launchRegen": {
+     "min": 1.08,
+     "max": 1.1,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "cannon_c": {
+   "family": "cannon",
+   "target": "ship",
+   "class": "C",
+   "name": "Cannon Upgrade",
+   "n": {
+    "min": 1,
+    "max": 2,
+    "curve": "max_rare",
+    "int": true
+   },
+   "stats": {
+    "shipGun": {
+     "min": 0.08,
+     "max": 0.16,
+     "curve": "max_uncommon"
+    },
+    "gunRate": {
+     "min": 1.001,
+     "max": 1.011,
+     "curve": "max_uncommon"
+    },
+    "gunHeat": {
+     "min": 1.001,
+     "max": 1.01,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "cannon_b": {
+   "family": "cannon",
+   "target": "ship",
+   "class": "B",
+   "name": "Cannon Upgrade",
+   "n": {
+    "min": 1,
+    "max": 2,
+    "curve": "max_uncommon",
+    "int": true
+   },
+   "stats": {
+    "shipGun": {
+     "min": 0.12,
+     "max": 0.2,
+     "curve": "max_uncommon"
+    },
+    "gunRate": {
+     "min": 1.006,
+     "max": 1.016,
+     "curve": "max_uncommon"
+    },
+    "gunHeat": {
+     "min": 1.01,
+     "max": 1.02,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "cannon_a": {
+   "family": "cannon",
+   "target": "ship",
+   "class": "A",
+   "name": "Cannon Upgrade",
+   "n": {
+    "min": 2,
+    "max": 3,
+    "curve": "max_uncommon",
+    "int": true
+   },
+   "stats": {
+    "shipGun": {
+     "min": 0.16,
+     "max": 0.24,
+     "curve": "max_uncommon"
+    },
+    "gunRate": {
+     "min": 1.016,
+     "max": 1.021,
+     "curve": "max_uncommon"
+    },
+    "gunHeat": {
+     "min": 1.02,
+     "max": 1.03,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "cannon_s": {
+   "family": "cannon",
+   "target": "ship",
+   "class": "S",
+   "name": "Cannon Upgrade",
+   "n": {
+    "min": 3,
+    "max": 3,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shipGun": {
+     "min": 0.2,
+     "max": 0.28,
+     "curve": "max_uncommon"
+    },
+    "gunRate": {
+     "min": 1.021,
+     "max": 1.021,
+     "curve": "even"
+    },
+    "gunHeat": {
+     "min": 1.03,
+     "max": 1.03,
+     "curve": "max_uncommon"
+    }
+   }
+  },
+  "deflector_c": {
+   "family": "deflector",
+   "target": "ship",
+   "class": "C",
+   "name": "Shield Upgrade",
+   "n": {
     "min": 1,
     "max": 1,
     "curve": "even",
     "int": true
    },
    "stats": {
-    "tripFuel": {
-     "min": 0.8,
-     "max": 0.8,
+    "shipShield": {
+     "min": 0.05,
+     "max": 0.1,
+     "curve": "max_super_rare",
+     "always": true
+    }
+   }
+  },
+  "deflector_b": {
+   "family": "deflector",
+   "target": "ship",
+   "class": "B",
+   "name": "Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shipShield": {
+     "min": 0.05,
+     "max": 0.1,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "deflector_a": {
+   "family": "deflector",
+   "target": "ship",
+   "class": "A",
+   "name": "Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shipShield": {
+     "min": 0.1,
+     "max": 0.2,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "deflector_s": {
+   "family": "deflector",
+   "target": "ship",
+   "class": "S",
+   "name": "Shield Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shipShield": {
+     "min": 0.2,
+     "max": 0.2,
      "curve": "even",
+     "always": true
+    }
+   }
+  },
+  "radar_c": {
+   "family": "radar",
+   "target": "ship",
+   "class": "C",
+   "name": "Ship Scanner Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shipScan": {
+     "min": 1.05,
+     "max": 1.1,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "radar_b": {
+   "family": "radar",
+   "target": "ship",
+   "class": "B",
+   "name": "Ship Scanner Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shipScan": {
+     "min": 1.1,
+     "max": 1.2,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "radar_a": {
+   "family": "radar",
+   "target": "ship",
+   "class": "A",
+   "name": "Ship Scanner Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shipScan": {
+     "min": 1.2,
+     "max": 1.3,
+     "curve": "max_uncommon",
+     "always": true
+    }
+   }
+  },
+  "radar_s": {
+   "family": "radar",
+   "target": "ship",
+   "class": "S",
+   "name": "Ship Scanner Upgrade",
+   "n": {
+    "min": 1,
+    "max": 1,
+    "curve": "even",
+    "int": true
+   },
+   "stats": {
+    "shipScan": {
+     "min": 1.3,
+     "max": 1.4,
+     "curve": "max_uncommon",
      "always": true
     }
    }
