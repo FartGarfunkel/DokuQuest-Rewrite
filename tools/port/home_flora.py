@@ -182,6 +182,11 @@ def main(d):
             want[k] = 'plant/' + t
     for k, t in want.items():
         if by[k].get('plantTree') != t: by[k]['plantTree'] = t; n += 1
+    # the reef's coral blocks: low-poly coral heads, not cubes (the owner, 2026-12-02: "why is there still coral blocks ...
+    # not turned into low poly 3D plants"): drawn by render/mesh_organic.cpp's coral head (their kind's shape, their own
+    # picture), still whole blocks to stand on and mine
+    for k in ('tube_coral_block', 'brain_coral_block', 'bubble_coral_block', 'fire_coral_block', 'horn_coral_block', 'dead_coral_block'):
+        if k in by and not by[k].get('organic'): by[k]['organic'] = True; n += 1
     if n: bp.write_text(json.dumps(bj, separators=(',', ':'), ensure_ascii=False))
     print('home_flora: %d trees%s, %d of %d plants newly named their tree%s' % (len(TREES), ' (written)' if wrote else '', n, len(want),
           ('; not in this data: ' + ', '.join(missing)) if missing else ''))
