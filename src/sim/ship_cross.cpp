@@ -53,7 +53,9 @@ Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp, bool landed, const Shi
   const dvec3 footAt = r.belly ? dvec3((r.x0 + r.x1) * 0.5, fp.anchor.y, r.zHinge - r.reach)
                      : r.aft ? dvec3((r.x0 + r.x1) * 0.5, fp.anchor.y, r.zOut + r.reach) : dvec3(r.xOut + r.side * r.reach, fp.anchor.y, (r.z0 + r.z1) * 0.5);
   if (landed && groundAt && groundAt(footAt, oy, gy))
-    r.drop = std::clamp(r.drop - std::clamp(gy - oy, -2.5, 2.0), 0.4, 4.5);
+    r.drop = std::clamp(r.drop - std::clamp(gy - oy, -2.5, r.belly ? 0.0 : 2.0), 0.4, 4.5);   // (a hatch's ramp only down to lower
+  // land: raised it would be too shallow to pass under the deck past the hatch; on higher land you step off sooner)
+  if (r.belly) r.reach = std::sqrt(std::max(1.0, 42.25 - r.drop * r.drop));   // (the same 6.5-block ramp, steeper to lower land)
   return r;
 }
 
@@ -128,14 +130,16 @@ void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, cons
     const bool onRamp = overRamp(ramp, q, u, 0.2) && u >= 0;
     if (onRamp) {   // the ramp's floor: from the sill down to the legs' foot
       const double floorY = ramp.sill - std::clamp(u / ramp.reach, 0.0, 1.0) * ramp.drop;
-      if (q.y < floorY + (ramp.belly ? 0.45 : 0.02) && q.y > floorY - 0.9 && p.vel.y <= 0.01f) {   // (the airlock's steep ramp held underfoot going down, as stairs are)
+      if (q.y < floorY + (ramp.belly ? 1.2 : 0.02) && q.y > floorY - 0.9 && p.vel.y <= 0.01f) {   // (the airlock's steep ramp held underfoot going down, as
+        // stairs are, in any gravity: a light world's slow fall would carry your head into the deck past the hatch)
         p.pos.y = (float)floorY; p.vel.y = 0; p.onGround = true; p.fallDist = 0; p.hasFallStart = false;
       }
     }
     const dvec3 l = dvec3(p.pos) - fp.anchor;
     const bool past = (!onRamp && std::fabs(l.x) > body + 0.35) || (onRamp && u > ramp.reach + 0.15) ||
                       l.z < fp.lo.z - 0.3 || (l.z > fp.hi.z + 0.3 && !(ramp.aft && onRamp)) || std::fabs(l.x) > std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x)) + 0.5 || l.y < -0.35 ||
-                      (ramp.belly && !onRamp && l.y < ramp.drop - 0.5);   // (off the hatch's ramp, under the belly: out on the ground)
+                      (ramp.belly && !onRamp && l.y < (ramp.sill - fp.anchor.y) - 0.5);   // (off the hatch's ramp below the deck, under the belly: out on
+                      // the ground; the deck's own height, not the ramp's drop, which stretches to uneven land)
     if (!past) return;
     // out into the world, at the same spot, facing the same way
     const dvec3 to = X.toOuter(dvec3(p.pos));
