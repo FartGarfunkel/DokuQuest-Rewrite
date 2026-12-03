@@ -478,6 +478,7 @@ public:
       if (sc < SC.marksUntil) {
         const float fade = (float)std::clamp((SC.marksUntil - sc) / 3.0, 0.0, 1.0);
         const float shown = (float)std::clamp((sc - SC.waveAt) / scan::WAVE_TIME, 0.0, 1.0);   // (each mark lit as the ring passes it)
+        std::vector<ImVec4> taken;   // (labels already placed: one that would land on another steps down past it)
         for (const ScanMark& m : SC.marks) {
           vec3 at = m.at;
           if (m.entity) if (const Entity* e = s.level->entity((u32)m.entity)) at = e->pos + vec3(0, e->h + 0.4f, 0);   // (a creature's mark rides with it)
@@ -490,7 +491,16 @@ public:
           if (ore) dl->AddQuad(ImVec2(sp.x, sp.y - r), ImVec2(sp.x + r, sp.y), ImVec2(sp.x, sp.y + r), ImVec2(sp.x - r, sp.y), cc, 2 * z);
           else dl->AddCircle(sp, r, cc, 16, 2 * z);
           const std::string lab = m.label + (m.fresh ? "  NEW" : "") + "  " + std::to_string((int)std::lround(d)) + "m";
-          textOutline(dl, F_SMALL, ImVec2(sp.x + r + 3 * z, sp.y - r), cc, lab.c_str(), 1 * z, withAlpha(IM_COL32(0, 0, 0, 200), fade));
+          const ImVec2 ls = textSize(F_SMALL, lab.c_str());
+          ImVec2 lp(sp.x + r + 3 * z, sp.y - r);
+          for (int tries = 0; tries < 8; tries++) {
+            bool hit = false;
+            for (const ImVec4& t : taken) if (lp.x < t.z && lp.x + ls.x > t.x && lp.y < t.w && lp.y + ls.y > t.y) { lp.y = t.w + 1 * z; hit = true; }
+            if (!hit) break;
+          }
+          taken.push_back(ImVec4(lp.x, lp.y, lp.x + ls.x, lp.y + ls.y));
+          if (lp.y - (sp.y - r) > 2 * z) dl->AddLine(ImVec2(sp.x + r, sp.y), ImVec2(lp.x, lp.y + ls.y * 0.5f), withAlpha(cc, 0.5f * fade), 1 * z);   // (a stepped label's line back to its mark)
+          textOutline(dl, F_SMALL, lp, cc, lab.c_str(), 1 * z, withAlpha(IM_COL32(0, 0, 0, 200), fade));
         }
       }
       if (SC.visor) {   // the analysis visor: a tinted glass, corner brackets, the target's name and the scan's ring filling

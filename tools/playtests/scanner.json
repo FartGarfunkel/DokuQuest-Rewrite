@@ -18,12 +18,12 @@
   },
   {
    "do": "cmd",
-   "text": "/summon deer 1"
+   "text": "/summon pig 1"
   },
   {
    "wait": 20,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "wait": 5,
@@ -46,7 +46,7 @@
   },
   {
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "do": "press",
@@ -54,57 +54,57 @@
   },
   {
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "do": "lookAt",
-   "entity": "deer"
-  },
-  {
-   "secs": 0.3,
-   "do": "lookAt",
-   "entity": "deer"
-  },
-  {
-   "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "do": "lookAt",
-   "entity": "deer"
-  },
-  {
-   "secs": 0.3,
-   "do": "lookAt",
-   "entity": "deer"
-  },
-  {
-   "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
+  },
+  {
+   "do": "lookAt",
+   "entity": "pig"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "pig"
+  },
+  {
+   "do": "lookAt",
+   "entity": "pig"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "pig"
   },
   {
    "do": "shot",
@@ -113,32 +113,32 @@
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "secs": 0.3,
    "do": "lookAt",
-   "entity": "deer"
+   "entity": "pig"
   },
   {
    "do": "expect",
@@ -155,7 +155,7 @@
   {
    "secs": 1,
    "do": "expect",
-   "dexMet": "deer"
+   "dexMet": "pig"
   },
   {
    "do": "quit"
