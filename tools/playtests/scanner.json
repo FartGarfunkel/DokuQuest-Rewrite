@@ -1,0 +1,164 @@
+{
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipStart",
+   "value": false
+  },
+  {
+   "wait": 120,
+   "secs": 3,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 6000"
+  },
+  {
+   "do": "cmd",
+   "text": "/summon deer 1"
+  },
+  {
+   "wait": 20,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "C"
+  },
+  {
+   "secs": 0.6,
+   "do": "shot",
+   "path": "scan_01_wave.png"
+  },
+  {
+   "secs": 1.5,
+   "do": "shot",
+   "path": "scan_02_marks.png"
+  },
+  {
+   "do": "expect",
+   "scanMarks": 1
+  },
+  {
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "do": "press",
+   "key": "C"
+  },
+  {
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "do": "shot",
+   "path": "scan_03_visor_locking.png"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "secs": 0.3,
+   "do": "lookAt",
+   "entity": "deer"
+  },
+  {
+   "do": "expect",
+   "visorDone": true
+  },
+  {
+   "do": "shot",
+   "path": "scan_04_visor_found.png"
+  },
+  {
+   "do": "release",
+   "key": "C"
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "dexMet": "deer"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

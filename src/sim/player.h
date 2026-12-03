@@ -43,7 +43,8 @@ struct PlayerInput {
   float mx = 0, mz = 0, lookX = 0, lookY = 0;
   bool jump = false, sneak = false, sprint = false, attack = false, attackPressed = false, use = false, usePressed = false;
   bool drop = false, dropAll = false, pick = false, swap = false, place = false, crawl = false, crawlHeld = false, dodge = false;
-  bool techHead = false;   // the head tech's button (sim/tech.h)
+  bool techHead = false;   // the head tech's button tapped (sim/tech.h; with none or the Scanner: the scan wave, sim/scanner.h)
+  bool visor = false;      // the same button held: the analysis visor (sim/scanner.h)
   bool dampers = false;    // the pack's dampening switched (floating in no gravity: sim/space_move.cpp; tapping sneak twice does it too)
   bool hotRow = false;   // the hotbar swaps with the next row of the bag (the rows turn round like pages)
   bool padAim = false, padFire = false;   // (padFire: the right bumper held on a pad: the ship's cannon at the helm)   // the person plays on a pad just now (the ship's cannon locks on for them: sim/ship_combat.h)

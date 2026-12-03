@@ -15,9 +15,9 @@ std::vector<ActInfo> buildTable() {
     {Act::Jump, "jump", "Jump / climb", V{"Space"}, {0}, true, true},
     {Act::Sneak, "sneak", "Sneak", V{"ShiftLeft", "ShiftRight"}, {1}, true, true},
     {Act::Sprint, "sprint", "Sprint", V{"ControlLeft", "ControlRight"}, {10}, true, true},
-    {Act::Crawl, "crawl", "Crawl", V{"KeyC"}, {}, true, false},
+    {Act::Crawl, "crawl", "Crawl (or tap sneak twice)", V{}, {}, true, false},
     {Act::Dodge, "dodge", "Dodge roll / body tech", V{"AltLeft"}, {14}, true, true},   // (pad: D-pad left; the hotbar keeps LB / RB)
-    {Act::TechHead, "techHead", "Head tech (the Scanner)", V{"KeyY"}, {15}, true, true},   // (pad: D-pad right, the dodge's other side)
+    {Act::TechHead, "techHead", "Scanner (tap: scan; hold: the analysis visor) and head tech", V{"KeyC", "KeyY"}, {15}, true, true},   // (pad: D-pad right, the dodge's other side)
     // (floating: tapping sneak twice does it too, on keys and pads alike: the crawl's gesture, with nothing to crawl on)
     {Act::Dampers, "dampers", "Pack dampening on / off (floating)", V{"KeyI"}, {}, true, true},
     {Act::Attack, "attack", "Attack / mine", V{"Mouse0"}, {7}, true, true},
@@ -105,6 +105,9 @@ void Input::reloadBinds() {
       if (it != settings->padBinds.end() && it->is_array()) { padCodes[(int)r.act].clear(); for (auto& c : *it) if (c.is_number_integer()) padCodes[(int)r.act].push_back(c); }
     }
   }
+  // (C was crawl's; it is the scanner's now, the reference's key: a save that kept crawl on C alone gives it up, unless it
+  // bound the scanner itself)
+  if (keyCodes[(int)Act::Crawl] == std::vector<std::string>{"KeyC"} && !(settings->keyBinds.is_object() && settings->keyBinds.contains("techHead"))) keyCodes[(int)Act::Crawl].clear();
   keyCodes[(int)Act::Pause] = {"Escape"};   // Esc always pauses and can't be changed
   for (auto& p : padList) p.mapped = settings->padMaps.is_object() && settings->padMaps.contains(p.name);
 }
