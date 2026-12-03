@@ -312,7 +312,7 @@ public:
       vec3 x = glm::cross(up, g.dir); if (glm::length(x) < 1e-4f) x = glm::cross(up, vec3(1, 0, 0)); x = glm::normalize(x);
       const vec3 z = glm::cross(x, up);
       const mat3 B(x, up, z), Bt = glm::transpose(B);
-      const float R = SKY_D * std::sin(std::min(g.angRadius, 1.2f));
+      const float R = SKY_D * std::sin(std::min(g.angRadius, g.ground ? 1.54f : 1.2f));   // (the ground: nearly half the sky)
       const vec3 C = g.dir * SKY_D;
       const vec3 camL = Bt * (-C) / R;
       const float shell = L.hasAir() ? (1.035f + L.airThick * 0.07f) * 1.03f : 1.01f;
@@ -327,7 +327,9 @@ public:
       shader.set("uAirCol", L.air); shader.set("uAirThick", L.airThick);
       shader.set("uRing", L.rings ? vec4(L.ringIn, L.ringOut, L.ringAlpha, 1) : vec4(0));
       shader.set("uRingA", L.ringCol[0]); shader.set("uRingB", L.ringCol[1]);
-      shader.set("uFade", std::clamp(e.bodyVis, 0.f, 1.f));   // (behind rain cloud, mist, a storm: faded out)
+      shader.set("uFade", g.ground ? 1.f : std::clamp(e.bodyVis, 0.f, 1.f));   // (behind rain cloud, mist, a storm: faded out; the ground never)
+      shader.set("uSolid", g.ground ? 1 : 0);
+      shader.set("uDayAir", e.bodyDay); shader.set("uThick", e.bodyThick);
       // the picture's level: about a texel a pixel across its face
       const float rpx = g.angRadius / std::max(pix, 1e-6f);
       shader.set("uLod", std::max(0.f, std::log2((float)PW / std::max(1.f, 4.f * rpx))));

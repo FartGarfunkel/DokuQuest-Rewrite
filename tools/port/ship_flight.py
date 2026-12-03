@@ -65,8 +65,10 @@ FLIGHT = {
     # the reference's landing: from 100 m up at most, under 80 m/s, angles under 45 degrees, slopes up to 22; the corvette
     # hovers 12 m over the spot and settles: its manoeuvre (1.2 s x 2) and its 4 s landing turn (blocks: x M2B)
     'landing': {
+        # (maxSlope: the reference's LandSlopeMax 22; its too-many-low-points 30% under 2 m is our lowFrac / obstacle)
         'reach': round(100 * M2B, 2), 'maxSpeed': round(80 * M2B, 2), 'maxAngle': 45.0, 'maxSlope': 22.0, 'hover': round(12 * M2B, 2), 'time': 6.4,
-        'press': 0.5, 'lowFrac': 0.3, 'obstacle': 2.0, 'sink': 1.5,
+        'press': 0.5, 'lowFrac': 0.3, 'obstacle': 2.0, 'sink': 1.5, 'helperTurn': 0.4, 'helperRoll': 1.5,   # (LandingHelperTurnTime / RollTime)
+       
     },
     # the ship's own fight (sim/ship_combat.h): the reference's photon cannon (7.5 a second, 320 a hit, 3,200 fast, 1,500
     # out; held 7.5 s it overheats), its shield (200, back after 3 s clear), its pirate (5,200 health under a 5,600 shield
@@ -82,7 +84,9 @@ FLIGHT = {
         'aiCruise': 90.0, 'aiBoost': 1200.0, 'aiTurn': 1.6, 'aiFlee': 0.25, 'aiFleeTime': 6.0, 'aiRadius': 12.0, 'aiSpawn': 2000.0,
         'bountyCoins': 4,
     },
-    'edge': {'exitY': 250, 'exitAlt': 0.12, 'entryAlt': 0.08, 'entryY': 236, 'park': 1.16, 'poleDeg': 85.0},
+    # (exitAlt / entryAlt: blocks over the world's sea, the same height as exitY / entryY in the land, sea level 64: the
+    # hand-over between space and the air has no jump; airTop: the reference's SkyAtmosphereHeight 6,000 m at 7/6)
+    'edge': {'exitY': 250, 'exitAlt': 186.0, 'entryAlt': 172.0, 'entryY': 236, 'park': 1.16, 'poleDeg': 85.0, 'airTop': 7000.0},
 }
 
 

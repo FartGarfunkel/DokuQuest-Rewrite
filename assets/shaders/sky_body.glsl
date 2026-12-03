@@ -47,6 +47,7 @@ uniform float uThick;                   // the land's air it is seen through (0 
 uniform vec3 uHaze;                     // that air's haze at the horizon
 uniform vec4 uBelow;                    // in orbit: the world under the ship (way, how far in its radii); w 0: none
 uniform float uFade;                    // 0..1 (coming into view)
+uniform int uSolid;                     // 1: the ground under you (render/sky.cpp addGroundGlobe): never see-through
 
 // the eye's ray to a point hits the globe first
 bool hidden(vec3 p) {
@@ -59,7 +60,7 @@ bool hidden(vec3 p) {
 // how much air lies between the eye and the sky toward d, and what it does to a body seen through it
 vec4 throughAir(vec3 d) {
   if (uThick <= 0.0) return vec4(0.0, 0.0, 0.0, 1.0);
-  float el = max(d.y, 0.0);
+  float el = uSolid == 1 ? abs(d.y) : max(d.y, 0.0);   // (the ground: clear straight down, hazed toward the horizon)
   float mass = 1.0 / (el + 0.06);
   float T = exp(-uThick * mass * 0.35);                 // what gets through
   vec3 scat = uHaze * (1.0 - T) * uDayAir;              // the air's own light laid over it
@@ -86,6 +87,7 @@ void main() {
     vec3 col = g.rgb * air.a * mix(1.0, 0.55, uDayAir) + air.rgb * g.a;
     if (g.a <= 0.0) col *= 1.0 - 0.8 * uDayAir;
     float a = g.a * keep * mix(1.0, air.a, uDayAir) * uFade;
+    if (uSolid == 1) { if (g.a < 0.5) discard; a = 1.0; }   // (the ground: its face whole, its air's rim beyond it left to the sky)
     fragColor = vec4(DQ_GRADE(col) * uFade, a);
   } else {
     vec3 q = vLocal;

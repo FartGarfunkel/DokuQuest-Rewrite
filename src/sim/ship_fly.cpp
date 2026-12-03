@@ -334,7 +334,7 @@ struct ShipFly : LevelSystem {
     }
     if (ev.cells > 0) shipDebugFuel(lv, std::max(0, shipFuel(lv) - ev.cells));
     if (ev.dry) sound("ship_no_fuel", 30);
-    if (!ev.say.empty()) say(ev.say, ev.dry ? "warn" : "");
+    if (!ev.say.empty()) { say(ev.say, ev.dry ? "warn" : ""); if (std::getenv("DQ_FLY_DEBUG")) DQ_LOG("fly: %s", ev.say.c_str()); }
     finish(dt);
   }
   // ---- her own fight: the cannon from the helm, a raid's raiders as real ships, what's brought down into the hold ----
@@ -610,7 +610,7 @@ struct ShipFly : LevelSystem {
     const BodyCard* card = bodyCard(key);
     if (card && shipRepairsDone(lv) < card->reach) {   // (the ship can't take that world's air yet: held off above it)
       const dvec3 d = glm::normalize(pose.p);
-      if (key == pose.body) pose.p = d * (bodyRadiusBlocks(lv, key) * (1.0 + shipFlightNums().edge.entryAlt * 1.6));
+      if (key == pose.body) pose.p = d * (bodyRadiusBlocks(lv, key) + shipFlightNums().edge.entryAlt * 1.6 + 200.0);
       pose.speed = 0; pose.entryBody.clear();
       say("The hull can't take " + card->name + "'s air yet: more of the ship must be mended first", "warn");
       return;
@@ -632,6 +632,21 @@ struct ShipFly : LevelSystem {
 namespace {
 ShipFly* flyOf(Level& lv) { ShipFly* s = lv.system<ShipFly>(); if (s) s->load(); return s; }
 }  // namespace
+
+bool shipLandBelow(Level& lv, int& realm, glm::dvec3& at, const ShipPose* pose) {
+  ShipFly* f = flyOf(lv);
+  if (!f) return false;
+  ShipPose s = pose ? *pose : shipPoseOf(lv);
+  if (s.mode != FlyMode::Space || s.phase == FlyPhase::Pulse || s.phase == FlyPhase::Docking || s.phase == FlyPhase::Undocking) return false;
+  realm = realmOfBody(s.body);
+  if (realm < 0 || realm == REALM_SHIP) return false;
+  const double R = bodyRadiusBlocks(lv, s.body), alt = glm::length(s.p) - R;
+  if (alt < 0 || alt > 3000) return false;
+  poseTurned(s, glm::transpose(landToFlight(lv.info, s.body)));
+  spaceToAir(shipFlightNums(), s, R, f->marks[realm], realm, bandBase());
+  at = s.p;
+  return true;
+}
 
 const ShipPose& shipPoseOf(Level& lv) {
   static const ShipPose none;

@@ -12,7 +12,8 @@ namespace dq {
 class Level;
 
 // a body of the star system drawn as a globe (render/sky_bodies.cpp): where it is, its size from here, how it's lit
-struct SkyGlobe { vec3 dir{0, 1, 0}, light{0, 1, 0}, pole{0, 1, 0}; float angRadius = 0.01f, spin = 0, lit = 1; const BodyLook* look = nullptr; };
+struct SkyGlobe { vec3 dir{0, 1, 0}, light{0, 1, 0}, pole{0, 1, 0}; float angRadius = 0.01f, spin = 0, lit = 1; const BodyLook* look = nullptr;
+                  bool ground = false; };   // (ground: the world you are on or over, solid under the horizon: render/sky.cpp addGroundGlobe)
 
 // One land's sky and light this frame (the original's `env`).
 struct SkyEnv {

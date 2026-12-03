@@ -13,6 +13,7 @@
 #include "client/session.h"
 #include "client/app.h"
 #include "render/sky.h"
+#include "render/sky_bodies.h"
 #include "render/world_renderer.h"
 #include "render/distant.h"
 #include "render/clouds.h"
@@ -58,7 +59,29 @@ public:
     if (!s.player) return;
     Level& lv = *s.level;
     pose = shipPoseDrawn(lv, nowSeconds());
-    if (!shipOuterXform(lv, X, &pose)) { drop(); return; }
+    if (!shipOuterXform(lv, X, &pose)) {
+      // coming down from space over a world: its land under the ship streamed and meshed ahead of the hand-over into its air,
+      // so it is there the moment she enters (nothing drawn from here yet: the sky's ground globe stands in for it)
+      int lr = -1; glm::dvec3 la;
+      if (s.player->realm == REALM_SHIP && shipLandBelow(lv, lr, la, &pose)) {
+        for (auto it = rs.begin(); it != rs.end();) it = it->first != lr && it->first != REALM_SHIP ? rs.erase(it) : std::next(it);
+        std::vector<StreamAnchor> a = {{vec3(la), s.app.settings.renderDist, true}};
+        if (lv.net) lv.net->streamAnchors(lr, a);
+        lv.world(lr).stream(a, 1.5);
+        if (WorldRenderer* wr = rendererFor(s, lr)) {
+          ShipXform FX; FX.on = true; FX.realm = lr; FX.p = la; FX.R = glm::dmat3(1); FX.anchor = shipFootprint(lv).anchor;
+          cam = shipViewCamera(s.frame.cam, FX, true);
+          wr->update(cam, *s.app.pool, 2.0);
+          FrameCtx uf = s.frame; uf.cam = cam;
+          if (lodRealm != lr) { lod.reset(); lodRealm = lr; }
+          lod.realR = s.worldRenderer.budgetR;
+          lod.update(*s.level, lv.world(lr), uf, *s.app.pool, dt, s.app.tiles);
+        }
+        r = nullptr;
+        return;
+      }
+      drop(); return;
+    }
     if (s.player->realm == REALM_SHIP) mode = 1;
     else if (s.player->realm == X.realm) mode = 2;
     else { drop(); return; }
@@ -89,6 +112,7 @@ public:
     if (mode == 1) {   // the world's own sky where nothing of the ship is (its space sky drawn there first)
       s.sky->computeFrame(*s.level, vf, s.app.settings.renderDist, false);
       s.sky->draw(vf, true);
+      drawSkyGlobes(vf);   // (its sky's bodies, and the world below whole where its land isn't in yet: render/sky_bodies.h)
     }
     glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
     r->pushView();
