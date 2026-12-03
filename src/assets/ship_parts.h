@@ -168,7 +168,8 @@ void doorway(Builder& b, const DoorSpec& d);
 
 // The ramp (its planes take the builder's part: a moving part), let down from a doorway's sill: hinged along z at (hinge), width w across the door, length L,
 // let down `angle` radians; a slatted tread between raised side rails, a lip at its foot, amber corner markers.
-struct RampSpec { vec3 hinge{0}; int side = -1; float w = 4.4f, L = 4.4f, angle = 0.42f, thick = 0.18f, rail = 0.16f; };
+struct RampSpec { vec3 hinge{0}; int side = -1; float w = 4.4f, L = 4.4f, angle = 0.42f, thick = 0.18f, rail = 0.16f;
+                  vec3 out{0}; };   // out: the way it runs out (unit, level; 0: off the side `side`, along x)
 void ramp(Builder& b, const RampSpec& r);
 
 // The cowl: a raked wedge over a section's stern, full width (|x| <= hw), rising from (z0, yBase..yFront) to its top at

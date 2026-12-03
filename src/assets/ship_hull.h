@@ -27,6 +27,7 @@ struct Model {
   // the ramp (the mover "ramp"): hinged along a line across the doorway's sill (hinge, along z), let down by rampAngle
   // radians from level, rampLen long, off the side rampSide (-1 port); stowed it turns up level and slides in under the deck.
   vec3 hinge{0}; float rampAngle = 0, rampLen = 0; int rampSide = -1;
+  vec3 rampDir{0};                   // the way it runs out, level (0: off its side, rampSide along x)
   vec3 rampFoot{0};
   std::vector<ivec3> doorways;       // the doorway's cells (its air curtain): the ramp comes down from its sill
   std::map<std::string, float> stats;   // what its modules add up to (sim/ship_modules.h)

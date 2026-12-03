@@ -252,11 +252,15 @@ struct Kit {
 // with a bubble nose): its bridge three wide and two high, so only the seat, the helm, the computer and its monitor, the
 // status kiosk and the holo panel are in it (the computer and its monitor the dash, no helm console); the crew seat and
 // the locker go to the engine room's fore end.
-void scout(Design& d, bool c9 = false) {
+// corvette: every new world's start, the reference starter's arrangement snapped from the same parts (data/space/
+// ship_modules.json "corvette"): the cabin a closed 1x1 room core (no side doorway), the engine room open at its back into
+// the stern airlock, boarded up the ramp let down from the airlock's round stern doorway; its rooms' fittings the scout's
+void scout(Design& d, bool c9 = false, bool corvette = false) {
   Kit K(d);
   ShipLayout& L = d.lay;
-  L.key = c9 ? "scout_c9" : "scout"; L.name = c9 ? "Scout (bubble nose)" : "Scout";
-  L.blurb = c9 ? "The scout with a bubble-nosed glass cockpit: a narrow bridge, a warm cabin round the pad with a big doorway, an engine room behind."
+  L.key = corvette ? "corvette" : c9 ? "scout_c9" : "scout"; L.name = corvette ? "Corvette" : c9 ? "Scout (bubble nose)" : "Scout";
+  L.blurb = corvette ? "A snapped-together corvette: a glass-nosed wedge of a bridge, a warm closed cabin round the pad, the engine room, and the stern airlock you walk up its ramp into."
+          : c9 ? "The scout with a bubble-nosed glass cockpit: a narrow bridge, a warm cabin round the pad with a big doorway, an engine room behind."
                : "A small scout, short and stout: a glass-nosed wedge of a bridge, a warm cabin round the pad with a big doorway, an engine room behind.";
   // ---- the shell: the scout's modules' cells (gen/ship_shell.h, their templates in data/space/ship_modules.json): each
   // module's deck, its room's air, the invisible cells round it and under its glass, its bulkheads with their round
@@ -337,6 +341,10 @@ void scout(Design& d, bool c9 = false) {
   L.litLamp = "sk_lamp_cell"; L.darkLamp = "sk_lamp_cell_off";
   L.emergency = {{-2, D + 1, -2}, {2, D + 1, 6}};                        // (beacons on the walls, west and east)
   L.emergencyLamp = "sk_emergency_beacon"; L.emergencyOff = "sk_emergency_beacon_off";
+  if (corvette) {   // the stern airlock (z 11..17): a lamp hung over the way in, the kit locker by the door
+    K.set(0, D + 2, 13, "sk_hanging_lamp", 0);
+    K.set(-2, D, 15, "sk_kit_locker", 1);
+  }
   K.lamps();
   // the burnt-out panels: in the engine room's walls (the couplings, the tank, the jump), the drive's coil, the cabin's port
   // wall (the hull), on the cabin's deck by the pad (the focus) and at its aft end (the cargo), the bridge's deck at its
@@ -564,7 +572,7 @@ void clipper(Design& d) {
 const std::map<std::string, Design>& designs() {
   static const std::map<std::string, Design> M = [] {
     std::map<std::string, Design> m;
-    scout(m["scout"]); scout(m["scout_c9"], true); hauler(m["hauler"]); disc(m["disc"]); needle(m["needle"]); clipper(m["clipper"]);
+    scout(m["scout"]); scout(m["scout_c9"], true); scout(m["corvette"], false, true); hauler(m["hauler"]); disc(m["disc"]); needle(m["needle"]); clipper(m["clipper"]);
     return m;
   }();
   return M;
@@ -572,7 +580,7 @@ const std::map<std::string, Design>& designs() {
 
 }  // namespace
 
-const std::vector<std::string>& shipDesigns() { static const std::vector<std::string> V = {"scout", "scout_c9", "hauler", "disc", "needle", "clipper"}; return V; }
+const std::vector<std::string>& shipDesigns() { static const std::vector<std::string> V = {"corvette", "scout", "scout_c9", "hauler", "disc", "needle", "clipper"}; return V; }
 namespace { ShipLayout g_custom; std::mutex g_customMu; }
 void setCustomShipLayout(const ShipLayout& L) { std::lock_guard<std::mutex> lk(g_customMu); g_custom = L; g_custom.key = "custom"; }
 const ShipLayout& shipLayout(const std::string& design) {

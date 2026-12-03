@@ -37,7 +37,12 @@ void ops(Out& o, const json& T, int z0, int hw, int roof, const json& params) {
       mshape::Shape S;
       if (params.contains("shape") && mshape::shapeFrom(params["shape"], (float)z0, S)) {
         const mshape::Cells C = mshape::cellsOf(S);
-        for (const ivec3& c : C.air) o.air(c.x, D + c.y, c.z);
+        const bool curtain = op.value("curtainDoor", false);   // (the stern airlock's: its doorway the way aboard, its air kept in)
+        for (const ivec3& c : C.air) {
+          const vec3 m((float)c.x, (float)c.y + 0.5f, (float)c.z + 0.5f);
+          if (curtain && S.door && mshape::insideDoor(S, m) && std::fabs(m.z - S.zFlange) < 0.75f) { o.set(c.x, D + c.y, c.z, gets(op, "curtain", "sk_air_curtain"), 0, true); continue; }
+          o.air(c.x, D + c.y, c.z);
+        }
         for (const ivec3& c : C.hull) o.set(c.x, D + c.y, c.z, gets(op, "hull", "sk_hull_cell"));
         for (const ivec3& c : C.glass) o.set(c.x, D + c.y, c.z, gets(op, "glass", "sk_glass_cell"));
       }
@@ -48,6 +53,10 @@ void ops(Out& o, const json& T, int z0, int hw, int roof, const json& params) {
       if (op.contains("open") && op["open"].is_array() && op["open"].size() >= 2) { ow = op["open"][0].get<int>(); oh = op["open"][1].get<int>(); }
       for (int x = -(hw - 1); x <= hw - 1; x++) for (int y = D; y < D + roof; y++)
         if (std::abs(x) > ow || y >= D + oh) o.set(x, y, z, b);
+    } else if (k == "hatch") {   // a hatch in the deck (the airlock's floor, the way aboard from below): its deck cells an air
+      // curtain (the reference's force field over the opening: walked through, the air kept in), the ramp down through it
+      for (int z = z0 + geti(op, "z0", 0); z <= z0 + geti(op, "z1", 0); z++) for (int x = geti(op, "x0", -1); x <= geti(op, "x1", 1); x++)
+        o.set(x, D - 1, z, gets(op, "block", "sk_air_curtain"), 0, true);
     } else if (k == "door") {   // a doorway in a side wall: air curtains, the top corners cut
       const int x = geti(op, "side", -1) * hw, za = z0 + geti(op, "z0", 0), zb = z0 + geti(op, "z1", 0), h = geti(op, "h", 3), cut = geti(op, "cut", 1);
       for (int z = za; z <= zb; z++) for (int y = D; y < D + h; y++) {

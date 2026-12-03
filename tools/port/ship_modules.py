@@ -81,6 +81,8 @@ _SCOUT_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': dict
 _SCOUT_STACKS = _pair('thrusters_stack3', 2, x=4.32, y0=-0.33, pitch=1.3, r=0.64, z0=3.0, z1=7.9)
 _SCOUT_WINGS = _pair('wing_swept', 2, x=3.45, y=0.15, z0=0.2, z1=3.0, span=3.6, tz0=1.7, tz1=3.0, thick=0.5, tipThick=0.24)
 _SCOUT_MOUNTS = [{'module': 'cowl_raked', 'on': 2, 'face': 'top'}] + _SCOUT_STACKS + _SCOUT_WINGS + _SCOUT_LEGS
+_SCOUT_TURRET = {'module': 'turret_cannon', 'on': 1, 'face': 'top'}
+_CORVETTE_GROUND = -3.5   # (the reference's rooms stand on their gear 3 m up: B_LND_A at y 0 under rooms at y 3)
 # the block-built body before it (the drive and wing-set showcases, the long test ship): the nose at z -11 on the portal hab
 _NOSE = {'module': 'cockpit_d', 'z': -11}
 _OLD_LEGS = [{'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': _NOSE_GEAR}, {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[3.1, 7.6]]}},
@@ -102,6 +104,20 @@ ASSEMBLIES = {
                              + _pair('wing_nacelle', 2, y=-1.1) + _OLD_LEGS},
     'scout': {   # the owner's example ship: cockpit d, the ring hab with its big doorway, the engine room under its cowl
         'spine': _SCOUT_SPINE, 'mounts': _SCOUT_MOUNTS,
+    },
+    # THE CORVETTE: every new world's starting ship, snapped together the reference starter's way (metadata/simulation/
+    # shipbases/emergencyshipbase: cockpit d at the bow, a closed hab with the wings on its flanks and a turret on its roof,
+    # the airlock at the stern boarded up its ramp; our engine room between them carries the repairs' machines): cockpit d,
+    # the closed 1x1 room core (no side doorway), the engine room open aft into the stern airlock (its bulkhead's round
+    # doorway the way aboard, the ramp let down from its sill); the cowl and the stacks on the engine room; legs under the
+    # nose, the cabin and the airlock
+    'corvette': {
+        'spine': [{'module': 'cockpit_d', 'z': -11}, {'module': 'hab_1x1', 'z': -3}, {'module': 'engine_room_through', 'z': 4}, {'module': 'airlock_stern', 'z': 11}],
+        'mounts': [{'module': 'cowl_raked', 'on': 2, 'face': 'top'}] + _SCOUT_STACKS + _pair('wing_swept', 1, x=3.45, y=0.15, z0=0.2, z1=3.0, span=3.6, tz0=1.7, tz1=3.0, thick=0.5, tipThick=0.24)
+                  + [_SCOUT_TURRET,
+                     {'module': 'legs_squat', 'on': 0, 'face': 'belly', 'params': dict(_NOSE_GEAR, ground=_CORVETTE_GROUND)},
+                     {'module': 'legs_squat', 'on': 1, 'face': 'belly', 'params': {'at': [[2.2, 1.0]], 'ground': _CORVETTE_GROUND}},
+                     {'module': 'legs_squat', 'on': 3, 'face': 'belly', 'params': {'at': [[2.2, 5.5]], 'ground': _CORVETTE_GROUND}}],
     },
     # the scout with the other nose the owner may pick: cockpit c9 (its nose gear under the head's keel pod)
     'scout_c9': {

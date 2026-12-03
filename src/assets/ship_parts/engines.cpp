@@ -18,6 +18,7 @@
 //                   flankSeed
 #include "assets/ship_parts/families.h"
 #include "assets/ship_parts/module_mesh.h"
+#include "assets/ship_hull.h"
 
 namespace dq::hull {
 namespace {
@@ -99,6 +100,46 @@ void engineRoom(Builder& b, PartCtx& c) {
   if (b.detail) b.stud(vec3(0, h[0].y, (S.zBack() + S.zNose()) * 0.5f), -AY, AX, 0.16f, 0.16f, 0.06f, M_GLOW_AMBER, 0.04f);   // the belly's beacon
 }
 
+// the stern airlock (tools/port/ship_parts/engines.py airlock_stern), the reference's airlock_nesw: the room core measured,
+// its shape laid from its stern (the bulkhead the ship's sealed back); its floor open over its fore cells (the hatch:
+// deck and belly cut through, the room's width), the ramp hinged across the hatch's back edge and let down forward through
+// it under the belly to the ground the gear stands on (its foot about 3 m down: LANDINGRAMP_), a moving part folded up
+// level under the floor in flight; hydraulic arms either side of the ramp, the amber lamps of the opening
+void airlockStern(Builder& b, PartCtx& c) {
+  mshape::Shape S;
+  if (!c.p.contains("shape") || !mshape::shapeFrom(c.p["shape"], c.z0, S)) return;
+  const auto hz = c.nums("hatch");
+  const float za = c.z0 + (hz.size() >= 2 ? hz[0] : 0.f), zb = c.z0 + (hz.size() >= 2 ? hz[1] : 4.f);
+  for (int side : {-1, 1}) mshape::openSpan(S, side, za, zb, {0}, true, true);   // (facet 0: the floor's half each side, in and out)
+  std::vector<vec2> h;
+  if (!mshape::sectionAt(S, (S.zBack() + S.zNose()) * 0.5f, false, h) || h.size() < 5) return;
+  const RoomPics& R = roomPics();
+  ModuleLook L = roomCoreLook();
+  L.inner = {R.deck, R.skirt, R.wall, R.wall, R.upper, R.ceiling};
+  L.flange = R.bulkhead;
+  moduleMesh(b, S, L);
+  RingSpec r = ringSpecOf(c.p, S);
+  r.lightCols = 0.25f; r.louvreCols = 0.1f; r.screens = false;
+  ringOutside(b, S, r);
+  if (b.detail) {
+    const float hingeY = -0.14f, halfW = std::max(1.2f, h[0].x - 0.15f);
+    RampSpec rs; rs.out = vec3(0, 0, -1); rs.side = 0; rs.w = halfW * 2.f; rs.L = c.num("rampLen", 8.f); rs.thick = 0.17f; rs.rail = 0.f;   // (a flat plate: folded up it is the hatch's floor, flush)
+    rs.hinge = vec3(0, hingeY, zb);
+    rs.angle = std::asin(std::clamp((hingeY - c.ground - rs.thick) / rs.L, 0.05f, 0.9f));
+    Mover mv; mv.name = "ramp"; mv.pivot = rs.hinge; mv.axis = AX; mv.angle = rs.angle; mv.stow = vec3(0);
+    mv.t0 = 0.35f; mv.t1 = 1.f;
+    const vec3 foot = rs.hinge + vec3(0, -std::sin(rs.angle), -std::cos(rs.angle)) * rs.L;
+    mv.hasProbe = true; mv.probe = foot;
+    const u8 keep = b.part; b.part = c.mover(mv);
+    ramp(b, rs);
+    for (float sx : {-1.f, 1.f})   // (the hydraulic arms from the hatch's back corners down to the ramp's middle)
+      b.cbox((rs.hinge + vec3(sx * (halfW + 0.12f), -0.4f, -0.5f)), AX, AY, AZ, vec3(0.06f, 0.4f, 0.06f), 0.f, M_DARK);
+    b.part = keep;
+    c.M.hinge = rs.hinge; c.M.rampAngle = rs.angle; c.M.rampLen = rs.L; c.M.rampSide = 0; c.M.rampDir = vec3(0, 0, -1); c.M.rampFoot = foot;
+    for (float sx : {-1.f, 1.f}) b.stud(vec3(sx * (halfW - 0.2f), h[0].y + 0.02f, za + 0.2f), -AY, AX, 0.12f, 0.06f, 0.04f, M_GLOW_AMBER, 0.03f);   // (the opening's lamps)
+  }
+}
+
 void cowlRaked(Builder& b, PartCtx& c) {
   const Outline o = c.host().o;
   std::vector<vec2> P;   // (z hull, y hull) along its top, fore to aft
@@ -165,6 +206,7 @@ void cowlRaked(Builder& b, PartCtx& c) {
 void registerEngineParts() {
   if (M_SLAB == M_LIGHT) M_SLAB = registerHullMaterial("sk_hull_slab", 0x7E8483, MK_FILL);
   registerPartBuilder("engine_room", engineRoom);
+  registerPartBuilder("airlock_stern", airlockStern);
   registerPartBuilder("cowl_raked", cowlRaked);
   registerPartBuilder("engine_cowled", engineCowled);
 }

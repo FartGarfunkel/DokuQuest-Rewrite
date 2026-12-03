@@ -1,25 +1,190 @@
-{"_comment": "Riding the ship's belly lift (sim/ship_lift.h): a scout fitted with a lift (the showcase_gear assembly: its lift under the hab, the floor hatch over it at (0, 1663, 3)), landed over a moss pad (its deck four blocks up: room to stand under the belly); standing on the platform under the hatch, a jump carries you up through the hatch onto the deck; standing on the hatch, using it (or crouching) carries you back down. Start: --rule shipDesign=scout --rule shipStart=true --rule commands=true --rule shipAssembly=showcase_gear. The ship realm's deck is at y 1663, you stand on it at 1664; the pad's top at 1659; the hatch a trapdoor's top half, flush with the deck.",
+{
+ "_comment": "The ship's belly lift (sim/ship_lift.h), the reference's hatch lift: fitted at the workshop, then landed at home: from the ground under it, jump on the platform and ride up through the hatch (it opens, and shuts behind you), then crouch on the hatch to ride down and step off into the world. The platform moves at the reference's speed (5.4 m in 140 frames).",
  "steps": [
-  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "scout"},
-  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
-  {"wait": 120, "do": "expect", "realm": 4},
-  {"do": "aimShip", "what": "breaker"},
-  {"wait": 10, "do": "mouse", "button": "right"},
-  {"wait": 60, "do": "cmd", "text": "/time set 3000"},
-  {"do": "shipLevel", "n": 5},
-  {"do": "fillBlocks", "from": [-26, 1658, -24], "to": [18, 1658, 30], "key": "moss_block"},
-  {"do": "fillBlocks", "from": [-26, 1657, -24], "to": [18, 1657, 30], "key": "dirt"},
-  {"do": "fillBlocks", "from": [0, 1663, 3], "to": [0, 1663, 3], "key": "sk_floor_hatch", "meta": 8},
-  {"do": "key", "key": "F1"},
-  {"do": "tp", "x": 0.5, "y": 1659, "z": 3.5},
-  {"wait": 60, "do": "lookAt", "x": 6, "y": 1660, "z": 3.5},
-  {"wait": 30, "do": "expect", "feetBelow": 1659.6},
-  {"do": "key", "key": "Space", "hold": 4},
-  {"wait": 70, "do": "shot", "path": "lift_riding_up.png"},
-  {"wait": 1500, "do": "expect", "feetAbove": 1663.8},
-  {"wait": 10, "do": "shot", "path": "lift_on_the_deck.png"},
-  {"wait": 10, "do": "useBlock", "x": 0, "y": 1663, "z": 3},
-  {"wait": 5, "do": "mouse", "button": "right"},
-  {"wait": 1500, "do": "expect", "feetBelow": 1659.6},
-  {"do": "quit"}
- ]}
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "shipState",
+   "level": 7,
+   "fuel": 10,
+   "power": true
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 3000"
+  },
+  {
+   "wait": 20,
+   "do": "travel",
+   "to": "waystation"
+  },
+  {
+   "secs": 14,
+   "do": "expect",
+   "orbit": "waystation"
+  },
+  {
+   "wait": 30,
+   "do": "tpship"
+  },
+  {
+   "do": "aimShip",
+   "what": "pad"
+  },
+  {
+   "wait": 10,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 900,
+   "secs": 15,
+   "do": "expect",
+   "realm": 8
+  },
+  {
+   "wait": 30,
+   "do": "shipBuild",
+   "open": true
+  },
+  {
+   "do": "give",
+   "item": "iron_ingot",
+   "n": 16
+  },
+  {
+   "do": "give",
+   "item": "copper_ingot",
+   "n": 2
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "earn": 5000,
+   "buy": "lift_platform"
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "make": "lift_platform",
+   "expectPart": "lift_platform"
+  },
+  {
+   "wait": 5,
+   "do": "shipBuild",
+   "fit": "lift_platform",
+   "snap": 0
+  },
+  {
+   "do": "key",
+   "key": "Escape"
+  },
+  {
+   "wait": 10,
+   "do": "tpship"
+  },
+  {
+   "wait": 20,
+   "do": "travel",
+   "to": "home"
+  },
+  {
+   "secs": 14,
+   "do": "expect",
+   "orbit": "home"
+  },
+  {
+   "wait": 20,
+   "do": "cmd",
+   "text": "/ship touchdown home"
+  },
+  {
+   "secs": 25,
+   "do": "expect",
+   "flyMode": "landed",
+   "untilFly": "landed",
+   "max": 40
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "wait": 20,
+   "do": "tpLift"
+  },
+  {
+   "wait": 20,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "do": "key",
+   "key": "Space",
+   "hold": 4
+  },
+  {
+   "wait": 30,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "wait": 20,
+   "do": "shot",
+   "path": "lift_riding_up.png"
+  },
+  {
+   "wait": 400,
+   "do": "expect",
+   "feetAbove": 1663.8
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "lift_on_the_deck.png"
+  },
+  {
+   "do": "press",
+   "key": "Left Ctrl"
+  },
+  {
+   "secs": 0.5,
+   "do": "release",
+   "key": "Left Ctrl"
+  },
+  {
+   "wait": 400,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "do": "expect",
+   "feetBelow": 1663.0
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

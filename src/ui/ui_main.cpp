@@ -301,7 +301,7 @@ json ruleDefaults(bool creative) {
     {"mobGriefing", true}, {"tntExplodes", true}, {"fireSpread", true}, {"blockDrops", true}, {"fallDamage", true}, {"drowning", true},
     {"fireDamage", true}, {"naturalRegen", false}, {"grassSpread", true}, {"saplingsPlant", true}, {"showCoords", false}, {"commands", creative},
     {"downed", true}, {"treeFelling", true}, {"allowSprinting", true}, {"allowSleeping", true}, {"nightmares", true}, {"weatherCycle", true},
-    {"hostileSpawns", true}, {"passiveSpawns", true}, {"smoothTerrain", true}, {"shipStart", true}, {"_v", 1}};   // (shipStart: a new world begins aboard your ship, sim/ship.cpp)   // (Smooth land is the default for new worlds; a save keeps its own)
+    {"hostileSpawns", true}, {"passiveSpawns", true}, {"smoothTerrain", true}, {"shipStart", true}, {"shipDesign", "corvette"}, {"_v", 1}};   // (shipStart: a new world begins aboard your ship, sim/ship.cpp)   // (Smooth land is the default for new worlds; a save keeps its own)
 }
 
 void throwStackFromPlayer(App& a, const ItemStack& s) {

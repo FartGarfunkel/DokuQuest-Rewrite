@@ -20,6 +20,7 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/ship_fly.h"
+#include "sim/ship_lift.h"
 #include "sim/ship_combat.h"
 #include "sim/space_places.h"
 #include "sim/derelict.h"
@@ -348,8 +349,9 @@ void runStep(App& a, const json& st1) {
     LanOpenOptions o; o.port = st.value("port", 25580); o.announce = false; o.internet = false;
     std::string err;
     result(openToLan(a, o, &err), "open to LAN on port " + std::to_string(o.port) + " " + err);
-  } else if (op == "look" && p) {
-    p->yaw = deg(st, "yaw", p->yaw * 180.f / (float)PI); p->pitch = deg(st, "pitch", 0);
+  } else if (op == "look" && p) {   // look{yaw, pitch} (degrees), or turn{degrees}: from where you face now
+    if (st.contains("turn")) { p->yaw += st.value("turn", 0.f) * (float)PI / 180.f; p->pitch = deg(st, "pitch", 0); }
+    else { p->yaw = deg(st, "yaw", p->yaw * 180.f / (float)PI); p->pitch = deg(st, "pitch", 0); }
   } else if (op == "anchor" && p) {
     R.anchor = ivec3(glm::floor(p->pos));
     DQ_LOG("test: anchor %d %d %d", R.anchor.x, R.anchor.y, R.anchor.z);
@@ -1258,6 +1260,11 @@ void runStep(App& a, const json& st1) {
     const bool ok = shipRampTop(*s->level, at, yaw);
     if (ok) { p->riding = 0; p->realm = REALM_SHIP; p->pos = p->prevPos = at; p->vel = vec3(0); p->yaw = yaw; p->pitch = -0.2f; p->hasFallStart = false; p->fallDist = 0; }
     result(ok, "at the top of the ship's ramp");
+  } else if (op == "tpLift" && s && p) {   // tpLift: in the world, on the ground under the landed ship's lift (sim/ship_lift.h)
+    vec3 at; int realm = 0;
+    const bool ok = shipLiftGroundSpot(*s->level, at, realm);
+    if (ok) { p->riding = 0; p->realm = realm; p->pos = p->prevPos = at; p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0; }
+    result(ok, "under the ship's lift");
   } else if (op == "view" && s) {   // view{mode}: 0 first person, 1 over the shoulder, 2 behind, 3 in front
     s->viewMode = std::clamp(st.value("mode", 0), 0, 3);
   } else if (op == "pack" && p) {   // pack{fuel?, drift?, vel?:[x,y,z]}: the worn pack's fuel, its dampening off, a push (sim/space_move.cpp)

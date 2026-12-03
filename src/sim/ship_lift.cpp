@@ -17,7 +17,9 @@ namespace {
 struct Ride { float t = 0; int dir = 0; float ground = 0; };   // t: 0 on the ground, 1 at the deck; dir +1 up, -1 down
 std::map<u32, Ride> g_rides;
 float g_at = -1.f;
-constexpr float RIDE_S = 2.4f;   // (a ride's length, either way)
+// the platform's speed: the reference's hatch lift (its open animation) lowers 5.4 m in 140 frames (taken at 30 a
+// second: the file doesn't say), at 7/6 blocks a metre: a ride's time is the drop over that, either way
+constexpr float RIDE_SPEED = 5.4f * 7.f / 6.f / (140.f / 30.f);
 
 bool hatchOpen(World& w, ivec3 h) { return (w.getMeta(h.x, h.y, h.z) & 4) != 0; }
 void setHatch(World& w, ivec3 h, bool open) {
@@ -78,8 +80,34 @@ bool shipLiftGround(Level& lv, const ShipLift& L, float& groundTop) {
   return false;
 }
 
+// landed, from the world: standing under the belly on the platform (it rests on the ground under the hatch while landed)
+// and jumping or using it: aboard, on the platform, riding up through the hatch (the reference's lift: its platform let
+// down to the ground, carried back up into the hull)
+static bool boardFromWorld(Level& lv, Player& p, const PlayerInput& in) {
+  if (!in.jump && !in.usePressed) return false;
+  const ShipPose& s = shipPoseOf(lv);
+  if (s.mode != FlyMode::Landed || s.realm != p.realm) return false;
+  ShipXform X;
+  if (!shipOuterXform(lv, X)) return false;
+  const ShipLift L = shipLiftOf(lv);
+  if (!L.has) return false;
+  const glm::dvec3 q = X.toShip(glm::dvec3(p.pos));
+  const float ground = (float)X.anchor.y;
+  if (std::fabs((float)q.x - L.centre.x) > L.half || std::fabs((float)q.z - L.centre.z) > L.half || std::fabs((float)q.y - ground) > 1.f) return false;
+  p.realm = REALM_SHIP;
+  p.pos = p.prevPos = vec3(L.centre.x, ground, L.centre.z);
+  p.vel = vec3(0);
+  p.yaw -= s.yaw; p.bodyYaw -= s.yaw; p.prevYaw = p.yaw;
+  p.hasFallStart = false; p.fallDist = 0;
+  Ride r; r.t = 0; r.dir = 1; r.ground = ground;
+  g_rides[p.id] = r;
+  hatchFor(lv, p, lv.world(REALM_SHIP), L.hatch, true);
+  if (lv.fx) lv.fx->sound("piston", p.pos, 16, 0.5f, 0.8f);
+  return true;
+}
+
 bool shipLiftRide(Level& lv, Player& p, const PlayerInput& in, float dt) {
-  if (p.realm != REALM_SHIP) { g_rides.erase(p.id); return false; }
+  if (p.realm != REALM_SHIP && !boardFromWorld(lv, p, in)) { g_rides.erase(p.id); return false; }
   auto it = g_rides.find(p.id);
   // (the lift looked up when it could matter: a ride under way, a jump or a crouch, or now and then for an opened hatch)
   static int every = 0;
@@ -102,7 +130,7 @@ bool shipLiftRide(Level& lv, Player& p, const PlayerInput& in, float dt) {
     if (lv.fx) lv.fx->sound("piston", p.pos, 16, 0.5f, 0.8f);
   }
   Ride& r = it->second;
-  r.t = std::clamp(r.t + (float)r.dir * dt / RIDE_S, 0.f, 1.f);
+  r.t = std::clamp(r.t + (float)r.dir * dt * RIDE_SPEED / std::max(0.5f, deck - r.ground), 0.f, 1.f);
   const float e = r.t * r.t * (3 - 2 * r.t);
   p.pos.x += (L.centre.x - p.pos.x) * std::min(1.f, dt * 4.f);   // (drawn to the platform's middle)
   p.pos.z += (L.centre.z - p.pos.z) * std::min(1.f, dt * 4.f);
@@ -114,11 +142,31 @@ bool shipLiftRide(Level& lv, Player& p, const PlayerInput& in, float dt) {
     hatchFor(lv, p, w, L.hatch, false);
     g_rides.erase(it);
     if (g_rides.empty()) g_at = -1.f;
+    // landed, down on the ground: off the platform into the world the ship stands in, at the same spot, facing the same
+    // way (as walking off a ramp: sim/ship_cross.cpp)
+    const ShipPose& s = shipPoseOf(lv);
+    ShipXform X;
+    if (r.dir < 0 && s.mode == FlyMode::Landed && shipOuterXform(lv, X)) {
+      p.realm = X.realm;
+      p.pos = p.prevPos = vec3(X.toOuter(glm::dvec3(p.pos)));
+      p.yaw += s.yaw; p.bodyYaw += s.yaw; p.prevYaw = p.yaw;
+      p.hasFallStart = false; p.fallDist = 0;
+    }
     return true;
   }
   return true;
 }
 
 float shipLiftAt() { return g_at; }
+
+bool shipLiftGroundSpot(Level& lv, vec3& at, int& realm) {
+  const ShipPose& s = shipPoseOf(lv);
+  ShipXform X;
+  const ShipLift L = shipLiftOf(lv);
+  if (!L.has || s.mode != FlyMode::Landed || !shipOuterXform(lv, X)) return false;
+  at = vec3(X.toOuter(glm::dvec3(L.centre.x, X.anchor.y, L.centre.z)));
+  realm = X.realm;
+  return true;
+}
 
 } // namespace dq

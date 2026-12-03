@@ -41,7 +41,7 @@ static std::string f2(float v) { char b[32]; snprintf(b, sizeof b, "%.2f", v); r
 static std::string benchFor(const std::string& kind, const std::string& face) {
   for (const std::string& k : shipModuleKeys()) {
     const ShipModuleDef* d = shipModule(k);
-    if (!d->spine) continue;
+    if (!d->spine || d->params.contains("hatch")) continue;   // (not a floor-hatch airlock: its ramp let down to a tall ship's gear)
     auto it = d->snaps.find(face);
     if (it != d->snaps.end() && std::find(it->second.begin(), it->second.end(), kind) != it->second.end()) return k;
   }
@@ -602,12 +602,13 @@ int main(int argc, char** argv) {
     if (std::string(design) == "test_long" || std::string(design) == "showcase_gear") check(hatches == 1, std::string(design) + ": its lift lays a floor hatch in the deck over the platform");
     // its outside covers the frame ring's outward faces (the openings looking out clear)
     auto M = buildHull(A);
-    std::vector<std::array<vec3, 4>> T;   // (triangles and their normal)
+    std::vector<std::array<vec3, 4>> T, TB;   // (triangles and their normal; TB the body alone: a floor hatch looks down past its own ramp)
     for (const Quad& q : M->quads) {
       if (q.part == P_PLUME) continue;
       const vec3 n = q.normal();
       T.push_back({q.p[0], q.p[1], q.p[2], n});
       if (!q.tri()) T.push_back({q.p[0], q.p[2], q.p[3], n});
+      if (q.part < P_MOVER) { TB.push_back({q.p[0], q.p[1], q.p[2], n}); if (!q.tri()) TB.push_back({q.p[0], q.p[2], q.p[3], n}); }
     }
     auto hits = [&](vec3 o, vec3 d, int& wind) {   // crossings out minus in, and whether anything is met
       std::vector<std::pair<float, int>> H;
@@ -647,10 +648,14 @@ int main(int argc, char** argv) {
         const bool opening = c->doorway || c->key == "sk_frame_glass" || c->key == "sk_floor_hatch";
         int w = 0;
         if (opening) {
-          if (c->doorway && d.x == 0) continue;
+          if (c->doorway && (y < SHIP_DECK_Y ? d.y != -1 : d.x == 0)) continue;   // (a floor hatch's doorway looks down, a wall's out sideways)
           if (c->key == "sk_frame_glass" && d.x == 0 && d.y != 1) continue;
           if (c->key == "sk_floor_hatch") continue;   // (under the belly: the lift's well)
-          open++; if (!hits(fc, dn, w)) clear++; else if (getenv("DEBUG_GLASS")) printf("  %s: opening (%d,%d,%d) dir (%d,%d,%d) blocked\n", std::string(design).c_str(), x, y, z, d.x, d.y, d.z);
+          const bool hatch = c->doorway && y < SHIP_DECK_Y;
+          if (hatch) std::swap(T, TB);
+          const bool met = hits(fc, dn, w);
+          if (hatch) std::swap(T, TB);
+          open++; if (!met) clear++; else if (getenv("DEBUG_GLASS")) printf("  %s: opening (%d,%d,%d) dir (%d,%d,%d) blocked\n", std::string(design).c_str(), x, y, z, d.x, d.y, d.z);
           continue;
         }
         faces++;

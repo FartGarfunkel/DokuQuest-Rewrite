@@ -694,8 +694,10 @@ void doorway(Builder& b, const DoorSpec& d) {
 void ramp(Builder& b, const RampSpec& r) {
   // (its planes take the builder's part: the caller sets its moving part)
   const float s = (float)r.side;
-  const vec3 dn(std::cos(r.angle) * s, -std::sin(r.angle), 0), up(std::sin(r.angle) * s, std::cos(r.angle), 0);
-  auto P = [&](float along, float z, float o) { return r.hinge + dn * along + AZ * z + up * o; };
+  const bool aimed = glm::length(r.out) > 0.5f;   // (a stern ramp: out along its own way, across it the other level axis)
+  const vec3 O = aimed ? glm::normalize(r.out) : vec3(s, 0, 0), AC = aimed ? glm::normalize(glm::cross(vec3(0, 1, 0), O)) : AZ;
+  const vec3 dn = O * std::cos(r.angle) - vec3(0, 1, 0) * std::sin(r.angle), up = O * std::sin(r.angle) + vec3(0, 1, 0) * std::cos(r.angle);
+  auto P = [&](float along, float z, float o) { return r.hinge + dn * along + AC * z + up * o; };
   const float hw = r.w * 0.5f, rw = 0.26f, L = r.L;
   // the tread: slats across between the rails (the picture's slats run across, its down along the ramp)
   b.vHint = dn;
@@ -706,8 +708,8 @@ void ramp(Builder& b, const RampSpec& r) {
     const float z0 = sg * (hw - rw), z1 = sg * hw;
     const float zi = std::min(z0, z1), zo = std::max(z0, z1);
     b.quad(P(0, zi, r.rail), P(0, zo, r.rail), P(L, zo, r.rail), P(L, zi, r.rail), M_RIM_LIGHT, up, 1.05f);
-    b.quad(P(0, z0, 0), P(0, z0, r.rail), P(L, z0, r.rail), P(L, z0, 0), M_RIM_LIGHT, -AZ * sg, 0.9f);
-    b.quad(P(0, z1, -r.thick), P(0, z1, r.rail), P(L, z1, r.rail), P(L, z1, -r.thick), M_MID, AZ * sg);
+    b.quad(P(0, z0, 0), P(0, z0, r.rail), P(L, z0, r.rail), P(L, z0, 0), M_RIM_LIGHT, -AC * sg, 0.9f);
+    b.quad(P(0, z1, -r.thick), P(0, z1, r.rail), P(L, z1, r.rail), P(L, z1, -r.thick), M_MID, AC * sg);
     b.quad(P(L, zi, -r.thick), P(L, zo, -r.thick), P(L, zo, r.rail), P(L, zi, r.rail), M_MID, dn);
     b.quad(P(0, zi, -r.thick), P(0, zo, -r.thick), P(0, zo, r.rail), P(0, zi, r.rail), M_DARK, -dn);
     if (b.detail) for (float a : {0.25f, L - 0.35f}) b.stud(P(a, (z0 + z1) * 0.5f, r.rail), up, dn, 0.06f, 0.06f, 0.02f, M_GLOW_AMBER);   // (the amber corner markers)
