@@ -21,6 +21,7 @@
 #include "sim/suit.h"
 #include "sim/station.h"
 #include "sim/shipcomp.h"
+#include "sim/ship_mind.h"
 #include "sim/content.h"
 #include "gen/generator.h"
 #include "core/registry.h"
@@ -582,6 +583,7 @@ void powerOn(Level& lv, Player& p) {
   lv.fx->message(p.id, "The main breaker thunks over. The lights come up, the screens wake: the ship has power again.", "rare");
   lv.fx->message(p.id, "Two of its lights are still out: the power couplings burnt through. The drive is dead and the tank empty.");
   makeSites(lv);
+  shipMindPowered(lv, p);   // (its lines about the world below: sim/ship_mind.h)
   if (const Repair* nx = nextRepair(lv)) lv.fx->message(p.id, "The debris scanner puts the " + itemLabel(nx->part) + " at " + siteHint(lv, nx->site) + ".");
 }
 
@@ -743,6 +745,7 @@ struct ShipSystem : LevelSystem {
     if ((siteT -= dt) <= 0) { siteT = 0.5; sites(lv); }
     if ((sparkT -= dt) <= 0) { sparkT = 0.7; sparks(lv); }
     tripTick(lv, dt);
+    shipMindTick(lv, dt);
     commissionTick(lv);
     if (!lv.info.data.value("ship", json::object()).value("lightsKit", false) && shipLoaded(lv)) upgradeLights(lv);
     if (!lv.info.data.value("ship", json::object()).value("kitV2", false) && shipLoaded(lv)) upgradeKit(lv);
@@ -773,7 +776,8 @@ struct ShipSystem : LevelSystem {
           if (p.cape[0].empty() && reg().item("jetpack")) p.cape[0] = ItemStack("jetpack", 1);
         }
         lv.fx->message(p.id, "You wake aboard your ship, in orbit. Its engines are cold and half its lights are out.", "rare");
-        lv.fx->message(p.id, "Stand on the teleporter pad and use it to beam down to the world below. The ship's beacon brings you back up.");
+        if (shipMindAwake(lv)) lv.fx->message(p.id, "Stand on the teleporter pad and use it to beam down to the world below. The ship's beacon brings you back up.");
+        else lv.fx->message(p.id, "Its screens are dark but one: the wall terminal beside the pad is asking to be rebooted.");
         continue;
       }
       // a beam charging: the light rises round you; moved away, it lets go; charged, it fires
@@ -839,6 +843,21 @@ bool shipUse(UseCtx& u) {
   Level& lv = u.lv; Player& p = u.p;
   if (stationUse(u)) return true;   // (the waystation's depot, terminal and med bay: sim/station.cpp)
   if (shipKeelUse(u)) return true;  // (a Ship Keel: a hull of your own commissioned: sim/ship_commission.cpp)
+  // the wall terminal by the pad: the ship's mind (sim/ship_mind.h): rebooted, the next line, or its status
+  // (its screen stands in the measured wall, past its cell: a press on the hull cell it's set in is its use too)
+  auto terminalAt = [&](ivec3 h) {
+    World& w = u.world();
+    const std::string& k = reg().block(w.getBlock(h.x, h.y, h.z)).key;
+    if (k == "sk_wall_terminal") return true;
+    if (k != "sk_hull_cell") return false;
+    for (int dx = -1; dx <= 1; dx++) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++)
+      if (reg().block(w.getBlock(h.x + dx, h.y + dy, h.z + dz)).key == "sk_wall_terminal") return true;
+    return false;
+  };
+  if (u.hasHit() && p.realm == REALM_SHIP && shipWorld(lv) && terminalAt(u.hit)) {
+    if (!lv.isRemote()) shipMindUse(lv, p);
+    return true;
+  }
   // a ship computer: its program (ui/computer_screen.cpp); a keyboard: typing to the nearest computer (sim/shipcomp.h)
   if (u.hasHit() && !p.sneaking) {
     const BlockDef& bd = reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z));
@@ -967,6 +986,7 @@ bool shipUse(UseCtx& u) {
       return true;
     }
     if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
+    if (!shipMindAwake(lv)) { lv.fx->message(p.id, "The teleporter won't answer: the ship's systems are down. Reboot its mind at the wall terminal beside the pad"); shipSound(lv, "ship_ui_deny", p.pos, 8, 0.8f); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "The teleporter is off while the ship is under way"); return true; }
     if (!shipBeamInRange(lv)) { lv.fx->message(p.id, "The teleporter can't reach the world from out here: bring the ship nearer"); return true; }   // (free flight, far out: sim/ship_fly.h)
     if (shipField(lv)) { lv.fx->message(p.id, "Nothing under the ship to beam down to: the way out to the rocks is the airlock"); return true; }

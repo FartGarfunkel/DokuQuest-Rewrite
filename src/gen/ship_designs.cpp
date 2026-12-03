@@ -315,8 +315,7 @@ void scout(Design& d, bool c9 = false, bool corvette = false) {
   K.set(2, D + 1, -2, "sk_bunk_top", 0); K.set(2, D + 1, -3, "sk_bunk_top", 4);
   K.set(2, D, -1, "sk_maint_bench", 1);                      // (the crafting bench: its 3 x 3 grid inlaid in its top, its pegboard of tools up the wall)
   K.set(2, D, 0, "sk_wall_terminal", 1);
-  K.set(2, D, 1, "sk_holo_panel", 1);
-  K.set(1, D, 1, "sk_crew_seat", 3);                          // (at the terminal and the holo)
+  K.set(1, D, 1, "sk_crew_seat", 3);                          // (at the terminal: the ship's mind, sim/ship_mind.h)
   K.set(2, D, 2, "sk_container_teal", 0); K.set(2, D + 1, 2, "sk_wood_crate", 1);
   K.set(2, D, 3, "sk_wood_crate", 0); K.set(2, D + 1, 3, "sk_clutter_datapad", 1);
   K.locker(-2, D, -3, 3, "sk_kit_locker");                   // (what's left aboard)

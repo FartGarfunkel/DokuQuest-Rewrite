@@ -1,0 +1,26 @@
+{
+ "steps": [
+  {"wait": 60, "do": "rule", "key": "shipDesign", "value": "corvette"},
+  {"wait": 1, "do": "rule", "key": "shipStart", "value": true},
+  {"wait": 120, "do": "expect", "realm": 4},
+  {"do": "anchor"},
+  {"wait": 400, "do": "lookAt", "rel": true, "x": 2.05, "y": 1.2, "z": -0.5},
+  {"wait": 30, "do": "shot", "path": "mind_asleep.png"},
+  {"wait": 3, "do": "lookAt", "rel": true, "x": 0, "y": 0, "z": -1, "fy": 0.25},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 200, "do": "expect", "realm": 4},
+  {"wait": 5, "do": "cmd", "text": "/ship mind"},
+  {"wait": 5, "do": "lookAt", "rel": true, "x": 2.05, "y": 1.2, "z": -0.5},
+  {"wait": 420, "do": "shot", "path": "mind_talk.png"},
+  {"wait": 5, "do": "cmd", "text": "/ship mind"},
+  {"wait": 5, "do": "cmd", "text": "/ship mind"},
+  {"wait": 5, "do": "cmd", "text": "/ship mind"},
+  {"wait": 5, "do": "cmd", "text": "/ship mind"},
+  {"wait": 60, "do": "cmd", "text": "/ship mind"},
+  {"wait": 150, "do": "shot", "path": "mind_status.png"},
+  {"wait": 3, "do": "lookAt", "rel": true, "x": 0, "y": 0, "z": -1, "fy": 0.25},
+  {"wait": 5, "do": "mouse", "button": "right"},
+  {"wait": 4000, "do": "expect", "realm": 0},
+  {"wait": 3, "do": "quit"}
+ ]
+}

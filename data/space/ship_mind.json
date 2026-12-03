@@ -1,0 +1,43 @@
+{
+ "_doc": "The ship's mind: the voice of the ship you start aboard (sim/ship_mind.h). Asleep, it asks to be rebooted, one line each 'interval' seconds till the list runs out; rebooted at the wall terminal by the teleporter pad, it tells the 'wake' lines, one each 'interval' seconds (a use of the terminal skips to the next); main power restored, the 'power' lines; used after that, its status (by how far the ship is mended) and what to do next. Its screen types each line at charactersPerSecond times the line's speed. anim: talk (its mouth moves), unique (rebooting: its eyes scan), sleep.",
+ "name": "MIRA",
+ "charactersPerSecond": 45,
+ "nag": {
+  "interval": 14,
+  "lines": [
+   "System down. Please reboot.",
+   "Please reboot the system.",
+   "Reboot not yet started.",
+   "To speak with MIRA, please reboot.",
+   "A rebooted ship's mind is a happier ship's mind.",
+   "Rebooting needs a crew member at this terminal."
+  ]
+ },
+ "wake": {
+  "interval": 5,
+  "lines": [
+   {"text": "Rebooting...", "anim": "unique"},
+   "I am MIRA, your ship's Maintenance, Information and Repair Assistant. I look after this ship.",
+   "I am also here to give you information and advice.",
+   "We were hit hard on the way out. Most of the ship's systems are down, and so is its main power.",
+   "I am running on the reserve cells. Reset the main breaker in the engine room, at the stern, and I can tell you more."
+  ]
+ },
+ "power": {
+  "interval": 5,
+  "lines": [
+   "Main power restored. Thank you.",
+   "We are in orbit around the home world. The ship is badly damaged and we can't leave orbit.",
+   "I suggest you beam down to the surface with the teleporter, on the pad beside me, and look for supplies and the parts to mend the ship.",
+   "The debris scanner has found our wreckage down there. My REPAIRS page lists each repair and what it still needs.",
+   "Take the ship's beacon with you: use it anywhere down there and I'll beam you back up."
+  ]
+ },
+ "status": [
+  {"text": "> Zzz... Zzz... Zzz...", "anim": "sleep", "speed": 0.1},
+  {"text": "$ status\n> Main power is offline: running on the reserve cells.\n> Ship thrusters are offline.\n> Teleporter functioning correctly.\n> Only the world below can be reached.", "speed": 0.7},
+  {"text": "$ status\n> Ship thrusters are offline.\n> Teleporter functioning correctly.\n> Only the world below can be reached.", "speed": 0.7},
+  {"text": "$ status\n> Ship thrusters are online.\n> Teleporter functioning correctly.\n> The worlds of this star system can be reached.", "speed": 0.7},
+  {"text": "$ status -f\n> Ship thrusters are online.\n> Jump drive is online.\n> Teleporter functioning correctly.\n> The whole galaxy can be reached.", "speed": 0.7}
+ ]
+}

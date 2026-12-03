@@ -18,9 +18,11 @@
 //   /ship pirates [n]      a pirate raid now, one to three of them (sim/space_traffic.h)
 //   /ship fight [track|free]  the ship's fight: shields, hull, heat, raiders (track: the nose kept on them, for playtests)
 //   /ship travel <place>   set off as the nav table does (a real trip, not arrived at once); /ship calloff: call it off
+//   /ship mind             the ship's mind used as at its wall terminal: rebooted, its next line, or its status
 //   /ship fix <part>       a damaged part repaired from the bag (half its bill); /ship break <part>: one damaged now
 #include "sim/ship_damage.h"
 #include "sim/ship.h"
+#include "sim/ship_mind.h"
 #include "sim/ship_combat.h"
 #include "sim/ship_fly.h"
 #include "sim/space_traffic.h"
@@ -155,6 +157,7 @@ void registerShipDebug() {
       for (const NavDest& d : navDestinations(lv)) out += "\n " + d.key + (d.jump ? " (jump)" : "") + (d.here ? " (here)" : d.can ? "" : " - " + d.why);
       return out;
     }
+    if (op == "mind") { shipMindUse(lv, p); return shipMindAwake(lv) ? "The ship's mind: used" : "The ship's mind: asleep"; }   // (as the wall terminal's use: sim/ship_mind.h)
     if (op == "status") {
       GalaxyStar g; galaxyStar((i32)lv.info.seed, shipStarKey(lv), g);
       return "Repairs " + std::to_string(shipRepairsDone(lv)) + "/8, fuel " + std::to_string(shipFuel(lv)) + "/" + std::to_string(shipFuelCap(lv)) + ", over " + shipOrbitName(lv) + (shipInTransit(lv) ? " (under way)" : "") +

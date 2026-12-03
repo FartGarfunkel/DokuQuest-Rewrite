@@ -1,6 +1,7 @@
 // sim/first_hour.cpp — the first hours' guidance in a world begun aboard the ship (sim/first_hour.h).
 #include "sim/first_hour.h"
 #include "sim/ship.h"
+#include "sim/ship_mind.h"
 #include "sim/trail.h"
 #include "sim/player.h"
 #include "sim/events.h"
@@ -90,6 +91,7 @@ Objective shipObjective(Level& lv, Player& p) {
   Objective o;
   if (!shipWorld(lv)) return o;
   o.on = true;
+  if (!shipMindAwake(lv)) { o.head = "WAKE THE SHIP'S MIND"; o.line = "Reboot it at the wall terminal beside the teleporter pad"; return o; }
   if (!shipPowered(lv)) { o.head = "RESTORE POWER"; o.line = "The main breaker: the engine room, at the stern"; return o; }
   RepairNext R;
   if (shipNextRepair(lv, &p, R)) {
