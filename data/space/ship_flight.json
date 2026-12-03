@@ -174,7 +174,9 @@
   "press": 0.5,
   "lowFrac": 0.3,
   "obstacle": 2.0,
-  "sink": 1.5
+  "sink": 1.5,
+  "helperTurn": 0.4,
+  "helperRoll": 1.5
  },
  "combat": {
   "gunDamage": 320.0,
@@ -218,10 +220,11 @@
  },
  "edge": {
   "exitY": 250,
-  "exitAlt": 0.12,
-  "entryAlt": 0.08,
+  "exitAlt": 186.0,
+  "entryAlt": 172.0,
   "entryY": 236,
   "park": 1.16,
-  "poleDeg": 85.0
+  "poleDeg": 85.0,
+  "airTop": 7000.0
  }
 }

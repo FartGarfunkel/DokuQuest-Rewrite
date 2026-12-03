@@ -75,9 +75,10 @@ struct ShipFlightNums {
   struct Launch { float charge = 200, cost = 50, regenSeconds = 1440, cellCharge = 400; } launch;   // the launch thrusters' charge
   struct Landing {
     float reach = 40, maxSpeed = 20, maxAngle = 45, maxSlope = 25, hover = 3, time = 2.2f, press = 0.5f;
+    float helperTurn = 0.4f, helperRoll = 1.5f;   // the reference's landing helper: holding land levels her (pitch over 0.4 s, roll over 1.5 s)
     float lowFrac = 0.3f, obstacle = 2, sink = 1.5f;   // ground this far under the legs counts as low; the uphill legs sink at most this
   } landing;
-  struct Edge { int exitY = 250; float exitAlt = 0.12f, entryAlt = 0.08f; int entryY = 236; float park = 1.16f, poleDeg = 85; } edge;
+  struct Edge { int exitY = 250; float exitAlt = 186, entryAlt = 172; int entryY = 236; float park = 1.16f, poleDeg = 85, airTop = 7000; } edge;   // (exitAlt / entryAlt: blocks over the sea, the same height as exitY / entryY in the land: no jump at the hand-over; airTop: the reference's 6,000 m of air, the space speeds easing to the planet's below it)
 };
 const ShipFlightNums& shipFlightNums();
 

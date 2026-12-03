@@ -82,9 +82,9 @@ const ShipFlightNums& shipFlightNums() {
     const json l = J.value("landing", json::object());
     f(l, "reach", N.landing.reach); f(l, "maxSpeed", N.landing.maxSpeed); f(l, "maxAngle", N.landing.maxAngle); f(l, "maxSlope", N.landing.maxSlope);
     f(l, "hover", N.landing.hover); f(l, "time", N.landing.time); f(l, "press", N.landing.press); f(l, "lowFrac", N.landing.lowFrac);
-    f(l, "obstacle", N.landing.obstacle); f(l, "sink", N.landing.sink);
+    f(l, "obstacle", N.landing.obstacle); f(l, "sink", N.landing.sink); f(l, "helperTurn", N.landing.helperTurn); f(l, "helperRoll", N.landing.helperRoll);
     const json e = J.value("edge", json::object());
-    i(e, "exitY", N.edge.exitY); f(e, "exitAlt", N.edge.exitAlt); f(e, "entryAlt", N.edge.entryAlt); i(e, "entryY", N.edge.entryY);
+    i(e, "exitY", N.edge.exitY); f(e, "exitAlt", N.edge.exitAlt); f(e, "entryAlt", N.edge.entryAlt); i(e, "entryY", N.edge.entryY); f(e, "airTop", N.edge.airTop);
     f(e, "park", N.edge.park); f(e, "poleDeg", N.edge.poleDeg);
   });
   return N;
@@ -399,6 +399,10 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
   // ---- landing: hold the land key low, slow and level over ground that will take the legs ----
   const float wasHeld = s.landHold;
   s.landHold = in.land ? s.landHold + dt : 0.f;
+  if (in.land) {   // the reference's landing helper: held, it levels her out (her nose over helperTurn, her roll over helperRoll)
+    s.pitch += (0.f - s.pitch) * std::min(1.f, dt / std::max(0.05f, N.landing.helperTurn));
+    s.roll += (0.f - s.roll) * std::min(1.f, dt / std::max(0.05f, N.landing.helperRoll));
+  }
   if (s.landHold >= N.landing.press && known) {
     const bool sayNow = wasHeld < N.landing.press || std::floor((s.landHold - N.landing.press) / 2.f) != std::floor((wasHeld - N.landing.press) / 2.f);
     std::string why;
@@ -409,18 +413,26 @@ void flyAir(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const Ground
       const float qy = quarterYaw(s.yaw);
       LandCheck c = landingCheck(N, s.p, qy, ground, fp);
       dvec3 at = s.p;
-      // refused right under it: a clear spot close by (two rings round it) will do, tried now and then while it's held
+      // refused right under it: the nearest clear spot round it will do (six rings out to ~48 blocks, any of the four ways
+      // she can sit), tried now and then while it's held, and glided to: the reference sets you down near where you ask
+      float qyAt = qy;
       if (!c.ok && sayNow && c.why.find("isn't in sight") == std::string::npos)
-        for (int ring = 1; ring <= 2 && !c.ok; ring++) for (int k = 0; k < 8 && !c.ok; k++) {
-          const double a = k * FPI / 4 + ring * 0.4, r = ring * 7.0;
-          const dvec3 q = s.p + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
-          const LandCheck t = landingCheck(N, q, qy, ground, fp);
-          if (t.ok) { c = t; at = q; }
+        for (int ring = 1; ring <= 6 && !c.ok; ring++) {
+          const int nk = 8 + ring * 4;
+          for (int k = 0; k < nk && !c.ok; k++) {
+            const double a = k * 2 * FPI / nk + ring * 0.4, r = ring * 8.0;
+            const dvec3 q = s.p + dvec3(std::cos(a) * r, 0, std::sin(a) * r);
+            for (int turn = 0; turn < 4 && !c.ok; turn++) {
+              const float y2 = quarterYaw(qy + turn * (float)FPI * 0.5f);
+              const LandCheck t = landingCheck(N, q, y2, ground, fp);
+              if (t.ok) { c = t; at = q; qyAt = y2; }
+            }
+          }
         }
       if (!c.ok) why = "No landing here: " + c.why;
       else {
-        s.phase = FlyPhase::Landing; s.t = 0; s.from = s.p; s.to = landingSpot(at, qy, c.footY, fp);
-        s.fromYaw = s.yaw; s.toYaw = qy; s.speed = s.climb = 0; s.aimY = s.aimP = 0;
+        s.phase = FlyPhase::Landing; s.t = 0; s.from = s.p; s.to = landingSpot(at, qyAt, c.footY, fp);
+        s.fromYaw = s.yaw; s.toYaw = qyAt; s.speed = s.climb = 0; s.aimY = s.aimP = 0;
         ev.landingStarted = true;
       }
     }
@@ -536,7 +548,17 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
     else if (s.phase != FlyPhase::Exit) s.phase = FlyPhase::Space;
     // the engine: the throttle toward cruise, boost, the brake, the floor; the way swings onto the nose (directionBrake)
     const float turnFrac = std::max(std::fabs(s.rcs.x), std::fabs(s.rcs.y));
-    engineSpeed(N, E, s, in, turnFrac, false, dt);
+    ShipFlightNums::Engine EA = E;   // (in a world's air: the top speeds ease from space's to the planet's as she comes down)
+    for (const SpaceBody& b : bodies) if (b.solid && b.landable) {
+      const double alt = glm::length(s.p - b.c) - b.r;
+      if (alt < N.edge.airTop) {
+        const float k = (float)std::clamp((alt - N.edge.entryAlt) / std::max(1.0, (double)N.edge.airTop - N.edge.entryAlt), 0.0, 1.0);
+        const float kk = k * k * (3 - 2 * k);
+        EA.maxSpeed = std::min(EA.maxSpeed, glm::mix(N.planetEngine.maxSpeed, E.maxSpeed, kk));
+        EA.boostMaxSpeed = std::min(EA.boostMaxSpeed, glm::mix(N.planetEngine.boostMaxSpeed, E.boostMaxSpeed, kk));
+      }
+    }
+    engineSpeed(N, EA, s, in, turnFrac, false, dt);
     if (s.phase == FlyPhase::Exit) s.speed = std::max(s.speed, glm::dot(s.v, vec3(fwd)) * std::exp(-dt));   // (carried out of the air)
     const dvec3 v0(s.v);
     const dvec3 lateral = (v0 - fwd * glm::dot(v0, fwd)) * std::exp(-(double)std::max(E.directionBrakeMin, E.directionBrake) * dt);
@@ -547,9 +569,9 @@ void flySpace(const ShipFlightNums& N, ShipPose& s, const HelmIn& in, const std:
   for (const SpaceBody& b : bodies) {
     const dvec3 off = s.p - b.c; const double d = glm::length(off);
     if (!b.solid) continue;
-    if (d < b.r * 1.005 && d > 1e-6) { s.p = b.c + off / d * (b.r * 1.005); s.speed = 0; }
+    if (d < b.r + 40.0 && d > 1e-6) { s.p = b.c + off / d * (b.r + 40.0); s.speed = 0; }   // (never under the sea's sphere: the air takes her first)
     if (!b.landable || s.phase == FlyPhase::Pulse) continue;
-    if (d - b.r < N.edge.entryAlt * b.r && glm::dot(dvec3(s.v), -off) > 0) { ev.entered = true; s.entryBody = b.key; }
+    if (d - b.r < N.edge.entryAlt && glm::dot(dvec3(s.v), -off) > 0) { ev.entered = true; s.entryBody = b.key; }   // (at the land's own entry height: no drop at the hand-over)
   }
 }
 
@@ -571,7 +593,7 @@ void airToSpace(const ShipFlightNums& N, ShipPose& s, double R, GlobeMark& mark)
   const dmat3 L = airTurn(s.yaw, s.pitch, s.roll);
   s.v = vec3(B * dvec3(s.v));
   s.q = glm::normalize(glm::quat_cast(B * L));
-  s.p = u * (R * (1.0 + N.edge.exitAlt));
+  s.p = u * (R + (double)N.edge.exitAlt);   // (the same height over the sea as the land's edge: no jump up)
   s.mode = FlyMode::Space; s.phase = FlyPhase::Exit; s.t = 0;
   s.speed = std::max(0.f, s.speed);   // (its way along the nose, carried)
   s.climb = 0; s.aimY = s.aimP = 0; s.realm = -1; s.landHold = 0; s.gear = 0;

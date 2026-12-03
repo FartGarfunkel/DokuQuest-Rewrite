@@ -185,6 +185,13 @@ int main(int argc, char** argv) {
   {
     ShipPose s; orbitToSpace(N, s, 1000);
     check(s.mode == FlyMode::Space && std::fabs(glm::length(s.p) - 1160) < 0.5, "from orbit it flies from the old orbit view's place (1.16 radii out)");
+    {   // in a world's lower air the space speeds ease to the planet's (the reference's atmosphere): low over home, boosted
+      ShipPose lo = s; lo.p = glm::normalize(lo.p) * (1000.0 + 600.0);
+      HelmIn bo; bo.thrust = 1; bo.boost = true; runS(lo, bo, 6.f);
+      check(lo.speed < N.spaceEngine.boostMaxSpeed * 0.5f && lo.speed > N.planetEngine.boostMaxSpeed * 0.9f,
+            "low in a world's air the space speeds ease to the planet's (" + f2(lo.speed) + " b/s, 600 up; out in space " + f2(N.spaceEngine.boostMaxSpeed) + ")");
+    }
+    s.p = glm::normalize(s.p) * (1000.0 + N.edge.airTop + 3000.0);   // (out past the air: the space engine's own numbers)
     HelmIn in; in.thrust = 1; runS(s, in, 12.f);
     check(std::fabs(s.speed - N.spaceEngine.maxSpeed) < 1.f, "thrust: the reference's 180 m/s in space (" + f2(s.speed) + " blocks a second)");
     in.boost = true; runS(s, in, 8.f);
@@ -253,7 +260,7 @@ int main(int argc, char** argv) {
     GlobeMark mark;
     ShipPose s; s.mode = FlyMode::Air; s.phase = FlyPhase::Air; s.realm = 7; s.p = dvec3(1234.5, base + 251, -321.25); s.yaw = 0.7f; s.speed = 40;
     airToSpace(N, s, 1000, mark);
-    check(s.mode == FlyMode::Space && std::fabs(glm::length(s.p) - 1120) < 0.01 && mark.x == 1234.5, "out at the edge: over the globe, 0.12 radii up, the place it left marked");
+    check(s.mode == FlyMode::Space && std::fabs(glm::length(s.p) - (1000.0 + N.edge.exitAlt)) < 0.01 && mark.x == 1234.5, "out at the edge: over the globe at the land's own edge height (" + f2((float)N.edge.exitAlt) + " over the sea: no jump), the place it left marked");
     const glm::dvec3 up = glm::normalize(s.p);
     check(up.x > 0.85 && up.z < -0.2, "over the right part of the globe (east and north of the landing ground)");
     check(s.speed > 39 && s.speed < 41, "its way carried out of the air (" + f2(s.speed) + ")");
@@ -545,7 +552,7 @@ int test_ship_fly_world(const std::string& ud) {
   const bool ml = fly(PlayerInput(), 90, [&] { return shipPoseOf(lv).mode == FlyMode::Landed; }, [&](PlayerInput& f) {
     const ShipFlightInfo I = shipFlightInfo(lv);
     tries++;
-    if (I.phase != FlyPhase::Landing && I.altitude >= 0 && I.altitude < 8 && (tries / 90) % 2 == 1) { f.mz = -0.6f; f.jump = true; } else f.sneak = true; });
+    if (I.phase != FlyPhase::Landing && I.altitude >= 0 && I.altitude < 16 && (tries / 90) % 2 == 1) { f.mz = -0.6f; f.jump = true; } else f.sneak = true; });   // (refused over broken ground she hovers ~9-14 up: on a little, down again)
   check(ml, "holding sneak it comes down and lands on the Moon (" + std::string(flyModeName(shipPoseOf(lv).mode)) + "/" + flyPhaseName(shipPoseOf(lv).phase) + ", " + f2(shipFlightInfo(lv).altitude) + " up, " + f2(shipPoseOf(lv).speed) + " b/s)");
   check(simT < 120, "home's ground to the Moon's in under two minutes (" + f2(simT) + " s, the take-off on)");
   // the pose goes out to guests and comes back the same
