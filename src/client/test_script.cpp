@@ -348,8 +348,9 @@ void runStep(App& a, const json& st1) {
     LanOpenOptions o; o.port = st.value("port", 25580); o.announce = false; o.internet = false;
     std::string err;
     result(openToLan(a, o, &err), "open to LAN on port " + std::to_string(o.port) + " " + err);
-  } else if (op == "look" && p) {
-    p->yaw = deg(st, "yaw", p->yaw * 180.f / (float)PI); p->pitch = deg(st, "pitch", 0);
+  } else if (op == "look" && p) {   // look{yaw, pitch} (degrees), or turn{degrees}: from where you face now
+    if (st.contains("turn")) { p->yaw += st.value("turn", 0.f) * (float)PI / 180.f; p->pitch = deg(st, "pitch", 0); }
+    else { p->yaw = deg(st, "yaw", p->yaw * 180.f / (float)PI); p->pitch = deg(st, "pitch", 0); }
   } else if (op == "anchor" && p) {
     R.anchor = ivec3(glm::floor(p->pos));
     DQ_LOG("test: anchor %d %d %d", R.anchor.x, R.anchor.y, R.anchor.z);

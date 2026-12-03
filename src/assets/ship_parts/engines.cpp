@@ -18,6 +18,7 @@
 //                   flankSeed
 #include "assets/ship_parts/families.h"
 #include "assets/ship_parts/module_mesh.h"
+#include "assets/ship_hull.h"
 
 namespace dq::hull {
 namespace {
@@ -99,6 +100,39 @@ void engineRoom(Builder& b, PartCtx& c) {
   if (b.detail) b.stud(vec3(0, h[0].y, (S.zBack() + S.zNose()) * 0.5f), -AY, AX, 0.16f, 0.16f, 0.06f, M_GLOW_AMBER, 0.04f);   // the belly's beacon
 }
 
+// the stern airlock (tools/port/ship_parts/engines.py airlock_stern): the room core measured, its shape laid from its
+// stern (the bulkhead with the round doorway the ship's back wall), plated like the engine room, its outside the ring; the
+// ramp hinged across the doorway's sill, let down aft to the ground the legs stand on (a moving part: stowed in flight)
+void airlockStern(Builder& b, PartCtx& c) {
+  mshape::Shape S;
+  if (!c.p.contains("shape") || !mshape::shapeFrom(c.p["shape"], c.z0, S)) return;
+  std::vector<vec2> h;
+  if (!mshape::sectionAt(S, (S.zBack() + S.zNose()) * 0.5f, false, h) || h.size() < 5) return;
+  const RoomPics& R = roomPics();
+  ModuleLook L = roomCoreLook();
+  L.inner = {R.deck, R.skirt, R.wall, R.wall, R.upper, R.ceiling};
+  L.flange = R.bulkhead;
+  moduleMesh(b, S, L);
+  RingSpec r = ringSpecOf(c.p, S);
+  r.lightCols = 0.25f; r.louvreCols = 0.1f; r.screens = false;
+  ringOutside(b, S, r);
+  if (b.detail) {
+    const float zOut = S.zFlange, hingeY = -0.2f;
+    RampSpec rs; rs.out = vec3(0, 0, 1); rs.side = 0; rs.w = std::max(2.4f, S.doorR * 2.f + 0.3f); rs.L = c.num("rampLen", 4.2f); rs.thick = 0.17f; rs.rail = 0.16f;
+    rs.hinge = vec3(0, hingeY, zOut);
+    rs.angle = std::asin(std::clamp((hingeY - c.ground - rs.thick) / rs.L, 0.f, 0.9f));
+    Mover mv; mv.name = "ramp"; mv.pivot = rs.hinge; mv.axis = AX; mv.angle = -rs.angle; mv.stow = vec3(0, 0, -rs.L);
+    mv.t0 = 0.35f; mv.t1 = 1.f;
+    const vec3 foot = rs.hinge + vec3(0, -std::sin(rs.angle), std::cos(rs.angle)) * rs.L;
+    mv.hasProbe = true; mv.probe = foot;
+    const u8 keep = b.part; b.part = c.mover(mv);
+    ramp(b, rs);
+    b.part = keep;
+    c.M.hinge = rs.hinge; c.M.rampAngle = rs.angle; c.M.rampLen = rs.L; c.M.rampSide = 0; c.M.rampDir = vec3(0, 0, 1); c.M.rampFoot = foot;
+    b.stud(vec3(0, S.doorY + S.doorR + 0.25f, zOut + 0.04f), AZ, AX, 0.14f, 0.08f, 0.05f, M_GLOW_AMBER, 0.03f);   // (the lamp over the door)
+  }
+}
+
 void cowlRaked(Builder& b, PartCtx& c) {
   const Outline o = c.host().o;
   std::vector<vec2> P;   // (z hull, y hull) along its top, fore to aft
@@ -165,6 +199,7 @@ void cowlRaked(Builder& b, PartCtx& c) {
 void registerEngineParts() {
   if (M_SLAB == M_LIGHT) M_SLAB = registerHullMaterial("sk_hull_slab", 0x7E8483, MK_FILL);
   registerPartBuilder("engine_room", engineRoom);
+  registerPartBuilder("airlock_stern", airlockStern);
   registerPartBuilder("cowl_raked", cowlRaked);
   registerPartBuilder("engine_cowled", engineCowled);
 }

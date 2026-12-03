@@ -134,7 +134,8 @@ public:
         const float k = std::clamp((deploy - 0.6f) / 0.4f, 0.f, 1.f) * legOn;
         shader.set("uLeg", gear ? vec3(legKeel, legFoot, k) : vec3(0));
         shader.set("uRampA", n == "ramp" && k > 0 ? vec4(M->hinge, rampReach) : vec4(0));
-        shader.set("uRampB", n == "ramp" && k > 0 ? vec4((float)M->rampSide, 0, 0, rampDelta * k) : vec4(0));
+        { const vec3 rd = glm::length(M->rampDir) > 0.5f ? M->rampDir : vec3((float)M->rampSide, 0, 0);
+          shader.set("uRampB", n == "ramp" && k > 0 ? vec4(rd, rampDelta * k) : vec4(0)); }
         movers[i]->mesh.draw();
       }
       shader.set("uLeg", vec3(0)); shader.set("uRampA", vec4(0)); shader.set("uRampB", vec4(0));
@@ -202,7 +203,8 @@ private:
     if (M.rampLen > 0) {
       const glm::dvec3 foot = glm::dvec3(M.rampFoot) + glm::dvec3(0, base, 0);
       double oy = 0, gy = 0;
-      rampReach = std::max(0.5f, std::fabs(M.rampFoot.x - M.hinge.x));
+      const vec3 rd = glm::length(M.rampDir) > 0.5f ? M.rampDir : vec3((float)M.rampSide, 0, 0);
+      rampReach = std::max(0.5f, std::fabs(glm::dot(vec3(M.rampFoot.x - M.hinge.x, 0, M.rampFoot.z - M.hinge.z), rd)));
       if (shipOuterGroundAt(lv, foot, oy, gy)) rampDelta = (float)std::clamp(gy - oy, -2.5, 2.0);
     }
   }

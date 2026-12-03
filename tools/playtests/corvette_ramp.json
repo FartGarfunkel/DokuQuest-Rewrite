@@ -1,0 +1,109 @@
+{
+ "_comment": "The corvette (data/space/ship_modules.json 'corvette'): landed, down its stern ramp into the world and back up aboard (sim/ship_cross.cpp aft ramps).",
+ "steps": [
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "corvette"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 30"
+  },
+  {
+   "do": "cmd",
+   "text": "/time set 3000"
+  },
+  {
+   "wait": 10,
+   "do": "cmd",
+   "text": "/ship touchdown home"
+  },
+  {
+   "secs": 25,
+   "do": "expect",
+   "flyMode": "landed",
+   "untilFly": "landed",
+   "max": 40
+  },
+  {
+   "do": "key",
+   "key": "F1"
+  },
+  {
+   "do": "tpRamp"
+  },
+  {
+   "wait": 20,
+   "do": "shot",
+   "path": "corv_01_ramp_top.png"
+  },
+  {
+   "do": "press",
+   "key": "W"
+  },
+  {
+   "secs": 1.6,
+   "do": "release",
+   "key": "W"
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "corv_02_off_the_ramp.png"
+  },
+  {
+   "do": "look",
+   "pitch": 0,
+   "turn": 180
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "corv_03_ramp_from_ground.png"
+  },
+  {
+   "do": "press",
+   "key": "W"
+  },
+  {
+   "secs": 3,
+   "do": "release",
+   "key": "W"
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "corv_04_aboard_again.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}

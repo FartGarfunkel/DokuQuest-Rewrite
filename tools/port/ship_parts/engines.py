@@ -12,6 +12,8 @@ M = SM.METRE
 # (a mount: cowl_raked) and the triple thruster stacks on its sides (thrusters_stack3)
 ENGINE_LEN = 7   # (6 m)
 ENGINE_STATIONS = SM.room_stations([0.0, 6.0])
+AIRLOCK_LEN = 7   # (6 m, the reference's 1x1 airlock room)
+AIRLOCK_STATIONS = SM.room_stations([0.0, 6.0])
 
 # the cowl: the reference's raked structural piece (the wedge a builder bolts over a free face: its top rising from 0.5 m
 # at its low end through 1.04 m at 1 m, 1.6 at 2, 2.08 at 3, 2.5 at 4, 2.86 at 4.5, 2.95 at 5 to 3.0 m over its last metre;
@@ -67,5 +69,33 @@ MODULES = {
             'ops': [{'op': 'wall', 'z': 0, 'block': 'sk_frame', 'open': [1, 3]},
                     {'op': 'cells', 'block': 'sk_drive_nozzle', 'meta': 2, 'at': [[x, y, 5] for x in (-2, 0, 2) for y in (0, 1)]}],
         },
+    },
+    # ---- the corvette's stern, the reference starter's way (metadata/simulation/shipbases/emergencyshipbase: its airlock
+    # B_ALK_A behind the hab, boarded by a ramp walked up from the ground): the engine room open at its back into the
+    # airlock behind it, the airlock's stern a bulkhead with the round doorway (an air curtain across it) and the ramp let
+    # down from its sill to the ground landed, stowed under the deck in flight (src/assets/ship_parts/engines.cpp)
+    'engine_room_through': {
+        'kind': 'engine', 'name': 'Engine Room (walk-through)', 'length': ENGINE_LEN, 'halfWidth': 3, 'roof': 3, 'build': 'engine_room',
+        'snaps': {'fore': ['hab', 'cargo', 'corridor'], 'aft': ['corridor'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'],
+                  'belly': ['legs'], 'top': ['scanner', 'cowl', 'generator', 'turret']},
+        'params': dict({k: v for k, v in _engine_params(11).items() if k != 'stern'},
+                       shape=SM.shape(ENGINE_STATIONS, SM.ROOM_FLOOR, 0, bulkhead=1.0, door=[1.31, 1.18], dir=1, open=[False, True])),
+        'variants': [{'id': 'vented'}, {'id': 'plated', 'flankSeed': 21}],
+        'stats': {'speed': 1.0, 'fuel': 20, 'jump': 1},
+        'interior': {'ops': [{'op': 'shape'}]},
+    },
+    'airlock_stern': {
+        'kind': 'corridor', 'name': 'Stern Airlock', 'length': AIRLOCK_LEN, 'halfWidth': 3, 'roof': 3, 'build': 'airlock_stern',
+        'snaps': {'fore': ['engine', 'hab'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'], 'belly': ['legs'],
+                  'top': ['scanner', 'generator', 'turret', 'shield']},
+        # params: the room core's; its shape from its stern (the flange its length back, toward the bow: its bulkhead and
+        # round doorway the ship's stern); rampLen: the ramp's length (blocks)
+        'params': dict({k: v for k, v in _engine_params(13).items() if k not in ('stern', 'vent')},
+                       shape=SM.shape(AIRLOCK_STATIONS, SM.ROOM_FLOOR, AIRLOCK_LEN, bulkhead=1.0, door=[1.31, 1.18], dir=-1, open=[False, True]),
+                       rampLen=4.2),
+        'variants': [{'id': 'stern'}],
+        'stats': {'crew': 0},
+        # its cells: from its shape, the stern doorway's cells air curtains (the way aboard: the ramp comes down from its sill)
+        'interior': {'ops': [{'op': 'shape', 'curtainDoor': True}]},
     },
 }
