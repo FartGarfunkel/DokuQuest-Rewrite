@@ -296,6 +296,7 @@ void tickSleep(Level& lv, double dt) {
   for (auto& e : lv.entities()) if (e->isPlayer() && !e->removed) all.push_back(static_cast<Player*>(e.get()));
   bool anyAsleep = false, allAsleep = !all.empty(), laid = true;
   for (Player* p : all) {
+    if (p->sleeping && p->data.value("padWake", false)) { parkOnBed(*p); allAsleep = false; continue; }   // (waking aboard, on the teleporter pad: sim/ship.cpp)
     if (p->sleeping) {
       anyAsleep = true;
       float st = p->data.value("sleepT", 0.f) + (float)dt;

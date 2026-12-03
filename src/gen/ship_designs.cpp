@@ -42,7 +42,10 @@ struct Kit {
     set(x, y, z, block, m);
     json items = json::array(); for (int i = 0; i < 27; i++) items.push_back(nullptr);
     int n = 0;
-    for (auto& [k, c] : std::vector<std::pair<const char*, int>>{{"ship_manual", 1}, {"torch", 16}, {"bread", 8}, {"apple", 4}, {"string", 6}, {"stick", 8}})
+    // (the reference's ship locker: a flashlight, 10 torches, 4 tins of food: ours a lantern, torches, bread; and the basic
+    // space suit with its jetpack, which you start without: sim/ship.cpp)
+    for (auto& [k, c] : std::vector<std::pair<const char*, int>>{{"ship_manual", 1}, {"lantern", 1}, {"torch", 10}, {"bread", 4},
+                                                                {"patchwork_helmet", 1}, {"patchwork_suit", 1}, {"patchwork_boots", 1}, {"jetpack", 1}})
       if (R.item(k)) items[n++] = ItemStack(k, c).toJson();
     d.built.entities[{x, y, z}] = json{{"type", "chest"}, {"items", items}};
   }
@@ -176,15 +179,29 @@ struct Kit {
       if (!m) continue;
       auto [x, y, z] = k;
       const ivec3 c(x, y, z);
-      // a panel set in a wall only where it is in one (its back in the wall; on the deck it stands as it is)
+      // a panel set in a wall only where it is in one (its back in the wall; on the deck it stands as it is); one up off the
+      // deck is on a wall, its face taken back to the wall's (the cabin's repair panels, laid in the last open cell before
+      // the measured wall, hung in the room a block off it)
       const u8 turn = fitTurn(cell.id, cell.meta);
-      if (m->kind == ShipMount::SET && shipInRoom(rooms, fitPoint(c, turn, PlaceRec{}, vec3(0, 0, -0.3f)))) continue;
+      if (m->kind == ShipMount::SET && y == D && shipInRoom(rooms, fitPoint(c, turn, PlaceRec{}, vec3(0, 0, -0.3f)))) continue;
       const PlaceRec r = flushRec(rooms, c, turn, *m);
       if (!r.empty()) d.built.placed[k] = r;
     }
   }
   void finish() {   // the bounds
     ShipLayout& L = d.lay;
+    // a deck under every fitting at deck height: a fitting set into a measured room's side stands where its shape has wall,
+    // with nothing under it (the wall terminal's column by the pad: stepping into it you fell through the floor)
+    {
+      const BlockId hull = B("sk_hull_cell");
+      std::vector<ivec3> under;
+      for (auto& [k, c] : d.built.cells) {
+        auto [x, y, z] = k;
+        if (y != SHIP_DECK_Y || c.id == 0 || c.id == hull) continue;
+        if (d.built.cells.find({x, y - 1, z}) == d.built.cells.end()) under.push_back(ivec3(x, y - 1, z));
+      }
+      for (const ivec3& u : under) set(u.x, u.y, u.z, hull);
+    }
     L.lo = ivec3(1 << 20); L.hi = ivec3(-(1 << 20));
     for (auto& [k, c] : d.built.cells) { auto [x, y, z] = k; L.lo = glm::min(L.lo, ivec3(x, y, z)); L.hi = glm::max(L.hi, ivec3(x, y, z)); }
   }
@@ -243,7 +260,7 @@ struct Kit {
 //           the helm console before it between the computer and its tube monitor, a holo panel, the status kiosk, a crew
 //           seat and a locker at the back, a lamp hung there; the deck under the windscreen clear
 //   cabin   what you see through the doorway, across from it along the starboard wall: the workbench and its tool rack,
-//           the wall terminal, the holo panel and a seat at them, containers and crates, a datapad, lanterns over them;
+//           the wall terminal, containers and crates, a datapad, lanterns over them;
 //           the bunk bed at the starboard wall's fore end; the locker and a container in the port fore corner, the
 //           fabricator in the port aft corner by the doorway; the pad in the middle, a lamp hung inside the doorway
 //   engines z 5..10 behind the bulkhead: the breaker, the drive core (its manifold, coils and cable trays), the fuel tank
@@ -315,7 +332,7 @@ void scout(Design& d, bool c9 = false, bool corvette = false) {
   K.set(2, D + 1, -2, "sk_bunk_top", 0); K.set(2, D + 1, -3, "sk_bunk_top", 4);
   K.set(2, D, -1, "sk_maint_bench", 1);                      // (the crafting bench: its 3 x 3 grid inlaid in its top, its pegboard of tools up the wall)
   K.set(2, D, 0, "sk_wall_terminal", 1);
-  K.set(1, D, 1, "sk_crew_seat", 3);                          // (at the terminal: the ship's mind, sim/ship_mind.h)
+  // (no seat at the terminal: it stood beside the pad, in the way between where you wake and the ship's mind)
   K.set(2, D, 2, "sk_container_teal", 0); K.set(2, D + 1, 2, "sk_wood_crate", 1);
   K.set(2, D, 3, "sk_wood_crate", 0); K.set(2, D + 1, 3, "sk_clutter_datapad", 1);
   K.locker(-2, D, -3, 3, "sk_kit_locker");                   // (what's left aboard)

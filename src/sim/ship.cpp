@@ -22,6 +22,7 @@
 #include "sim/station.h"
 #include "sim/shipcomp.h"
 #include "sim/ship_mind.h"
+#include "sim/blockfx.h"
 #include "sim/content.h"
 #include "gen/generator.h"
 #include "core/registry.h"
@@ -47,6 +48,8 @@ void openScreen(Level& lv, const Player& p, const std::string& kind, const json&
 
 namespace {
 
+constexpr double BEAM_OUT = 1.0;   // the beam's charge, the reference's teleport out time (seconds)
+constexpr float BEAM_IN = 1.0f;    // unhurt on arriving, the reference's beam in (seconds)
 bool shipWorld(const Level& lv) { return lv.info.rules.is_object() && lv.info.rules.value("shipStart", false); }
 
 // the world's ship: its design's layout (gen/ship_designs.cpp); where you stand coming aboard (on the pad)
@@ -599,6 +602,7 @@ void arrive(Level& lv, Player& p, int realm, vec3 at, float yaw) {
   beamFx(lv, p.realm, p.pos, false);
   lv.world(realm);
   p.realm = realm; p.pos = at; p.prevPos = at; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = yaw;
+  p.invuln = std::max(p.invuln, BEAM_IN);   // (the reference's beam in: a second unhurt while you take shape)
   beamFx(lv, realm, at, true);
   sfxUi(lv, p, "ship_beam_in");   // (the one beamed hears it too: their ears are still where they left this tick)
 }
@@ -652,6 +656,7 @@ void beamDown(Level& lv, Player& p) {
     arrive(lv, p, realm, at, p.yaw);
   } else {
     placeAtSpawn(lv, p, false);   // (the first time: the world's own start)
+    p.invuln = std::max(p.invuln, BEAM_IN);
     beamFx(lv, REALM_MAIN, p.pos, true); sfxUi(lv, p, "ship_beam_in");
   }
   lv.fx->message(p.id, "Beamed down", "rare");
@@ -761,19 +766,30 @@ struct ShipSystem : LevelSystem {
         loadShip(lv);
         p.data["ship"]["arriving"] = true;
         p.realm = REALM_SHIP; p.pos = padStand(lv); p.prevPos = p.pos; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = 0;
+        // you wake lying on the teleporter pad (the reference's first moments: lounged in the teleporter, then up), a few
+        // seconds or till you move (sim/blockfx.cpp tickSleep: on the pad, not a night's sleep)
+        {
+          const ShipLayout& Ly = layout(lv);
+          p.sleeping = true;
+          p.data["padWake"] = true;
+          p.data["bedFrom"] = {p.pos.x, p.pos.y, p.pos.z};
+          p.data["bedHead"] = {Ly.pad.x, Ly.pad.y + dimBase(DIM_OVERWORLD), Ly.pad.z, 4};
+          p.data["bedBag"] = true; p.data["bedMoved"] = false; p.data["sleepT"] = 0.0;
+          p.data["ship"]["wakeT"] = 4.0;
+        }
         if (reg().item("ship_beacon")) p.give(ItemStack("ship_beacon", 1));
         if (reg().item("multitool")) {   // your own multitool, a plain C-class Mk1 of your own shape, and two batteries (core/tech_modules.h)
           p.give(makeMultitool((u32)(seeds::mix64(seeds::hashStr(p.name) ^ (u64)(u32)lv.info.seed) % 100000u), CLS_C, 1));
           if (reg().item("multitool_battery")) p.give(ItemStack("multitool_battery", 2));
         }
-        // the basic space suit on you from the start, as the reference's exosuit (helmet, suit, boots) with its jetpack in the
-        // cape slot: the Mk 1 pieces (tools/port/space_suit.py), its tank full. The fabricator still makes them for spares.
-        {
-          if (p.suit.size() < 3) p.suit.resize(3);
-          static const char* MK1[3] = {"patchwork_helmet", "patchwork_suit", "patchwork_boots"};
-          for (int i = 0; i < 3; i++) if (p.suit[(size_t)i].empty() && reg().item(MK1[i])) p.suit[(size_t)i] = ItemStack(MK1[i], 1);
-          if (p.cape.empty()) p.cape.resize(1);
-          if (p.cape[0].empty() && reg().item("jetpack")) p.cape[0] = ItemStack("jetpack", 1);
+        // the basic space suit (the Mk 1 helmet, suit and boots, tools/port/space_suit.py, and its jetpack): the ship's first
+        // crew finds it in the kit locker with the rest of what's aboard (the reference's start: your own clothes, the ship's
+        // locker holding the kit; gen/ship_designs.cpp locker); anyone who comes aboard after gets their own in their bag.
+        // The fabricator still makes them for spares.
+        const bool firstCrew = !shipRec(lv).value("crewed", false) && !shipRec(lv).value("power", false) && shipRec(lv).value("level", 0) == 0;
+        shipRec(lv)["crewed"] = true;
+        if (!firstCrew) {
+          for (const char* k : {"patchwork_helmet", "patchwork_suit", "patchwork_boots", "jetpack"}) if (reg().item(k)) p.give(ItemStack(k, 1));
         }
         lv.fx->message(p.id, "You wake aboard your ship, in orbit. Its engines are cold and half its lights are out.", "rare");
         if (shipMindAwake(lv)) lv.fx->message(p.id, "Stand on the teleporter pad and use it to beam down to the world below. The ship's beacon brings you back up.");
@@ -781,6 +797,11 @@ struct ShipSystem : LevelSystem {
         continue;
       }
       // a beam charging: the light rises round you; moved away, it lets go; charged, it fires
+      if (p.data["ship"].contains("wakeT")) {   // up off the pad (or already up: a move gets you up, sim/controller.cpp)
+        const double t = p.data["ship"].value("wakeT", 0.0) - dt;
+        if (t <= 0 || !p.sleeping) { if (p.sleeping) { riseFromBed(p); p.sleeping = false; } p.data["ship"].erase("wakeT"); p.data.erase("padWake"); }
+        else p.data["ship"]["wakeT"] = t;
+      }
       if (p.data["ship"].contains("charge")) {
         json& C = p.data["ship"]["charge"];
         const vec3 from(C.value("x", 0.f), C.value("y", 0.f), C.value("z", 0.f));
@@ -790,7 +811,7 @@ struct ShipSystem : LevelSystem {
           continue;
         }
         const double t = C.value("t", 0.0) - dt; C["t"] = t;
-        if (std::fmod(t, 0.25) < dt) lv.fx->particles("end_mote", p.pos + vec3(0, 0.2f + (float)(3.0 - t) * 0.6f, 0), 6);
+        if (std::fmod(t, 0.1) < dt) lv.fx->particles("end_mote", p.pos + vec3(0, 0.2f + (float)((BEAM_OUT - t) / BEAM_OUT) * 1.8f, 0), 6);
         if (t <= 0) {
           const std::string dir = C.value("dir", std::string("down"));
           p.data["ship"].erase("charge");
@@ -830,11 +851,12 @@ struct ShipSystem : LevelSystem {
 
 }  // namespace
 
-// the beam charges a moment first (the light rises round you; step away and it lets go), then fires
+// the beam charges a moment first (the light rises round you; step away and it lets go), then fires: the reference's
+// teleport out time, one second (BEAM_OUT)
 void startCharge(Level& lv, Player& p, const char* dir) {
   json& S = p.data["ship"];
   if (S.contains("charge")) { lv.fx->message(p.id, "The teleporter is charging"); return; }
-  S["charge"] = {{"t", 3.0}, {"dir", dir}, {"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
+  S["charge"] = {{"t", BEAM_OUT}, {"dir", dir}, {"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
   { FxRealmScope fr(lv, p.realm); lv.fx->sound("ship_beam_charge", p.pos + vec3(0, 1, 0), 20, 0.8f); }
   lv.fx->message(p.id, std::string(dir) == "down" ? "The teleporter charges... hold still" : "The beacon calls the ship... hold still");
 }
@@ -976,23 +998,19 @@ bool shipUse(UseCtx& u) {
       return true;
     }
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "This pad answers only aboard your ship"); return true; }
-    if (p.sneaking) {
-      const auto T = beamTargets(lv, p);
-      if (T.size() < 2) { lv.fx->message(p.id, "The teleporter reaches only the landing site till its focus is mended"); return true; }
-      const int k = (beamChoice(lv, p) + 1) % (int)T.size();
-      p.data["ship"]["target"] = k;
-      lv.fx->message(p.id, "The teleporter is set for " + T[k].name);
-      shipSound(lv, "ship_ui_select", p.pos, 8, 0.8f);
-      return true;
-    }
     if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
     if (!shipMindAwake(lv)) { lv.fx->message(p.id, "The teleporter won't answer: the ship's systems are down. Reboot its mind at the wall terminal beside the pad"); shipSound(lv, "ship_ui_deny", p.pos, 8, 0.8f); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "The teleporter is off while the ship is under way"); return true; }
     if (!shipBeamInRange(lv)) { lv.fx->message(p.id, "The teleporter can't reach the world from out here: bring the ship nearer"); return true; }   // (free flight, far out: sim/ship_fly.h)
     if (shipField(lv)) { lv.fx->message(p.id, "Nothing under the ship to beam down to: the way out to the rocks is the airlock"); return true; }
     if (!p.carrying.is_null() && shipLevel(lv) < 4) { lv.fx->message(p.id, "The teleporter can't take what you're carrying: the cargo beam is out (repair 4)"); return true; }
-    { const auto T = beamTargets(lv, p); lv.fx->message(p.id, "Beaming down to " + T[beamChoice(lv, p)].name); }
-    startCharge(lv, p, "down");
+    {   // its menu: where it can set you down, the world below first (ui/teleport_screen.cpp; the choice: shipPadBeam)
+      json names = json::array();
+      for (const BeamTarget& t : beamTargets(lv, p)) names.push_back(t.name);
+      p.data["ship"]["padAt"] = {u.hit.x, u.hit.y, u.hit.z};
+      openScreen(lv, p, "teleporter", json{{"pos", {u.hit.x, u.hit.y, u.hit.z}}, {"targets", names}, {"sel", beamChoice(lv, p)}, {"world", placeName(orbitKey(lv))}});
+      shipSound(lv, "ship_ui_open", p.pos, 8, 0.8f);
+    }
     return true;
   }
   // the ship's beacon: back up to the pad, from anywhere in the home world
@@ -1293,6 +1311,26 @@ bool shipTravelAbort(Level& lv, Player* p) {
 void shipTravelAbortOrSend(Level& lv, Player& p) {
   if (lv.isRemote()) contentAction(lv, p, "shipAbort", json::object());
   else shipTravelAbort(lv, &p);
+}
+
+// the teleporter menu's choice (ui/teleport_screen.cpp): checked again here (the host's), then the beam
+void shipPadBeam(Level& lv, Player& p, int choice) {
+  if (lv.isRemote() || p.realm != REALM_SHIP || !shipWorld(lv) || !p.data.contains("ship") || p.data["ship"].contains("charge")) return;
+  const json at = p.data["ship"].value("padAt", json());
+  if (!at.is_array() || at.size() < 3) return;
+  const vec3 pad(at[0].get<float>() + 0.5f, at[1].get<float>() + 0.5f, at[2].get<float>() + 0.5f);
+  if (glm::distance(p.pos, pad) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return; }
+  if (!shipMindAwake(lv) || underWay(lv) || !shipBeamInRange(lv) || shipField(lv)) { lv.fx->message(p.id, "The teleporter can't reach the world from here"); return; }
+  if (!p.carrying.is_null() && shipLevel(lv) < 4) { lv.fx->message(p.id, "The teleporter can't take what you're carrying: the cargo beam is out (repair 4)"); return; }
+  const auto T = beamTargets(lv, p);
+  if (T.empty()) return;
+  p.data["ship"]["target"] = std::clamp(choice, 0, (int)T.size() - 1);
+  lv.fx->message(p.id, "Beaming down to " + T[beamChoice(lv, p)].name);
+  startCharge(lv, p, "down");
+}
+void shipPadBeamOrSend(Level& lv, Player& p, int choice) {
+  if (lv.isRemote()) contentAction(lv, p, "padBeam", json{{"i", choice}});
+  else shipPadBeam(lv, p, choice);
 }
 
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to) {

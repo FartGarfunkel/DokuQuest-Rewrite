@@ -51,7 +51,7 @@ Mind& mind(Level& lv) {
 json& rec(Level& lv) { json& d = lv.info.data["ship"]; if (!d.is_object()) d = json::object(); return d; }
 
 bool anyAboard(Level& lv) {
-  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP) return true;
+  for (auto& e : lv.entities()) if (e && !e->removed && e->isPlayer() && e->realm == REALM_SHIP && !static_cast<Player*>(e.get())->sleeping) return true;   // (up off the pad)
   return false;
 }
 
