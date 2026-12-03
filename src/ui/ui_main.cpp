@@ -184,6 +184,7 @@ static void registerMenuTabs() {
   { registerMenuTab({"achievements", "Achievements", [](App& a) { a.pushScreen(makeAchievementsScreen()); }, nullptr}); }
   registerMenuTab({"stats", "Stats", [](App& a) { a.pushScreen(makeStatsScreen()); }, nullptr});   // your gear's numbers (ui/tablet_screens.cpp)
   registerMenuTab({"tech", "Tech", [](App& a) { a.pushScreen(makeTechScreen()); }, nullptr});      // the suit's active tech
+  registerMenuTab({"galaxy", "Galaxy", [](App& a) { a.pushScreen(makeGalaxyScreen()); }, nullptr});   // the galaxy map (ui/galaxy_screen.cpp)
   registerMenuTab({"spells", "Spellbook", [](App& a) { a.pushScreen(makeSpellbookScreen()); }, nullptr});
   registerMenuTab({"stable", "Pets", [](App& a) { a.pushScreen(makeStableScreen()); }, nullptr});   // your companions (ui/content_screens.cpp)
 }

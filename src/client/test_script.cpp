@@ -1215,6 +1215,7 @@ void runStep(App& a, const json& st1) {
     else if (n == "board" && p) a.pushScreen(makeQuestBoardScreen(ivec3(ifloor(p->pos.x), ifloor(p->pos.y), ifloor(p->pos.z))));   // the village's quest board (stand in the village)
     else if (n == "stats") a.pushScreen(makeStatsScreen());
     else if (n == "tech") a.pushScreen(makeTechScreen());
+    else if (n == "galaxy") a.pushScreen(makeGalaxyScreen());
     else if (n == "map") a.pushScreen(makeMapScreen(-1));
     else if (n == "spellbook") a.pushScreen(makeSpellbookScreen());
     else if (n == "sign") a.pushScreen(makeSignScreen(at(st)));   // writing on the sign at x,y,z ("rel": from the anchor)

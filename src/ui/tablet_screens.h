@@ -8,4 +8,5 @@
 namespace dq {
 std::unique_ptr<Screen> makeStatsScreen();
 std::unique_ptr<Screen> makeTechScreen();
+std::unique_ptr<Screen> makeGalaxyScreen();   // the galaxy map (ui/galaxy_screen.cpp)
 } // namespace dq

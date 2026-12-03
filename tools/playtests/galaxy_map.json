@@ -1,0 +1,59 @@
+{
+ "_comment": "The tablet's galaxy map (ui/galaxy_screen.cpp).",
+ "steps": [
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipFaults",
+   "value": 0
+  },
+  {
+   "wait": 30,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "scout"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "secs": 4,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "cmd",
+   "text": "/ship repair"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fuel 40"
+  },
+  {
+   "wait": 20,
+   "do": "screen",
+   "name": "galaxy"
+  },
+  {
+   "secs": 2,
+   "do": "shot",
+   "path": "galaxy_01.png"
+  },
+  {
+   "do": "key",
+   "key": "ArrowRight"
+  },
+  {
+   "secs": 1,
+   "do": "shot",
+   "path": "galaxy_02_next.png"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
