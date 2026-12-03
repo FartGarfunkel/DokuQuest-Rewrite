@@ -79,6 +79,7 @@ bool shipAssemblyOfInfo(LevelInfo& info, const fs::path& folder, ShipAssembly& o
     const std::string v = rules["shipStarship"].get<std::string>(); const size_t c = v.find(':');
     if (starshipAssembly(v.substr(0, c), c == std::string::npos ? 1ull : std::strtoull(v.c_str() + c + 1, nullptr, 10), out)) return true;
   }
+  if (design == "corvette") return corvetteAssembly(info.seed, out, shipCutsOfInfo(info, folder));   // (its parts rolled by the seed)
   return shipAssembly(design, info.seed, out, shipCutsOfInfo(info, folder));
 }
 

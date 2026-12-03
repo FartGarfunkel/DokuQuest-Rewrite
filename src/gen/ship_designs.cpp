@@ -353,6 +353,23 @@ void scout(Design& d, bool c9 = false, bool corvette = false) {
               {"drive", {0, D + 1, 8}}, {"tank", {-2, D, 9}}, {"nav", c9 ? ivec3(0, D, -9) : ivec3(2, D, -7)}, {"jump", {3, D + 2, 9}}};   // (the tank's on the deck: mended, it's a fuel tank;
   // the nav core, mended the star table with the galaxy standing over it, off to the bridge's starboard side beside the tube
   // monitor: the windscreen ahead of the seat clear, the owner's wish)
+  if (corvette && haveA) {   // the corvette's measured cabin is wider than the scout's: the panels the scout keeps on the deck
+    // by its pad (the focus, the cargo beam) set into the cabin's walls at chest height instead, never standing mid-floor
+    const BlockId hullId = K.B("sk_hull_cell");
+    auto onWall = [&](int side, int z0, int z1) -> ivec3 {   // the first clear spot against that wall, z0 toward z1
+      for (int z = z0; z != z1 + (z1 >= z0 ? 1 : -1); z += (z1 >= z0 ? 1 : -1))
+        for (int x = side; std::abs(x) <= 9; x += side) {
+          const BlockId b = K.at(x, D + 1, z);
+          if (b == 0) continue;
+          if (b == hullId) return ivec3(x - side, D + 1, z);
+          break;   // (a fitting in the way: the next row along)
+        }
+      return ivec3(0, -1, 0);
+    };
+    const ivec3 focus = onWall(1, -1, -3), cargo = onWall(1, 2, 0);
+    if (focus.y > 0) L.faults["focus"] = focus;
+    if (cargo.y > 0 && cargo != focus) L.faults["cargo"] = cargo;
+  }
   L.hullBlock = "sk_hull_cell";   // (the hull patched: the wall's own mesh again)
   K.faults();
   // every fitting on a wall or hung from the ceiling set onto the modules' real surfaces

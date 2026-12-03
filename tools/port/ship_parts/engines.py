@@ -76,7 +76,7 @@ MODULES = {
     # down from its sill to the ground landed, stowed under the deck in flight (src/assets/ship_parts/engines.cpp)
     'engine_room_through': {
         'kind': 'engine', 'name': 'Engine Room (walk-through)', 'length': ENGINE_LEN, 'halfWidth': 3, 'roof': 3, 'build': 'engine_room',
-        'snaps': {'fore': ['hab', 'cargo', 'corridor'], 'aft': ['corridor'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'],
+        'snaps': {'fore': ['hab', 'cargo', 'corridor'], 'aft': ['corridor'], 'port': ['thrusters', 'wing', 'booster'], 'starboard': ['thrusters', 'wing', 'booster'],
                   'belly': ['legs'], 'top': ['scanner', 'cowl', 'generator', 'turret']},
         'params': dict({k: v for k, v in _engine_params(11).items() if k != 'stern'},
                        shape=SM.shape(ENGINE_STATIONS, SM.ROOM_FLOOR, 0, bulkhead=1.0, door=[1.31, 1.18], dir=1, open=[False, True])),
@@ -86,8 +86,8 @@ MODULES = {
     },
     'airlock_stern': {
         'kind': 'corridor', 'name': 'Stern Airlock', 'length': AIRLOCK_LEN, 'halfWidth': 3, 'roof': 3, 'build': 'airlock_stern',
-        'snaps': {'fore': ['engine', 'hab'], 'port': ['thrusters', 'wing'], 'starboard': ['thrusters', 'wing'], 'belly': ['legs'],
-                  'top': ['scanner', 'generator', 'turret', 'shield']},
+        'snaps': {'fore': ['engine', 'hab'], 'aft': ['drive', 'structure'], 'port': ['thrusters', 'wing', 'booster'], 'starboard': ['thrusters', 'wing', 'booster'],
+                  'belly': ['legs'], 'top': ['scanner', 'generator', 'turret', 'shield']},
         # params: the room core's; its shape from its stern (the flange its length back, toward the bow: its bulkhead the
         # ship's sealed stern); hatch [z0, z1]: the floor hatch over its fore cells (blocks from its fore cell, the room's
         # width), rampLen: the ramp's length (blocks), hinged at the hatch's back edge, down forward under the belly (the
