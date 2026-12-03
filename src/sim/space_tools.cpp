@@ -24,11 +24,12 @@ std::string compass(float dx, float dz) {
   const float a = std::atan2(dx, -dz);
   return N[((int)std::lround(a / (PI / 4)) % 8 + 8) % 8];
 }
+std::unordered_map<u32, double> g_scanT;   // (each player's last scan)
+}
+// an ore or a fuel deposit, worth the scanner's word (the scan wave's marks too: sim/scanner.cpp)
 bool scannable(const BlockDef& b) {
   static const std::set<std::string> FUEL = {"frost_fuel", "gas_pocket", "frozen_crude", "crude_shale"};
   return (b.key.size() > 4 && b.key.compare(b.key.size() - 4, 4, "_ore") == 0) || FUEL.count(b.key);
-}
-std::unordered_map<u32, double> g_scanT;   // (each player's last scan)
 }
 
 // the ore round a player, the best four named with their way and distance (the ore scanner; the Scanner tech: sim/tech.h)

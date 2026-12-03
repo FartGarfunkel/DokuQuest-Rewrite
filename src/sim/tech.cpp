@@ -5,6 +5,8 @@
 #include "sim/player.h"
 #include "sim/level.h"
 #include "sim/content.h"
+#include "sim/scanner.h"
+#include "sim/first_hour.h"
 #include "core/registry.h"
 #include <cmath>
 
@@ -103,17 +105,14 @@ bool techAirJump(Player& p) {
 
 void techHeadPress(Level& lv, Player& p) {
   const TechDef* t = techFitted(p, TECH_HEAD);
-  if (!t) { if (p.techCd[TECH_HEAD] <= 0) { say(lv, p, "No head tech fitted (the tablet's Tech tab)"); p.techCd[TECH_HEAD] = 1.5f; } return; }
+  // the scanner every suit has (the reference's): the wave with no head tech fitted, and further with the Scanner fitted
+  // (sim/scanner.h); the Scanner's old word of the richest ore still comes with its energy paid
+  if (!t) { if (scanWave(lv, p)) shipRepairPing(lv, p, scan::ORE_REACH); return; }   // (a ship world: the next repair's wreck too)
   if (std::string(t->key) == "scanner") {
+    if (!scanWave(lv, p)) return;   // (recharging: said so)
     if (p.techCd[TECH_HEAD] > 0) return;
     if (!canPay(p, *t)) { say(lv, p, "Not enough energy for the Scanner"); return; }
-    int near = 0;
-    for (auto& e : lv.entities()) {
-      if (e->removed || e.get() == &p || e->realm != p.realm || e->isPlayer() || e->type == "item" || e->hp <= 0 || e->maxHp <= 0) continue;
-      if (glm::distance(e->pos, p.pos) <= tech::SCAN_CREATURES) near++;
-    }
-    scanOresAround(lv, p, tech::SCAN_RANGE);
-    say(lv, p, "Scanner: " + std::to_string(near) + (near == 1 ? " creature" : " creatures") + " within " + std::to_string(tech::SCAN_CREATURES) + " blocks", "");
+    scanOresAround(lv, p, tech::SCAN_RANGE);   // (the tech's word on the richest ore and its way; the wave marked the rest)
     if (lv.fx) lv.fx->particles("end_mote", p.pos + vec3(0, 1.6f, 0), 16);
   }
   if (std::string(t->key) == "emergency_air") {   // its reserve into the tank now (sim/suit.h)

@@ -3,6 +3,7 @@
 // effect, the off hand), blocks2.js (bow and arrows) and blockfx.js (cracks that mend).
 #include "sim/gear_stats.h"
 #include "sim/tech.h"
+#include "sim/scanner.h"
 #include "sim/suit.h"
 #include "sim/flight_model.h"
 #include "sim/jetpack.h"
@@ -169,6 +170,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   if (p.dead) { mining.active = false; return; }
   combatRpgInput(lv, p, in, dt);
   if (in.techHead) techHeadPress(lv, p);   // the head tech (sim/tech.h)
+  scanVisor(lv, p, in.visor, dt);           // the analysis visor while the scanner's button is held (sim/scanner.h)
   if (!(p.riding && (shipHelmSteers(lv, p) || visitorHelmSteers(lv, p)))) { p.yaw -= in.lookX; p.pitch = clampv(p.pitch - in.lookY, -1.55f, 1.55f); helmLookOn = false; }
   else {   // at the helm in flight the camera is the hull's (the look moves the reticle: sim/ship_fly.h); held free (LAlt, a pad's
     // right stick) it looks round the cockpit, 80 degrees either way and 50 up or down, and comes back in 0.8 s let go

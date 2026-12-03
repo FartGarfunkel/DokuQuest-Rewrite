@@ -33,6 +33,7 @@ struct LocalState {
   glm::dvec3 shoulder{0};
   int shoulderSide = 1;
   bool zoomKey = false;   // the Zoom key held (a quarter of the view)
+  float scanHeldT = 0; bool visor = false;   // the scanner's button held this long; the analysis visor up (sim/scanner.h)
   u64 menuFrame = 0;   // the last frame a menu was open (a key that just closed / switched one must not act in the world)
   // leaning in (cameraLeanTo): where to, how far short, the last frame it was asked for, how far in it is now (0..1)
   glm::dvec3 leanTgt{0};
@@ -91,7 +92,13 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
     pi.mx = mv.x; pi.mz = -mv.y; pi.lookX = look.x; pi.lookY = look.y;
     pi.jump = in.down(Act::Jump); pi.sneak = in.down(Act::Sneak); pi.sprint = in.down(Act::Sprint);
     pi.dodge = in.pressed(Act::Dodge);   // (sim/combat_rpg.cpp: stamina, a moment untouchable; or the body tech: sim/tech.h)
-    pi.techHead = in.pressed(Act::TechHead);   // (sim/tech.h)
+    {   // the scanner's button (sim/scanner.h): tapped, the wave (and the head tech); held a moment, the analysis visor
+      if (in.pressed(Act::TechHead)) st.scanHeldT = 0;
+      if (in.down(Act::TechHead)) st.scanHeldT += (float)dt;
+      pi.visor = in.down(Act::TechHead) && st.scanHeldT >= 0.35f;
+      pi.techHead = in.released(Act::TechHead) && st.scanHeldT < 0.35f;
+      st.visor = pi.visor;
+    }
     pi.dampers = in.pressed(Act::Dampers);   // (floating: the pack's dampening; sim/space_move.cpp)
     pi.attack = in.down(Act::Attack); pi.attackPressed = in.pressed(Act::Attack);
     pi.padAim = in.usingPad(); pi.padFire = in.usingPad() && in.padButtonDown(5);
@@ -196,6 +203,7 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
   if (c.bowPull > 0) fov -= std::min(1.f, c.bowPull) * 10;
   if (p.scoping) fov = set.fov * 0.1f;                       // through a spyglass: a tenth
   else if (st.zoomKey && !s.app.topScreen()) fov = set.fov * 0.25f;
+  else if (st.visor && !s.app.topScreen()) fov = set.fov * 0.55f;   // (the analysis visor drawn in)
   if (!st.hasFov) { st.fov = fov; st.hasFov = true; }
   st.fov += (fov - st.fov) * std::min(1.f, dt * 8);
   bool seated = p.riding != 0;

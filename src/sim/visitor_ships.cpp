@@ -522,10 +522,7 @@ bool visitorHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, boo
       G.at = now; G.ay = G.ap = 0; G.sig = sig;
     }
   } else if (VisitorFly* f = flyOf(lv)) f->feed(p, h, h.aimYaw, h.aimPitch);
-  if (flying) {
-    p.yaw += (0.f - std::remainder(p.yaw, 2 * PI)) * std::min(1.f, dt * 6.f);
-    p.pitch += (-0.08f - p.pitch) * std::min(1.f, dt * 6.f);
-  }
+  (void)dt;   // (the head: sim/controller.cpp's helm look alone, as at your own ship's helm)
   return flying;
 }
 bool visitorHelmSteers(Level& lv, const Player& p) { return visitorAtHelm(lv, p) && visitorPose(lv, p.name).mode == FlyMode::Air; }

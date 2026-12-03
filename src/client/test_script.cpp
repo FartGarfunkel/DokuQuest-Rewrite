@@ -78,6 +78,7 @@
 #include "sim/commands.h"
 #include "sim/endstory_int.h"
 #include "sim/rpg.h"
+#include "sim/scanner.h"
 #include "sim/player.h"
 #include "sim/combat.h"
 #include "render/instruments.h"
@@ -869,6 +870,10 @@ void runStep(App& a, const json& st1) {
         result(ok, "the music: " + want + " (playing '" + m + "')");
       }
     }
+    // the Compendium (sim/rpg.h): dexMet "deer" (in it), and the scanner's marks out (scanMarks n: at least that many)
+    if (st.contains("dexMet") && p) { const std::string k = st.value("dexMet", std::string()); result(dexKills(*p, k) >= 0, "the Compendium has " + k); }
+    if (st.contains("visorDone") && p) { const ScanState& S = scanStateOf(*p); result(S.target != 0 && S.foundAt > 0, "the analysis visor identified " + S.label + " (" + S.status + ")"); }
+    if (st.contains("scanMarks") && p) { const int n = (int)scanStateOf(*p).marks.size(); result(n >= st.value("scanMarks", 1), "the scan marked " + std::to_string(n)); }
     // the screens in the world (ui/world_screens.h): wscreen "engaged computer PROG" (each word must be in it; "none")
     if (st.contains("wscreen")) {
       const std::string got = worldScreenDebug(), want = st.value("wscreen", std::string());

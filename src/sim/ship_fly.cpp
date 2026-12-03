@@ -779,10 +779,8 @@ bool shipHelmInput(Level& lv, Player& p, const PlayerInput& in, float dt, bool* 
       G.at = now; G.ay = G.ap = 0; G.sig = sig;
     }
   } else if (ShipFly* f = flyOf(lv)) f->feed(p, h, h.aimYaw, h.aimPitch);
-  if (flying) {   // the head on the glass ahead
-    p.yaw += (0.f - std::remainder(p.yaw, 2 * PI)) * std::min(1.f, dt * 6.f);
-    p.pitch += (-0.08f - p.pitch) * std::min(1.f, dt * 6.f);
-  }
+  // (the head at the helm: sim/controller.cpp's helm look alone, straight out of the glass with the free look's offset
+  // easing back; a second pull here fought it every frame by the frame's own length: the free look shook)
   (void)dt;
   return flying;
 }

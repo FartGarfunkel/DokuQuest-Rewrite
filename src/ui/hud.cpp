@@ -3,6 +3,7 @@
 // F3 debug / FPS / coordinates, screen effects, damage numbers, name tags; the chat log and chat line
 // (game/commands.js chatEls/openChat/submitChat), the death screen. Also the in-game keys that open menus.
 #include "sim/ship_fly.h"
+#include "sim/scanner.h"
 #include "sim/ship_combat.h"
 #include "sim/station_kind.h"
 #include "sim/space_places.h"
@@ -465,6 +466,56 @@ public:
         text(dl, F_MID, p0 + ImVec2(6 * z, 1 * z), col::text, nm.c_str());
       }
     }
+    // ---- the scanner (sim/scanner.h): the wave's ring sweeping out, its marks on what it found, the analysis visor ----
+    if (!hidden && !a.topScreen()) {
+      const ScanState& SC = scanStateOf(p);
+      const double sc = SC.clock;
+      const float waveK = (float)((sc - SC.waveAt) / scan::WAVE_TIME);
+      if (waveK >= 0 && waveK < 1) {   // (a ring out from the middle of the view, thinning as it goes)
+        const float R = std::hypot(W, H0) * 0.6f * waveK;
+        dl->AddCircle(ImVec2(W * 0.5f, H0 * 0.5f), R, IM_COL32(120, 230, 255, (int)(170 * (1 - waveK))), 96, (6 - 4 * waveK) * z);
+      }
+      if (sc < SC.marksUntil) {
+        const float fade = (float)std::clamp((SC.marksUntil - sc) / 3.0, 0.0, 1.0);
+        const float shown = (float)std::clamp((sc - SC.waveAt) / scan::WAVE_TIME, 0.0, 1.0);   // (each mark lit as the ring passes it)
+        for (const ScanMark& m : SC.marks) {
+          vec3 at = m.at;
+          if (m.entity) if (const Entity* e = s.level->entity((u32)m.entity)) at = e->pos + vec3(0, e->h + 0.4f, 0);   // (a creature's mark rides with it)
+          const float d = glm::distance(at, p.pos);
+          if (d / std::max(1.f, (float)(m.kind == "ore" ? scan::ORE_REACH_TECH : scan::CREATURE_REACH_TECH)) > shown + 0.05f) continue;
+          ImVec2 sp; if (!project(at, sp) || sp.x < 0 || sp.x > W || sp.y < 0 || sp.y > H0) continue;
+          const bool ore = m.kind == "ore";
+          const ImU32 cc = withAlpha(ore ? IM_COL32(255, 200, 90, 255) : m.fresh ? IM_COL32(140, 255, 150, 255) : IM_COL32(150, 220, 255, 255), fade);
+          const float r = 6 * z;
+          if (ore) dl->AddQuad(ImVec2(sp.x, sp.y - r), ImVec2(sp.x + r, sp.y), ImVec2(sp.x, sp.y + r), ImVec2(sp.x - r, sp.y), cc, 2 * z);
+          else dl->AddCircle(sp, r, cc, 16, 2 * z);
+          const std::string lab = m.label + (m.fresh ? "  NEW" : "") + "  " + std::to_string((int)std::lround(d)) + "m";
+          textOutline(dl, F_SMALL, ImVec2(sp.x + r + 3 * z, sp.y - r), cc, lab.c_str(), 1 * z, withAlpha(IM_COL32(0, 0, 0, 200), fade));
+        }
+      }
+      if (SC.visor) {   // the analysis visor: a tinted glass, corner brackets, the target's name and the scan's ring filling
+        dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H0), IM_COL32(20, 60, 70, 60));
+        vignette(dl, W, H0, IM_COL32(0, 20, 25, 150));
+        const ImVec2 c(W * 0.5f, H0 * 0.5f); const float b = std::min(W, H0) * 0.18f, q = b * 0.25f;
+        for (int sx : {-1, 1}) for (int sy : {-1, 1}) {
+          const ImVec2 k(c.x + sx * b, c.y + sy * b);
+          dl->AddLine(k, ImVec2(k.x - sx * q, k.y), IM_COL32(150, 235, 255, 200), 2 * z); dl->AddLine(k, ImVec2(k.x, k.y - sy * q), IM_COL32(150, 235, 255, 200), 2 * z);
+        }
+        if (SC.target) {
+          const float k = std::clamp((SC.t - scan::VISOR_LOCK) / scan::VISOR_CREATURE, 0.f, 1.f);
+          const float rr = b * 0.45f;
+          dl->AddCircle(c, rr, IM_COL32(150, 235, 255, 80), 64, 3 * z);
+          if (k > 0) dl->PathArcTo(c, rr, -1.5708f, -1.5708f + 6.2832f * k, 48), dl->PathStroke(SC.known ? IM_COL32(150, 235, 255, 230) : IM_COL32(140, 255, 150, 230), 0, 4 * z);
+        }
+        const std::string top = SC.target ? SC.label : std::string("ANALYSIS VISOR");
+        const ImVec2 ts = textSize(F_MID, top.c_str());
+        textOutline(dl, F_MID, ImVec2(c.x - ts.x * 0.5f, c.y + b + 8 * z), IM_COL32(200, 245, 255, 255), top.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        if (!SC.status.empty()) {
+          const ImVec2 t2 = textSize(F_SMALL, SC.status.c_str());
+          textOutline(dl, F_SMALL, ImVec2(c.x - t2.x * 0.5f, c.y + b + 8 * z + ts.y + 4 * z), SC.status == "Discovered!" ? IM_COL32(140, 255, 150, 255) : IM_COL32(170, 220, 235, 255), SC.status.c_str(), 1 * z, IM_COL32(0, 0, 0, 200));
+        }
+      }
+    }
     // ---- crosshair ----
     if (!hidden && !a.topScreen() && !worldScreenPointing()) {   // (on a screen: the fingertip is on its face instead, ui/world_screens.h)
       ImVec2 c(std::round(W * 0.5f), std::round(H0 * 0.5f)); float r = 9 * z, t = 1 * z;
@@ -710,6 +761,8 @@ public:
       const ShipFlightInfo I = shipFlightInfo(*s.level);
       const int sp0 = (int)std::lround(I.speed), up = (int)std::lround(std::max(0.f, I.altitude));
       std::string t; ImU32 c = IM_COL32(140, 226, 255, 255);
+      // (the reference's free look at the helm: LAlt held, or a pad's right stick: sim/controller.cpp)
+      const std::string lookHint = s.app.input.usingPad() ? " \xC2\xB7 RIGHT STICK: LOOK" : " \xC2\xB7 ALT: LOOK ROUND";
       switch (I.phase) {
         case FlyPhase::Idle:
           t = stationKind(I.body, (i32)s.level->info.seed) ? "DOCKED \xC2\xB7 PUSH TO TAKE HER OUT" : spacePlace(I.body, (i32)s.level->info.seed) ? "PARKED \xC2\xB7 PUSH TO FLY"
@@ -724,8 +777,8 @@ public:
         case FlyPhase::Takeoff: t = "LIFTING OFF"; c = IM_COL32(255, 210, 120, 255); break;
         case FlyPhase::Landing: t = "LANDING"; c = IM_COL32(255, 210, 120, 255); break;
         case FlyPhase::Entry: case FlyPhase::Air:
-          t = strFormat("AIR \xC2\xB7 %d b/s \xC2\xB7 %d UP", sp0, up) + (I.altitude >= 0 && I.altitude < 40 ? " \xC2\xB7 HOLD SNEAK TO LAND" : ""); break;
-        case FlyPhase::Exit: case FlyPhase::Space: t = strFormat("SPACE \xC2\xB7 %d b/s \xC2\xB7 HOLD JUMP: PULSE", sp0); break;
+          t = strFormat("AIR \xC2\xB7 %d b/s \xC2\xB7 %d UP", sp0, up) + (I.altitude >= 0 && I.altitude < 40 ? " \xC2\xB7 HOLD SNEAK TO LAND" : "") + lookHint; break;
+        case FlyPhase::Exit: case FlyPhase::Space: t = strFormat("SPACE \xC2\xB7 %d b/s \xC2\xB7 HOLD JUMP: PULSE", sp0) + lookHint; break;
         case FlyPhase::PulseCharge: t = "PULSE CHARGING"; c = IM_COL32(255, 210, 120, 255); break;
         case FlyPhase::Pulse: case FlyPhase::PulseExit: t = strFormat("PULSE \xC2\xB7 %d b/s", sp0); c = IM_COL32(200, 170, 255, 255); break;
       }

@@ -695,7 +695,11 @@ void SkyRenderer::computeFrame(const Level& clv, FrameCtx& f, int rd, bool prima
   if (primary) {
     static int lastRealm = -99; static float down = 0;
     const bool wasUp = lastRealm == REALM_SHIP || isStationRealm(lastRealm) || isDerelictRealm(lastRealm), isUp = realm == REALM_SHIP || isStationRealm(realm) || isDerelictRealm(realm);
-    if (lastRealm != -99 && wasUp && !isUp) down = 1;
+    // (only down from orbit: off a ship standing in that world (its ramp, landed or hovering) the sky is already the land's
+    // from aboard, render/sky.cpp's ship branch, so stepping off it must not flash space's black and stars over it)
+    ShipXform onLand;
+    const bool shipInWorld = lastRealm == REALM_SHIP && shipOuterXform(const_cast<Level&>(clv), onLand) && onLand.realm == realm;
+    if (lastRealm != -99 && wasUp && !isUp && !shipInWorld) down = 1;
     lastRealm = realm;
     if (down > 0) {
       down = std::max(0.f, down - dtSky / 3.f);
