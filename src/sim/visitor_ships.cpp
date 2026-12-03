@@ -91,7 +91,7 @@ const ShipShape& shapeOf(const json& v) {
     if (dz > 0) S.L.hi.z += dz; else if (S.L.hi.z >= z0) S.L.hi.z += dz;
   }
   S.hasA = asmJ.is_object() && shipAssemblyFromJson(asmJ, S.A);
-  if (!S.hasA) S.hasA = shipAssembly(design, v.value("seed", 0), S.A, rec.value("cuts", json()));
+  if (!S.hasA) S.hasA = design == "corvette" ? corvetteAssembly(v.value("seed", 0), S.A, rec.value("cuts", json())) : shipAssembly(design, v.value("seed", 0), S.A, rec.value("cuts", json()));
   // its owner's paint (the scheme its assembly carries); a ship never painted wears a scheme from the paint rack's own,
   // picked by its owner's name, so two ships of the same make stand apart (drawn so here; its record is untouched)
   const std::string owner = v.value("owner", std::string());

@@ -98,6 +98,25 @@ PlaceAir realmAir(int realm) {
   return PlaceAir::Breathable;   // (the home world and its side realms)
 }
 
+// inside a ship's hull (the reference's rule: aboard, the ship's own gravity and air whatever its rooms' seal; only out past
+// its hull is it open space): the deck under your feet, a roof over your head, and the hull's walls round you on every side
+static bool insideShipHull(const World& w, const Player& p) {
+  const int x = ifloor(p.pos.x), z = ifloor(p.pos.z), fy = ifloor(p.pos.y + 0.05f), hy = ifloor(p.pos.y + p.eye);
+  auto solid = [&](int bx, int by, int bz) { return w.isLoaded(bx, by, bz) && w.getBlock(bx, by, bz) != AIR; };
+  bool roof = false, deck = false;
+  for (int y = hy + 1; y <= hy + 8 && !roof; y++) roof = solid(x, y, z);
+  for (int y = fy; y >= fy - 3 && !deck; y--) deck = solid(x, y, z);
+  if (!roof || !deck) return false;
+  static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+  for (auto& d : D) {
+    bool wall = false;
+    for (int i = 1; i <= 16 && !wall; i++) wall = solid(x + d[0] * i, hy, z + d[1] * i) || solid(x + d[0] * i, fy, z + d[1] * i);
+    if (!wall) return false;
+  }
+  return true;
+}
+static bool aboardRealm(int realm) { return realm == REALM_SHIP || isStationRealm(realm) || isVisitorRealm(realm); }
+
 PlaceAir placeAir(Level& lv, const Player& p) {
   if (bodyOfRealm(p.realm)) {   // another world: its own air, unless a sealed room's life support (an oxygenator, breathleaf) keeps it in
     const PlaceAir out = realmAir(p.realm);
@@ -112,6 +131,7 @@ PlaceAir placeAir(Level& lv, const Player& p) {
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
   if (inSealedRoom(w, head)) return PlaceAir::Breathable;
+  if (aboardRealm(p.realm) && insideShipHull(w, p)) return PlaceAir::Breathable;
   if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) return realmAir(X.realm); }
   if (isVisitorRealm(p.realm)) { ShipXform X; if (visitorXform(lv, visitorOwnerOf(lv, p.realm), X)) return realmAir(X.realm); }
   return PlaceAir::None;
@@ -122,7 +142,7 @@ float placeGravity(Level& lv, const Player& p) {
   if (p.realm != REALM_SHIP && !isStationRealm(p.realm) && !isVisitorRealm(p.realm)) return 1.f;
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
-  if (inSealedRoom(w, head)) return 1.f;
+  if (inSealedRoom(w, head) || insideShipHull(w, p)) return 1.f;
   // the ship standing on a world or flying in its air (sim/ship_fly.h): out on its ramp or its hull, that world's pull
   if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }
   if (isVisitorRealm(p.realm)) { ShipXform X; if (visitorXform(lv, visitorOwnerOf(lv, p.realm), X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }

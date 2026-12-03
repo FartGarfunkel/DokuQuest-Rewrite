@@ -64,6 +64,9 @@ json shipAssemblyCuts(const ShipAssembly& a);
 // tree, seeded seeds::child(seeds::root(worldSeed), key, Purpose::ShipParts): a part from a wreck rolls one); seed 0: the
 // first. Returns the cut's index.
 int shipModuleCut(const ShipModuleDef& d, i32 worldSeed, const json& fixed = json());
+// every world's own starting corvette (sim/corvette_gen.cpp): the starter's rooms with the parts bolted onto them rolled from
+// the seed by the builder's rules (wings, side boosters, reactor, gun, sensor, rear engine, paint); seed 0: the data's own
+bool corvetteAssembly(i32 seed, ShipAssembly& out, const json& cuts = json());
 // a world's ship's cuts, {module key: cut id}, for its record: the seed's picks; legacy: the old pick's (a ship saved
 // before cuts were part trees keeps what it had)
 json shipCutsFor(const std::string& design, i32 seed, bool legacy = false);
