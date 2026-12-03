@@ -72,13 +72,23 @@ in vec3 vW;
 flat in uvec3 vMat;
 out vec4 fragColor;
 
+// a picture with its frame blended away (flag 2: render/land_materials.cpp): toward its edges the same picture shifted half a
+// block shows through (its middle there), so the darker frames never meet in lines across the land
+vec4 landPic(vec2 uv, float layer, vec2 dx, vec2 dy, bool blend) {
+  vec4 a = tileColorGrad(uv, layer, dx, dy);
+  if (!blend) return a;
+  vec4 b = tileColorGrad(fract(uv + 0.5), layer, dx, dy);
+  float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+  return mix(b, a, smoothstep(0.04, 0.2, e));
+}
 // one block's colour here: its pictures projected along x, y and z, mixed by how much the surface faces each way
 vec3 landColour(uint id, vec3 bw, float steep, vec3 p, vec3 dpx, vec3 dpy) {
   uvec4 m = texelFetch(uLandMats, ivec2(int(id & 63u), int(id >> 6u)), 0);
   float top = float(m.x), side = float(m.y);
+  bool blend = (m.w & 2u) != 0u;
   // (the pictures' v runs down: up the world is up the picture)
-  vec4 cx = tileColorGrad(fract(vec2(p.z, -p.y)), side, vec2(dpx.z, -dpx.y), vec2(dpy.z, -dpy.y));
-  vec4 cz = tileColorGrad(fract(vec2(p.x, -p.y)), side, vec2(dpx.x, -dpx.y), vec2(dpy.x, -dpy.y));
+  vec4 cx = landPic(fract(vec2(p.z, -p.y)), side, vec2(dpx.z, -dpx.y), vec2(dpy.z, -dpy.y), blend);
+  vec4 cz = landPic(fract(vec2(p.x, -p.y)), side, vec2(dpx.x, -dpx.y), vec2(dpy.x, -dpy.y), blend);
   vec2 tq = fract(p.xz), tdx = dpx.xz, tdy = dpy.xz;
   if ((m.w & 1u) != 0u) {   // a far world's ground (render/land_materials.cpp): each cell's picture turned its own quarter way
     int k = int(landIgn(floor(p.xz) + vec2(0.37, 0.71)) * 4.0);
@@ -86,8 +96,8 @@ vec3 landColour(uint id, vec3 bw, float steep, vec3 p, vec3 dpx, vec3 dpy) {
     else if (k == 2) { tq = 1.0 - tq; tdx = -tdx; tdy = -tdy; }
     else if (k == 3) { tq = vec2(tq.y, 1.0 - tq.x); tdx = vec2(tdx.y, -tdx.x); tdy = vec2(tdy.y, -tdy.x); }
   }
-  vec4 cyT = tileColorGrad(tq, top, tdx, tdy);
-  vec4 cyS = tileColorGrad(tq, side, tdx, tdy);
+  vec4 cyT = landPic(tq, top, tdx, tdy, blend);
+  vec4 cyS = landPic(tq, side, tdx, tdy, blend);
   vec4 cy = mix(cyS, cyT, steep);
   if (m.z == 1u) {   // grass: its tint-marked pixels (alpha 253) take the climate's colour, as on the block
     float w = clamp((1.0 - cyT.a) * 127.5, 0.0, 1.0);

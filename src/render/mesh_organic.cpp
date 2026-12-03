@@ -173,7 +173,43 @@ bool emitOrganic(MeshCtx& c, std::vector<ChunkVertex>& d, BlockId id, int x, int
   const int side = b.faces[0], top = b.faces[2] >= 0 ? b.faces[2] : b.faces[0];
   const Lit L{(float)c.skyAt(x, y, z), (float)c.blAt(x, y, z)};
   const vec3 o(x + 0.5f, (float)y, z + 0.5f);
-  if (b.key == "cactus") {
+  if (b.key.size() > 12 && b.key.compare(b.key.size() - 12, 12, "_coral_block") == 0) {
+    // a coral head, not a cube (the owner: the reef low-poly like the rest of the plants): its kind's shape, painted from its
+    // own picture, filling most of its cell (still a whole block to stand on and mine), turned and sized by its place;
+    // a head with another on top runs on up into it (no cap between them)
+    const PlaceRand R{hash32(c.wx0 + x, c.wy0 + y, c.wz0 + z, 0xC0A1)};
+    const bool under = c.at(x, y + 1, z) == id;
+    // (a whole block, so dark inside its own cell: lit by the brightest of the water round it, as its open sides are)
+    Lit L = Lit{(float)c.skyAt(x, y, z), (float)c.blAt(x, y, z)};
+    { static const int N6[6][3] = {{0, 1, 0}, {1, 0, 0}, {-1, 0, 0}, {0, 0, 1}, {0, 0, -1}, {0, -1, 0}};
+      for (auto& n : N6) { L.sk = std::max(L.sk, (float)c.skyAt(x + n[0], y + n[1], z + n[2])); L.bl = std::max(L.bl, (float)c.blAt(x + n[0], y + n[1], z + n[2])); } }
+    const std::string kind = b.key.substr(0, b.key.size() - 12);
+    if (kind == "brain") {   // one grooved dome
+      ball(c, d, o + vec3(R(1) * 0.08f - 0.04f, 0, R(2) * 0.08f - 0.04f), 0.47f, under ? 0.5f : 0.44f, 11, 0.16f, side, top, L);
+    } else if (kind == "tube") {   // a stand of upright tubes, their mouths open
+      const int n = 5 + (int)(R(3) * 3);
+      for (int k = 0; k < n; k++) {
+        const float a = TAU_F * k / n + R(k + 4) * 0.7f, rr = k == 0 ? 0.f : 0.16f + 0.16f * R(k + 10);
+        const float h = under ? 1.f : 0.55f + 0.4f * R(k + 20), w = 0.11f + 0.06f * R(k + 30);
+        column(c, d, o + vec3(std::cos(a) * rr, 0, std::sin(a) * rr), 0.f, h, w, w * 0.78f, side, top, !under, L);
+      }
+    } else if (kind == "bubble") {   // a heap of round bubbles, the big ones low
+      ball(c, d, o, 0.36f, 0.3f, 0, 0.f, side, top, L);
+      const int n = 5 + (int)(R(3) * 4);
+      for (int k = 0; k < n; k++) {
+        const float a = TAU_F * k / n + R(k + 4), rr = 0.22f + 0.12f * R(k + 10), s2 = 0.12f + 0.1f * R(k + 20);
+        ball(c, d, o + vec3(std::cos(a) * rr, 0.15f + 0.4f * R(k + 30), std::sin(a) * rr), s2, s2, 0, 0.f, side, top, L);
+      }
+    } else {   // fire, horn, dead and any other: a knobbed head with stubby branches rising off it
+      ball(c, d, o, 0.42f, 0.32f, 7, 0.1f, side, top, L);
+      const int n = 4 + (int)(R(3) * 3);
+      for (int k = 0; k < n; k++) {
+        const float a = TAU_F * k / n + R(k + 4) * 0.8f, rr = 0.14f + 0.18f * R(k + 10);
+        const float h = 0.45f + 0.45f * R(k + 20), w = 0.07f + 0.05f * R(k + 30);
+        column(c, d, o + vec3(std::cos(a) * rr, 0, std::sin(a) * rr), 0.2f, std::min(1.f, 0.2f + h), w, w * 0.8f, side, top, true, L);
+      }
+    }
+  } else if (b.key == "cactus") {
     const bool capped = c.at(x, y + 1, z) != id;
     column(c, d, o, 0.f, capped ? 0.86f : 1.f, 0.43f, 0.36f, side, top, capped, L);   // (heights from the cell's floor: o is at it)
   } else if (b.key == "pumpkin") {

@@ -9,6 +9,9 @@ namespace dq {
 
 struct LandMaterial { u16 top = 0, side = 0, tint = 0, flags = 0; };
 LandMaterial landMaterialOf(BlockId id);
+// the pictures the table reads (set as the atlas is (re)made): a picture framed by a darker edge (a cut-stone look) is
+// marked to blend its edges (flag 2): on a Smooth land one picture a block, its frame would draw the land as a grid
+void setLandTiles(const struct TileSet* ts);
 // (re)make the table's texture when the blocks' pictures change; bind it on texture unit `unit` as uLandMats
 void bindLandMaterials(class Shader& s, int unit, bool rebuild);
 

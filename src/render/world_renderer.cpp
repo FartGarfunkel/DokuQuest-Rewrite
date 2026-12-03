@@ -179,6 +179,7 @@ void WorldRenderer::setPackGeometry(bool on) {
 
 void WorldRenderer::rebuildAtlas(const TileSet& ts) {
   landMatsDirty = true;
+  setLandTiles(&ts);   // (the land's framed pictures measured from these: render/land_materials.h)
   if (atlasTex) { glDeleteTextures(1, &atlasTex); atlasTex = 0; }
   atlasGridN = 1; atlasTile = std::max(1, ts.size);
   const size_t need = (size_t)ts.count * (size_t)ts.size * (size_t)ts.size * 4;

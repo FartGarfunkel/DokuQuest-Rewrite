@@ -329,6 +329,7 @@ public:
       shader.set("uRingA", L.ringCol[0]); shader.set("uRingB", L.ringCol[1]);
       shader.set("uFade", g.ground ? 1.f : std::clamp(e.bodyVis, 0.f, 1.f));   // (behind rain cloud, mist, a storm: faded out; the ground never)
       shader.set("uSolid", g.ground ? 1 : 0);
+      shader.set("uFogCol", e.fog);
       shader.set("uDayAir", e.bodyDay); shader.set("uThick", e.bodyThick);
       // the picture's level: about a texel a pixel across its face
       const float rpx = g.angRadius / std::max(pix, 1e-6f);
