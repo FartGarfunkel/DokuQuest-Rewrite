@@ -88,6 +88,18 @@ void emberNetherEnv(Level& lv, SkyEnv& e, const Settings* st) {
 }
 // ---- the Sky Kit (sim/system_model.h): the star system's bodies over a place, where they really are ----
 // every other body: a globe when it's big enough to show a face (0.4 degrees: a few pixels), else a point of light
+// the world you are on (or over, in its air) as a solid globe under the horizon, at its real size from your height: drawn
+// only where no land is (the land not streamed in yet on the way down, past the far land's reach), so the world under you
+// never goes see-through to the sky beyond it, the reference's way (its planet is always whole under you)
+void addGroundGlobe(SkyEnv& e, const SystemSkyView& V) {
+  if (V.here < 0 || !V.sys) return;
+  const SysBody& me = V.sys->bodies[V.here];
+  const double r = std::max(100.0, me.radius * SPACE_BLOCKS_PER_UNIT);
+  const double alt = std::max(2.0, g_cam.y - (dimBase(DIM_OVERWORLD) + 64.0));
+  SkyGlobe g; g.dir = vec3(0, -1, 0); g.light = e.sunDir; g.pole = V.herePole; g.spin = 0; g.lit = 1; g.look = &me.look; g.ground = true;
+  g.angRadius = (float)std::asin(std::clamp(r / (r + alt), 0.0, 0.99995));
+  e.globes.push_back(g);
+}
 void fillBodies(SkyEnv& e, const SystemSkyView& V, bool homeLand) {
   e.globes.clear(); e.nPlanets = 0;
   for (const SkyBody& b : V.bodies) {
@@ -252,6 +264,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     e.realSky = true; e.showSun = true; e.voidBelow = false;
     e.moonDir = vec3(0, -1, 0); e.moonSize = 0;
     fillBodies(e, V, false);
+    addGroundGlobe(e, V);
     e.sunDisc = V.sunAngRadius;
     if (V.here >= 0) {   // its own rings, if it wears them: a great arch across its sky, the world's shadow across them at night
       const BodyLook& L = V.sys->bodies[V.here].look;
@@ -344,6 +357,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
         // by day the sky's light lies over them, low down the haze thickens
         const SystemSkyView V = systemSkyView(lv.info, "home", false);
         fillBodies(e, V, true);
+        addGroundGlobe(e, V);
         e.starRot = sv.starRot;
         e.bodyDay = dayF; e.bodyThick = 0.32f; e.bodyHaze = e.horizon;
         e.backK = 0.2f * e.stars;   // (the galaxy's band and the nebulae faint over a clear night)

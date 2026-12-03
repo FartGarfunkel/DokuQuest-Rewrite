@@ -13,6 +13,7 @@
 #include "client/session.h"
 #include "client/app.h"
 #include "render/sky.h"
+#include "render/sky_bodies.h"
 #include "render/world_renderer.h"
 #include "render/distant.h"
 #include "render/clouds.h"
@@ -89,6 +90,7 @@ public:
     if (mode == 1) {   // the world's own sky where nothing of the ship is (its space sky drawn there first)
       s.sky->computeFrame(*s.level, vf, s.app.settings.renderDist, false);
       s.sky->draw(vf, true);
+      drawSkyGlobes(vf);   // (its sky's bodies, and the world below whole where its land isn't in yet: render/sky_bodies.h)
     }
     glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
     r->pushView();
