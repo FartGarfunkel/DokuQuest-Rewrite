@@ -9,6 +9,10 @@
 #include "sim/gear_stats.h"
 #include "sim/tech.h"
 #include "sim/rooms.h"
+#include "sim/ship_builder.h"
+#include "gen/ship_shell.h"
+#include "gen/ship_realm.h"
+#include <unordered_set>
 #include "gen/space_bodies.h"
 #include "sim/level.h"
 #include "sim/player.h"
@@ -104,16 +108,42 @@ static bool insideShipHull(const World& w, const Player& p) {
   const int x = ifloor(p.pos.x), z = ifloor(p.pos.z), fy = ifloor(p.pos.y + 0.05f), hy = ifloor(p.pos.y + p.eye);
   auto solid = [&](int bx, int by, int bz) { return w.isLoaded(bx, by, bz) && w.getBlock(bx, by, bz) != AIR; };
   bool roof = false, deck = false;
-  for (int y = hy + 1; y <= hy + 8 && !roof; y++) roof = solid(x, y, z);
-  for (int y = fy; y >= fy - 3 && !deck; y--) deck = solid(x, y, z);
+  for (int y = hy + 1; y <= hy + 10 && !roof; y++) roof = solid(x, y, z);
+  for (int y = fy; y >= fy - 7 && !deck; y--) deck = solid(x, y, z);   // (risen off the deck in a room as tall as the reference's: still aboard)
   if (!roof || !deck) return false;
   static const int D[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
   for (auto& d : D) {
     bool wall = false;
-    for (int i = 1; i <= 16 && !wall; i++) wall = solid(x + d[0] * i, hy, z + d[1] * i) || solid(x + d[0] * i, fy, z + d[1] * i);
+    for (int i = 1; i <= 28 && !wall; i++) wall = solid(x + d[0] * i, hy, z + d[1] * i) || solid(x + d[0] * i, fy, z + d[1] * i);
     if (!wall) return false;
   }
   return true;
+}
+// inside the ship's rooms (the reference's way: each of its parts carries its own interior volume, and inside any of them
+// you're aboard — gravity and air whatever the seal): the room cells every module of the ship's assembly lays (gen/
+// ship_shell.h, side rooms and upper decks included), kept until the assembly changes
+static u64 shipCellKey(int x, int y, int z) { return ((u64)(u32)(x + 0x100000) << 42) | ((u64)(u32)(y + 0x100000) << 21) | (u64)(u32)(z + 0x100000); }
+static bool inShipInterior(Level& lv, const Player& p) {
+  static std::string sig; static std::unordered_set<u64> cells; static int age = 0;
+  if (cells.empty() || ++age >= 200) {
+    age = 0;
+    ShipAssembly A;
+    if (!shipAssemblyOf(lv, A)) return false;
+    const std::string now = shipAssemblyToJson(A).dump();
+    if (now != sig) {
+      sig = now; cells.clear();
+      for (const ShellCell& c : shipShell(A)) if (c.air || c.doorway) cells.insert(shipCellKey(c.p.x, c.p.y, c.p.z));
+    }
+  }
+  // (the cells mark a room's walkable rows: its volume runs on up to its ceiling, so a room cell under you with nothing
+  // solid between it and you is the same room; on the roof outside the ceiling's in between)
+  const int base = dimBase(DIM_OVERWORLD), x = ifloor(p.pos.x), z = ifloor(p.pos.z), fy = ifloor(p.pos.y + 0.1f);
+  const World& w = lv.world(p.realm);
+  for (int y = fy; y >= fy - 6; y--) {
+    if (y < fy && w.getBlock(x, y, z) != AIR && !cells.count(shipCellKey(x, y - base, z))) return false;
+    if (cells.count(shipCellKey(x, y - base, z))) return true;
+  }
+  return false;
 }
 static bool aboardRealm(int realm) { return realm == REALM_SHIP || isStationRealm(realm) || isVisitorRealm(realm); }
 
@@ -131,7 +161,7 @@ PlaceAir placeAir(Level& lv, const Player& p) {
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
   if (inSealedRoom(w, head)) return PlaceAir::Breathable;
-  if (aboardRealm(p.realm) && insideShipHull(w, p)) return PlaceAir::Breathable;
+  if (p.realm == REALM_SHIP ? inShipInterior(lv, p) : aboardRealm(p.realm) && insideShipHull(w, p)) return PlaceAir::Breathable;
   if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) return realmAir(X.realm); }
   if (isVisitorRealm(p.realm)) { ShipXform X; if (visitorXform(lv, visitorOwnerOf(lv, p.realm), X)) return realmAir(X.realm); }
   return PlaceAir::None;
@@ -142,7 +172,7 @@ float placeGravity(Level& lv, const Player& p) {
   if (p.realm != REALM_SHIP && !isStationRealm(p.realm) && !isVisitorRealm(p.realm)) return 1.f;
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
-  if (inSealedRoom(w, head) || insideShipHull(w, p)) return 1.f;
+  if (inSealedRoom(w, head) || (p.realm == REALM_SHIP ? inShipInterior(lv, p) : insideShipHull(w, p))) return 1.f;
   // the ship standing on a world or flying in its air (sim/ship_fly.h): out on its ramp or its hull, that world's pull
   if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }
   if (isVisitorRealm(p.realm)) { ShipXform X; if (visitorXform(lv, visitorOwnerOf(lv, p.realm), X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }
