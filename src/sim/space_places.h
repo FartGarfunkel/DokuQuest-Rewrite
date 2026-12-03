@@ -35,6 +35,10 @@ std::vector<SpacePlace> systemSpacePlaces(const std::string& systemKey, i32 worl
 const SpacePlace* spacePlace(const std::string& key, i32 worldSeed);
 // where it is in its system now (+ ahead seconds), in the system's units, and its world's land axes in the system's frame
 bool spacePlacePosition(const LevelInfo& info, const std::string& key, glm::dvec3& pos, glm::dmat3* frame = nullptr, double ahead = 0);
+// where a place lies off its world (blocks, that world's land-sky frame): its own spot, or the record's move of it (a
+// derelict a pulse came upon: info.data spaceplaces.moved[key] = [x, y, z], sim/ship_fly.cpp's pulse encounters)
+glm::dvec3 spacePlaceAt(const LevelInfo& info, const struct SpacePlace& P);
+void spacePlaceMove(LevelInfo& info, const std::string& key, glm::dvec3 at);
 // the sky from there: its world (the place the system model's sky is made over) and the turn (the eye at the place, the
 // sky's axes its world's land axes)
 bool spacePlaceSkyTurn(const LevelInfo& info, const std::string& key, SkyTurn& out, std::string& body);

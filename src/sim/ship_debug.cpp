@@ -143,6 +143,7 @@ void registerShipDebug() {
       std::string why;
       return shipTechRepair(lv, p, a[1], &why) ? "The " + shipTechName(a[1]) + " is repaired" : why;
     }
+    if (op == "encounter") { shipPulseEncounterNext(lv); return std::string("The pulse drive's next second meets something"); }
     if (op == "calloff") return shipTravelAbort(lv, &p) ? std::string("The trip is called off") : std::string("No trip under way");   // (as the nav's CALL OFF)
     if (op == "travel" && a.size() >= 2) return shipTravel(lv, p, a[1]) ? "Under way to " + a[1] : std::string("The ship didn't set off");   // (a real trip, waited out)
     if (op == "pirates") {   // a raid now, where the ship is (sim/space_traffic.h)

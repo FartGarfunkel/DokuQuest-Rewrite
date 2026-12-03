@@ -518,6 +518,24 @@ void upgradeKit(Level& lv) {
 // stands as built; the galley counter becomes the maintenance bench (its own pegboard: the tool rack over it goes); the
 // tank's burnt panel (or the tank it was mended into), set in the stern's wall at head height, goes to the deck below it
 // beside the other tank; the hull's patch is the wall's own mesh again
+// the Navigation Core off the windscreen (2026-12-02): an old scout's nav panel or star table under the windscreen at
+// (0, deck, -9) moved to the bridge's starboard side (2, deck, -7), its record with it (gen/ship_designs.cpp scout faults)
+void upgradeNav(Level& lv) {
+  json& rec = shipRec(lv);
+  if (rec.value("navV1", false)) return;
+  rec["navV1"] = true;
+  const ShipLayout& Ly = layout(lv);
+  if (Ly.key != "scout") return;
+  World& w = lv.world(REALM_SHIP);
+  const int b = dimBase(DIM_OVERWORLD), D = SHIP_DECK_Y;
+  const BlockId was = w.getBlock(0, b + D, -9);
+  if ((was == reg().blockId("ship_fault") || was == reg().blockId("nav_table")) && w.getBlock(2, b + D, -7) == AIR) {
+    if (const json* e = w.blockEntity(0, b + D, -9)) { const json keep = *e; w.setBlockEntity(2, b + D, -7, keep); w.setBlockEntity(0, b + D, -9, nullptr); }
+    w.setBlock(2, b + D, -7, was, roomFacing(w, ivec3(2, b + D, -7)));
+    w.setBlock(0, b + D, -9, AIR);
+  }
+}
+
 void upgradeFit(Level& lv) {
   json& rec = shipRec(lv);
   if (rec.value("fitV1", false)) return;
@@ -729,6 +747,7 @@ struct ShipSystem : LevelSystem {
     if (!lv.info.data.value("ship", json::object()).value("lightsKit", false) && shipLoaded(lv)) upgradeLights(lv);
     if (!lv.info.data.value("ship", json::object()).value("kitV2", false) && shipLoaded(lv)) upgradeKit(lv);
     if (!lv.info.data.value("ship", json::object()).value("fitV1", false) && shipLoaded(lv)) upgradeFit(lv);
+    if (!lv.info.data.value("ship", json::object()).value("navV1", false) && shipLoaded(lv)) upgradeNav(lv);
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());

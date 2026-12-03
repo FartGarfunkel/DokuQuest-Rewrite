@@ -399,7 +399,7 @@ int main(int argc, char** argv) {
     PirateRaid R = pirateRaid(lv->info);
     check(R.on && R.count == 2 && R.place == "homeaf0" && R.ships.size() == 2, "two raiders over the field");
     const float far0 = glm::length(R.ships[0].pos);
-    for (int i = 0; i < 20 * 12; i++) lv->tick(0.05);
+    for (int i = 0; i < 20 * (12 + 15); i++) lv->tick(0.05);   // (the reference's warning first: the hold scanned 15 s, then the red warp)
     R = pirateRaid(lv->info);
     check(far0 > 1200 && glm::length(R.ships[0].pos) < 200, "out of their flash " + f2(far0) + " off, closed in to " + f2(glm::length(R.ships[0].pos)));
     for (int i = 0; i < 20 * 14; i++) lv->tick(0.05);
@@ -407,9 +407,10 @@ int main(int argc, char** argv) {
     check(on.value("hits", 0) > 0, "their shots hit the ship (" + std::to_string(on.value("hits", 0)) + " hits, " + std::to_string(on.value("hull", 0)) + " through the shields)");
     // a spacewalker's bolts bring one down
     P.inv[P.selected] = makeMultitool(7, CLS_C, 1);
-    for (int k = 0; k < 40; k++) pirateHit(*lv, P, 0, 4.f);
+    int bolts = 0;   // (the reference's raider: 10,000 shield over 5,200 hull, data/space/ai_ships.json: a spacewalker's bolts, many)
+    for (; bolts < 20000; bolts++) { pirateHit(*lv, P, 0, 4.f); if (pirateRaid(lv->info).ships[0].down) { bolts++; break; } }
     R = pirateRaid(lv->info);
-    check(R.ships[0].down && !R.ships[1].down, "twenty bolts bring the first one down (its salvage to the gunner)");
+    check(R.ships[0].down && !R.ships[1].down && bolts > 20, "a spacewalker's bolts bring the first one down in the end (" + std::to_string(bolts) + " of them: the reference's shields and hull; its salvage to the gunner)");
     // set a course: the other's left behind
     check(shipTravel(*lv, P, "home"), "set a course for home");
     lv->tick(0.05);
@@ -421,8 +422,8 @@ int main(int argc, char** argv) {
     bool alarm = false; for (const ShipAlert& a : shipAlerts(*lv, &P)) alarm |= a.key == "pirates";
     check(alarm, "the helm's alarm: PIRATES");
     // their battle over and their interest spent: they go
-    for (int i = 0; i < 20 * 70; i++) lv->tick(0.05);
-    check(!pirateRaid(lv->info).on, "after their battle and their circling, they break off");
+    for (int i = 0; i < 20 * 95; i++) lv->tick(0.05);   // (the warning 15 s, the warp 3, the battle 20, the interest 30)
+    check(!pirateRaid(lv->info).on, "after their warning, their battle and their circling, they break off");
   }
 
   printf("\n%d passed, %d failed\n", passes, fails);

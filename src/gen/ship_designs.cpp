@@ -342,7 +342,9 @@ void scout(Design& d, bool c9 = false) {
   // wall (the hull), on the cabin's deck by the pad (the focus) and at its aft end (the cargo), the bridge's deck at its
   // foot (the nav)
   L.faults = {{"couplings", {3, D + 1, 6}}, {"focus", {1, D, -1}}, {"hull", {-3, D + 1, -3}}, {"cargo", {1, D, 3}},
-              {"drive", {0, D + 1, 8}}, {"tank", {-2, D, 9}}, {"nav", {0, D, -9}}, {"jump", {3, D + 2, 9}}};   // (the tank's on the deck: mended, it's a fuel tank)
+              {"drive", {0, D + 1, 8}}, {"tank", {-2, D, 9}}, {"nav", c9 ? ivec3(0, D, -9) : ivec3(2, D, -7)}, {"jump", {3, D + 2, 9}}};   // (the tank's on the deck: mended, it's a fuel tank;
+  // the nav core, mended the star table with the galaxy standing over it, off to the bridge's starboard side beside the tube
+  // monitor: the windscreen ahead of the seat clear, the owner's wish)
   L.hullBlock = "sk_hull_cell";   // (the hull patched: the wall's own mesh again)
   K.faults();
   // every fitting on a wall or hung from the ceiling set onto the modules' real surfaces
