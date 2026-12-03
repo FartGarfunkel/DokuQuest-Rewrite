@@ -101,7 +101,7 @@ Survey survey(World& w, ivec3 keel) {
   auto need = [&](bool ok, const char* what) { if (!ok) S.missing += std::string(S.missing.empty() ? "" : ", ") + what; };
   need(S.pad.y > -100, "a teleporter pad");
   need(S.pad.y < -100 || S.standOk, "room to stand beside the pad");
-  need(S.breaker.y > -100, "a breaker panel");
+  // (no breaker panel needed: the ship's mind brings the power up; one built still works)
   need(S.tank.y > -100, "a fuel tank");
   need(S.nav.y > -100, "a navigation table");
   need(S.pad.y < -100 || !S.standOk || S.sealed, "a sealed cabin round the pad");

@@ -194,9 +194,9 @@ Story storyOf(Level& lv, Player& p) {
     const int fixed = shipRepairsDone(lv);
     std::string nx;
     for (const RepairLine& r : shipRepairs(lv, &p)) if (r.next) nx = " Next: " + r.name + (r.needs.empty() ? ": you carry all it needs, fit it at its panel." : ", which still needs " + r.needs + ".");
-    ch("ship_power", "", 0, "Adrift", "Throw the main breaker in the engine room, at the stern.",
-       "Your ship came down hard and lies dark in orbit over the home world. The main breaker brings back her lights, her screens and the fabricator; then the debris scanner finds where her lost parts fell.",
-       "Dark and cold, and the stars outside not moving. Somewhere at the stern a breaker waits.", "The lights came back. She's alive, if badly hurt.", shipPowered(lv));
+    ch("ship_power", "", 0, "Adrift", "Reboot the ship's mind at the wall terminal beside the pad.",
+       "Your ship came down hard and lies dark in orbit over the home world. Her mind, rebooted, brings back her lights, her screens and the fabricator; then the debris scanner finds where her lost parts fell.",
+       "Dark and cold, and the stars outside not moving. Beside the pad one terminal still blinks, asking to be rebooted.", "The lights came back. She's alive, if badly hurt.", shipPowered(lv));
     ch("ship_mend", "ship_power", 0, "The Broken Ship", "Mend the ship (" + std::to_string(fixed) + " of 8)." + nx,
        "Eight of her systems burnt out or were torn away in the crash. Each burnt-out panel aboard names what it needs: a part from one of her wrecks on the home world (the debris scanner puts each one a short walk from where you first came down) and materials from your bags. The first four are mended with the home world's own; the drive, the tank and the navigation core with the Moon's and Rust's metals; the jump coil with Thane's and Brimstone's. Each world shows its metal near where you land, and your multitool's scanner points the way to the next wreck or seam.",
        "She's still a ship. Eight wounds, and every one of them can be closed.", "Eight repairs. She holds air, fuel and a course again.", fixed >= 8, false, false, false, fixed / 8.f);

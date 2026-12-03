@@ -388,7 +388,7 @@ std::string stillNeeds(Level& lv, Player& p, const Repair& r);
 void fitRepair(Level& lv, Player& p, ivec3 hit) {
   const Repair* r = repairAt(lv, hit);
   if (!r) { lv.fx->message(p.id, "Burnt out"); return; }
-  if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Throw the main breaker in the engine room first."); return; }
+  if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Reboot the ship's mind at the wall terminal first."); return; }
   const Repair* nx = nextRepair(lv);
   if (!nx || r->n < nx->n) { lv.fx->message(p.id, "Mended already"); return; }
   if (r->n > nx->n) { lv.fx->message(p.id, "This waits on the " + nx->name + ": that comes first"); return; }
@@ -462,8 +462,13 @@ void setEmergency(World& w, const ShipLayout& Ly, ivec3 e, bool lit) {
   const BlockId id = key.empty() ? (BlockId)AIR : reg().blockId(key);
   u8 meta = 0;
   if (id && reg().block(id).has("lowpoly")) {
-    static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
-    for (u8 k = 0; k < 4; k++) if (reg().tOpaque[w.getBlock(e.x + N[k].x, b + e.y, e.z + N[k].z)]) { meta = k; break; }   // (the wall, not a crate)
+    const BlockId was = w.getBlock(e.x, b + e.y, e.z);
+    if (was && reg().block(was).has("lowpoly")) meta = w.getMeta(e.x, b + e.y, e.z) & 3;   // (as it was laid: its back to its wall)
+    else {
+      meta = e.x > 0 ? 1 : e.x < 0 ? 3 : 0;
+      static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
+      if (e.x == 0) for (u8 k = 0; k < 4; k++) if (reg().tOpaque[w.getBlock(e.x + N[k].x, b + e.y, e.z + N[k].z)]) { meta = k; break; }   // (the wall, not a crate)
+    }
   }
   setKeepingPlace(w, e.x, b + e.y, e.z, id, meta);
 }
@@ -571,8 +576,9 @@ void upgradeFit(Level& lv) {
   }
 }
 
-// the main breaker thrown: the first lamps come up white, the red emergency lights go out, the status board says so
-void powerOn(Level& lv, Player& p) {
+// main power back (the ship's mind rebooted; an older ship's main breaker thrown): the first lamps come up white, the red
+// emergency lights go out, the status board says so
+void powerOn(Level& lv, Player& p, bool byBreaker) {
   World& w = lv.world(REALM_SHIP);
   const int b = dimBase(DIM_OVERWORLD);
   const ShipLayout& Ly = layout(lv);
@@ -581,9 +587,14 @@ void powerOn(Level& lv, Player& p) {
   for (auto& e : Ly.emergency) if (emergencySpot(w, Ly, e)) setEmergency(w, Ly, e, false);
   shipRec(lv)["power"] = true;
   writeStatus(lv);
-  const vec3 at(Ly.breaker.x + 0.5f, b + Ly.breaker.y + 0.5f, Ly.breaker.z + 0.5f);
-  lv.fx->particles("crit", at, 16); shipSound(lv, "ship_breaker", at, 24); shipSound(lv, "ship_power_up", at, 48);
-  lv.fx->message(p.id, "The main breaker thunks over. The lights come up, the screens wake: the ship has power again.", "rare");
+  if (byBreaker) {
+    const vec3 at(Ly.breaker.x + 0.5f, b + Ly.breaker.y + 0.5f, Ly.breaker.z + 0.5f);
+    lv.fx->particles("crit", at, 16); shipSound(lv, "ship_breaker", at, 24); shipSound(lv, "ship_power_up", at, 48);
+    lv.fx->message(p.id, "The main breaker thunks over. The lights come up, the screens wake: the ship has power again.", "rare");
+  } else {
+    shipSound(lv, "ship_power_up", p.pos + vec3(0, 1.5f, 0), 48);
+    lv.fx->message(p.id, "The ship's mind brings the main power back: the lights come up, the screens wake.", "rare");
+  }
   lv.fx->message(p.id, "Two of its lights are still out: the power couplings burnt through. The drive is dead and the tank empty.");
   makeSites(lv);
   shipMindPowered(lv, p);   // (its lines about the world below: sim/ship_mind.h)
@@ -775,7 +786,8 @@ struct ShipSystem : LevelSystem {
           p.data["bedFrom"] = {p.pos.x, p.pos.y, p.pos.z};
           p.data["bedHead"] = {Ly.pad.x, Ly.pad.y + dimBase(DIM_OVERWORLD), Ly.pad.z, 4};
           p.data["bedBag"] = true; p.data["bedMoved"] = false; p.data["sleepT"] = 0.0;
-          p.data["ship"]["wakeT"] = 4.0;
+          p.data["ship"]["wakeT"] = 5.0;
+          p.pitch = 80.f;   // (on your back: the first thing you see, the ceiling)
         }
         if (reg().item("ship_beacon")) p.give(ItemStack("ship_beacon", 1));
         if (reg().item("multitool")) {   // your own multitool, a plain C-class Mk1 of your own shape, and two batteries (core/tech_modules.h)
@@ -799,7 +811,7 @@ struct ShipSystem : LevelSystem {
       // a beam charging: the light rises round you; moved away, it lets go; charged, it fires
       if (p.data["ship"].contains("wakeT")) {   // up off the pad (or already up: a move gets you up, sim/controller.cpp)
         const double t = p.data["ship"].value("wakeT", 0.0) - dt;
-        if (t <= 0 || !p.sleeping) { if (p.sleeping) { riseFromBed(p); p.sleeping = false; } p.data["ship"].erase("wakeT"); p.data.erase("padWake"); }
+        if (t <= 0 || !p.sleeping) { if (p.sleeping) { riseFromBed(p); p.sleeping = false; p.pitch = 0; } p.data["ship"].erase("wakeT"); p.data.erase("padWake"); }
         else p.data["ship"]["wakeT"] = t;
       }
       if (p.data["ship"].contains("charge")) {
@@ -967,7 +979,7 @@ bool shipUse(UseCtx& u) {
     const int lvl = shipLevel(lv);
     // the cracked tank: its reserve bay takes fuel cells till the tank is mended
     if (at && at->key == "tank" && lvl < at->n && !p.held().empty() && p.held().id == "fuel_cell") {
-      if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Throw the main breaker in the engine room first."); return true; }
+      if (!shipPower(lv)) { lv.fx->message(p.id, "Dead: there's no power. Reboot the ship's mind at the wall terminal first."); return true; }
       pourFuel(lv, p, u.hit); return true;
     }
     // the half-burnt navigation core: till it's mended its charts still plot the near places (once the ship can cruise)
@@ -984,7 +996,7 @@ bool shipUse(UseCtx& u) {
     if (lv.isRemote()) return true;
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "It isn't wired to anything here"); return true; }
     if (shipPower(lv)) { lv.fx->message(p.id, "The main breaker is on"); return true; }
-    powerOn(lv, p);
+    powerOn(lv, p, true);
     return true;
   }
   // the teleporter pad, stood on (or looked at, close by): down to the world below (whatever's in hand); with sneak held,
@@ -1312,6 +1324,8 @@ void shipTravelAbortOrSend(Level& lv, Player& p) {
   if (lv.isRemote()) contentAction(lv, p, "shipAbort", json::object());
   else shipTravelAbort(lv, &p);
 }
+
+void shipPowerUp(Level& lv, Player& p) { if (!lv.isRemote() && !shipPower(lv)) powerOn(lv, p, false); }
 
 // the teleporter menu's choice (ui/teleport_screen.cpp): checked again here (the host's), then the beam
 void shipPadBeam(Level& lv, Player& p, int choice) {

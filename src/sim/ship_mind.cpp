@@ -134,9 +134,13 @@ void shipMindTick(Level& lv, double dt) {
 
 void shipMindUse(Level& lv, Player& p) {
   Mind& M = mind(lv);
-  if (!shipMindAwake(lv)) {   // rebooted: its introduction (and, power already up, what follows it)
-    wake(lv);
-    std::vector<Line> L = linesOf("wake");
+  if (!shipMindAwake(lv) || !shipPowered(lv)) {   // rebooted: its introduction, and it brings the main power back (no breaker
+    // to find: the owner, 2026-12-03), then what follows (the power's lines, queued by shipMindPowered)
+    const bool asleep = !shipMindAwake(lv);
+    if (asleep) wake(lv);
+    if (!shipPowered(lv)) shipPowerUp(lv, p);
+    std::vector<Line> L = asleep ? linesOf("wake") : std::vector<Line>{};
+    for (const Line& l : M.q) L.push_back(l);
     start(lv, L, intervalOf("wake"));
     return;
   }

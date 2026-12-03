@@ -234,7 +234,8 @@ struct Kit {
     for (auto& l : d.lay.lamps) set(l.x, l.y, l.z, d.lay.darkLamp.c_str());
     for (auto& e : d.lay.emergency) {
       static const ivec3 N[4] = {{0, 0, -1}, {1, 0, 0}, {0, 0, 1}, {-1, 0, 0}};
-      u8 m = 0; for (u8 k = 0; k < 4; k++) { const BlockId b = at(e.x + N[k].x, e.y, e.z + N[k].z); if (b && R.tOpaque[b]) { m = k; break; } }   // (the wall, not a crate)
+      u8 m = e.x > 0 ? 1 : e.x < 0 ? 3 : 0;   // (its back to the side wall it's on: the hull's cells aren't opaque, so the first opaque neighbour turned it any way)
+      if (e.x == 0) for (u8 k = 0; k < 4; k++) { const BlockId b = at(e.x + N[k].x, e.y, e.z + N[k].z); if (b && R.tOpaque[b]) { m = k; break; } }   // (the wall, not a crate)
       set(e.x, e.y, e.z, d.lay.emergencyLamp.c_str(), m);
     }
   }
@@ -297,25 +298,20 @@ void scout(Design& d, bool c9 = false, bool corvette = false) {
   if (c9) {   // (the narrow bubble-nosed bridge, z -8..-5: the seat under the ridge's glass, the computer and its monitor its dash
     // either side, the deck before it clear into the nose)
     K.set(0, D, -7, "sk_captain_seat", 2);
-    K.set(-1, D, -8, "ship_computer", 0); K.set(1, D, -8, "computer_monitor", 0);
-    d.built.entities[{-1, D, -8}] = json{{"type", "computer"}};
-    L.computer = {-1, D, -8};
-    K.set(-1, D, -7, "computer_keyboard", 0);
-    K.set(-1, D, -6, "sk_holo_panel", 3);
+    L.computer = ivec3(0, -1000, 0);   // (no computer at the dash: see below)
     K.set(0, D + 2, -5, "sk_hanging_lamp", 0);
     L.status = {1, D, -5};                                  // (by the door: the way to the nose past the seat kept clear)
     K.set(L.status.x, L.status.y, L.status.z, "sk_status_screen", 1);
-    K.set(1, D, 9, "sk_crew_seat", 0); K.set(2, D, 9, "sk_kit_locker", 1);   // (in the engine room, by the stern)
+    K.set(2, D, 9, "sk_kit_locker", 1);   // (in the engine room, by the stern, against its wall: the way down the middle clear)
   } else {
   K.set(0, D, -6, "sk_captain_seat", 2);                     // (its back toward the cabin: you face the windscreen)
   K.set(0, D, -7, "sk_helm_console", 0);
-  K.set(-1, D, -7, "ship_computer", 0); K.set(1, D, -7, "computer_monitor", 0);   // (the tube monitor: its keyboard in front of it)
-  d.built.entities[{-1, D, -7}] = json{{"type", "computer"}};
-  L.computer = {-1, D, -7};
-  K.set(-1, D, -6, "computer_keyboard", 0);                 // (on a stand by the pilot's left hand: typing to the computer)
+  // (no computer, tube monitor or keyboard at the helm (the owner, 2026-12-03): using them only turned you to the monitor,
+  // and the helm carries its own flight displays; the computer is a fitting the crew can build where they want one)
+  L.computer = ivec3(0, -1000, 0);
   K.set(2, D, -5, "sk_crew_seat", 2);                       // (the deck under the windscreen left clear: the view out and down)
   K.set(2, D, -6, "sk_kit_locker", 1);
-  K.set(-2, D, -6, "sk_holo_panel", 3);
+  // (no holo display standing on the deck: the owner's rule, screens on walls or desks, never the floor)
   K.set(0, D + 2, -5, "sk_hanging_lamp", 0);                // (a warm pool at the room's back; the dash lit by its screens and the sky)
   L.status = {-2, D, -5};
   K.set(L.status.x, L.status.y, L.status.z, "sk_status_screen", 3);
@@ -342,12 +338,13 @@ void scout(Design& d, bool c9 = false, bool corvette = false) {
   K.set(2, D + 2, -1, "sk_wall_lamp", 1); K.set(2, D + 2, 2, "sk_wall_lamp", 1);   // (across from the doorway: the room lit for the look in)
   K.set(-1, D + 2, 1, "sk_hanging_lamp", 0);                  // (inside the doorway: its warm light the first thing you see)
 
-  // ---- the engine room (z 5..10)
-  L.breaker = {-2, D + 1, 6};
-  K.set(L.breaker.x, L.breaker.y, L.breaker.z, "breaker_panel", 5);   // (six-way: its front toward +x, into the room)
-  for (int x = -1; x <= 1; x++) { K.set(x, D, 8, "sk_drive_base", 2); K.set(x, D + 1, 8, "sk_drive_coil", 2); K.set(x, D + 2, 8, "sk_drive_cap", 2); }   // the drive core
+  // ---- the engine room (z 5..10): its machines along its walls, each set half into the wall (gen/ship_shell.h's mounts),
+  // the way down its middle (x -1..1) clear from the cabin to the airlock and its ramp (the owner, 2026-12-03). No main
+  // breaker: the ship's mind brings the power back when it's rebooted (sim/ship_mind.h)
+  L.breaker = ivec3(0, -1000, 0);
+  K.set(-2, D, 8, "sk_drive_base", 3); K.set(-2, D + 1, 8, "sk_drive_coil", 3); K.set(-2, D + 2, 8, "sk_drive_cap", 3);   // the drive core, up the port wall
   K.set(-2, D, 7, "fuel_tank", 3); K.set(2, D, 7, "life_support", 1);
-  K.set(-2, D, 10, "sk_pallet_rack", 0); if (!c9) K.set(2, D, 10, "sk_pallet_rack", 0);   // (the way round the core to the stern kept clear)
+  K.set(-2, D, 10, "sk_pallet_rack", 0); if (!c9) K.set(2, D, 10, "sk_pallet_rack", 0);
 
   // ---- lamps: cells in the ceiling's row down the cabin and the engine room giving the ceiling's light (dark till the
   // breaker's thrown; the modules' meshes draw the light runs: tools/port/ship_lamp_cells.py); the red emergency lights
@@ -355,7 +352,7 @@ void scout(Design& d, bool c9 = false, bool corvette = false) {
   L.lamps = {{0, D + 3, -2}, {0, D + 3, 2}, {0, D + 3, 7}, {0, D + 3, 9}, {0, D + 3, 0}};
   L.mainLamps = 3;
   L.litLamp = "sk_lamp_cell"; L.darkLamp = "sk_lamp_cell_off";
-  L.emergency = {{-2, D + 1, -2}, {2, D + 1, 6}};                        // (beacons on the walls, west and east)
+  L.emergency = {{-2, D + 1, -3}, {2, D + 1, 5}};                        // (beacons on the walls, west and east; the east one clear of the couplings' panel)
   L.emergencyLamp = "sk_emergency_beacon"; L.emergencyOff = "sk_emergency_beacon_off";
   if (corvette) {   // the stern airlock (z 11..17): a lamp hung over the way in, the kit locker by the door
     K.set(0, D + 2, 13, "sk_hanging_lamp", 0);
@@ -365,8 +362,8 @@ void scout(Design& d, bool c9 = false, bool corvette = false) {
   // the burnt-out panels: in the engine room's walls (the couplings, the tank, the jump), the drive's coil, the cabin's port
   // wall (the hull), on the cabin's deck by the pad (the focus) and at its aft end (the cargo), the bridge's deck at its
   // foot (the nav)
-  L.faults = {{"couplings", {3, D + 1, 6}}, {"focus", {1, D, -1}}, {"hull", {-3, D + 1, -3}}, {"cargo", {1, D, 3}},
-              {"drive", {0, D + 1, 8}}, {"tank", {-2, D, 9}}, {"nav", c9 ? ivec3(0, D, -9) : ivec3(2, D, -7)}, {"jump", {3, D + 2, 9}}};   // (the tank's on the deck: mended, it's a fuel tank;
+  L.faults = {{"couplings", {3, D + 1, 6}}, {"focus", {1, D, -1}}, {"hull", {-3, D + 1, -2}}, {"cargo", {1, D, 3}},
+              {"drive", {3, D + 1, 8}}, {"tank", {-3, D + 1, 9}}, {"nav", c9 ? ivec3(0, D, -9) : ivec3(2, D, -7)}, {"jump", {3, D + 2, 9}}};   // (the tank's on the deck: mended, it's a fuel tank;
   // the nav core, mended the star table with the galaxy standing over it, off to the bridge's starboard side beside the tube
   // monitor: the windscreen ahead of the seat clear, the owner's wish)
   if (corvette && haveA) {   // the corvette's measured cabin is wider than the scout's: the panels the scout keeps on the deck

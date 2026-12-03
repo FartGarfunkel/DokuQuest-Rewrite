@@ -40,7 +40,7 @@ std::vector<ShipAlert> shipAlerts(Level& lv, const Player* p) {
     std::string n = shipTechName(k); for (char& c : n) c = (char)std::toupper((unsigned char)c);
     out.push_back({"tech_" + k, SHIP_WARNING, n + " DAMAGED"});
   }
-  // waking on the reserve: the main breaker not yet thrown
+  // waking on the reserve: the ship's mind not yet rebooted (it brings main power back)
   if (!power && f.empty()) out.push_back({"emergency", SHIP_CAUTION, "EMERGENCY POWER"});
   // low on fuel, once the ship can cruise at all (before that the empty tank is part of the wreck, not news)
   if (power && rec.is_object() && rec.value("level", 0) >= shipRepairNo("cargo")) {

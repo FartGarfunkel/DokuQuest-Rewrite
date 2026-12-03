@@ -73,7 +73,7 @@
     "moonsilver_ingot": 6,
     "coolant_cell": 2
    },
-   "fixed": "sk_drive_coil",
+   "fixed": "sk_mended_panel",
    "unlocks": "The drive answers, its coils wound with moonsilver and cooled: the ship can reach Rust. Its tank is still cracked: only the reserve bay holds fuel (12 cells).",
    "where": "moon"
   },
@@ -88,7 +88,7 @@
     "sunbrass_ingot": 2,
     "reed_fibre": 4
    },
-   "fixed": "fuel_tank",
+   "fixed": "sk_mended_panel",
    "unlocks": "The fuel tank holds, walled with ferrospar and lagged with reed: 40 cells. Pour fuel cells into it (refined at a refinery from every world's fuel).",
    "where": "rust"
   },

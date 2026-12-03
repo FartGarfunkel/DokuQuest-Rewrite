@@ -201,7 +201,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   }
   if (in.pick && target.hit && p.carrying.is_null()) pickBlock(target);
   if (p.sleeping) {
-    if (in.jump || in.sneak || in.attackPressed) { const bool pad = p.data.value("padWake", false); riseFromBed(p); p.sleeping = false; p.data.erase("padWake"); toastMsg(pad ? "You get up off the teleporter pad" : "You got out of bed"); }
+    if (in.jump || in.sneak || in.attackPressed) { const bool pad = p.data.value("padWake", false); riseFromBed(p); p.sleeping = false; p.data.erase("padWake"); if (pad) p.pitch = 0; toastMsg(pad ? "You get up off the teleporter pad" : "You got out of bed"); }
     else { p.vel.x = p.vel.z = 0; updateTarget(); return; }
   }
   // creative: double-tap jump to fly

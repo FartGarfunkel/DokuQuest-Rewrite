@@ -75,7 +75,7 @@ std::vector<NextGoal> whatNext(Level& lv, Player& p) {
   // eight repairs done) the next fragment out among the stars
   if (lv.info.rules.is_object() && lv.info.rules.value("shipStart", false)) {
     if (!shipPowered(lv))
-      g.push_back({"ship", "ship_beacon", "Get your ship's power back", "Throw the main breaker in the engine room, at the stern: the lights, the screens and the fabricator wake, and the debris scanner finds the first wreck."});
+      g.push_back({"ship", "ship_beacon", "Get your ship's power back", "Reboot the ship's mind at the wall terminal beside the teleporter pad: it brings the main power back, the lights, the screens and the fabricator wake, and the debris scanner finds the first wreck."});
     else if (shipRepairsDone(lv) < 8) {
       for (const RepairLine& r : shipRepairs(lv, &p)) if (r.next) {
         const std::string where = repairWhere(r.n);

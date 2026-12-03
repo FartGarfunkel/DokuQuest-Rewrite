@@ -164,7 +164,14 @@ const ShipMount* shipMountOf(const std::string& key) {
     {"breaker_panel", M::WALL, -0.495f, -0.495f, 0.495f, -0.495f, 0.495f, false, 8},   // (its box on the wall)
     {"sk_wall_terminal", M::WALL, -0.47f, -0.34f, 0.34f, 0.89f, 1.45f, false, 0},      // (the screen's housing over its counter)
     {"sk_maint_bench", M::WALL, -0.48f, -0.46f, 0.46f, 0.68f, 1.28f, false, 0},        // (its pegboard over the bench)
-    {"ship_fault", M::SET, 0.455f, -0.45f, 0.45f, -0.45f, 0.45f, true, 12},             // (in a wall's cell: a burnt panel's face)
+    {"ship_fault", M::SET, 0.455f, -0.45f, 0.45f, -0.45f, 0.45f, true, 12},
+    // the engine room's machines: set most of the way into the wall, their faces a third of a block out of it like a wall
+    // panel's (the way past them clear: the owner, 2026-12-03)
+    {"sk_drive_base", M::WALL, 0.2f, -0.45f, 0.45f, -0.45f, 0.45f, false, 0},
+    {"sk_drive_coil", M::WALL, 0.2f, -0.45f, 0.45f, -0.45f, 0.45f, false, 0},
+    {"sk_drive_cap", M::WALL, 0.2f, -0.45f, 0.45f, -0.45f, 0.45f, false, 0},
+    {"fuel_tank", M::WALL, 0.2f, -0.45f, 0.45f, -0.45f, 0.45f, false, 0},
+    {"life_support", M::WALL, 0.2f, -0.45f, 0.45f, -0.45f, 0.45f, false, 0},             // (in a wall's cell: a burnt panel's face)
     {"sk_mended_panel", M::SET, 0.435f, -0.45f, 0.45f, -0.45f, 0.45f, true, 12},
     {"sk_hanging_lamp", M::CEIL, 0.5f, -0.08f, 0.08f, -0.08f, 0.08f, false, 0},        // (its ceiling plate)
   };
