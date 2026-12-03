@@ -6,6 +6,7 @@
 // it after each move, on whichever game moves that player (a guest's own too: the host takes their new realm).
 #include "sim/ship_fly.h"
 #include "sim/ship_builder.h"
+#include "sim/ship_lift.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "gen/ship_realm.h"
@@ -24,7 +25,8 @@ namespace {
 // the ramp in the ship realm (global): the doorway's outer face (x), its span along the hull (z), the sill (deck) and how
 // far out and down it goes; side: which flank (-1 port)
 struct Ramp { bool has = false; int side = -1; double xOut = 0, z0 = 0, z1 = 0, sill = 0, reach = 3.5, drop = 1.95;
-              bool aft = false; double zOut = 0, x0 = 0, x1 = 0; };   // aft: the stern airlock's, out along +z over x0..x1
+              bool aft = false; double zOut = 0, x0 = 0, x1 = 0;   // aft: out along +z over x0..x1
+              bool belly = false; double zHinge = 0; };   // belly: down through a hatch in the deck, forward (-z) from zHinge
 
 Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp, bool landed, const ShipGroundAt& groundAt) {
   Ramp r;
@@ -33,7 +35,10 @@ Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp, bool landed, const Shi
   int xmin = 1 << 30, xmax = -(1 << 30), zmin = 1 << 30, zmax = -(1 << 30);
   for (const ivec3& c : L.doorways) { xmin = std::min(xmin, c.x); xmax = std::max(xmax, c.x); zmin = std::min(zmin, c.z); zmax = std::max(zmax, c.z); }
   r.has = true;
-  r.aft = (zmax - zmin) < (xmax - xmin);   // (a doorway across the hull, thin along it: the stern's, its ramp out aft)
+  int ymax = -(1 << 30); for (const ivec3& c : L.doorways) ymax = std::max(ymax, c.y);
+  r.belly = ymax < SHIP_DECK_Y;   // (the airlock's hatch: its cells the deck's row; the layout's cells are the design's own heights)
+  r.aft = !r.belly && (zmax - zmin) < (xmax - xmin);   // (a doorway across the hull, thin along it: the stern's, its ramp out aft)
+  r.zHinge = zmax + 1.0;
   r.side = (xmin + xmax + 1) * 0.5 < fp.anchor.x ? -1 : 1;
   r.xOut = r.side < 0 ? xmin : xmax + 1.0;
   r.z0 = zmin; r.z1 = zmax + 1.0;
@@ -41,9 +46,12 @@ Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp, bool landed, const Shi
   r.sill = base + SHIP_DECK_Y;
   r.drop = std::max(0.5, r.sill - fp.anchor.y);
   r.reach = std::sqrt(std::max(1.0, 16.0 - r.drop * r.drop));   // (a 4-block ramp from the sill down to the legs' foot)
+  if (r.belly) r.reach = std::sqrt(std::max(1.0, 42.25 - r.drop * r.drop));   // (the airlock's: 6.5 blocks down through its hatch, the reference's
+  // LANDINGRAMP_ foot about 3 m down and 4.7 m on from its hinge)
   // landed on uneven land, its foot let down (or up) to the land under it, as it's drawn (render/hull_layer.cpp)
   double oy = 0, gy = 0;
-  const dvec3 footAt = r.aft ? dvec3((r.x0 + r.x1) * 0.5, fp.anchor.y, r.zOut + r.reach) : dvec3(r.xOut + r.side * r.reach, fp.anchor.y, (r.z0 + r.z1) * 0.5);
+  const dvec3 footAt = r.belly ? dvec3((r.x0 + r.x1) * 0.5, fp.anchor.y, r.zHinge - r.reach)
+                     : r.aft ? dvec3((r.x0 + r.x1) * 0.5, fp.anchor.y, r.zOut + r.reach) : dvec3(r.xOut + r.side * r.reach, fp.anchor.y, (r.z0 + r.z1) * 0.5);
   if (landed && groundAt && groundAt(footAt, oy, gy))
     r.drop = std::clamp(r.drop - std::clamp(gy - oy, -2.5, 2.0), 0.4, 4.5);
   return r;
@@ -51,6 +59,7 @@ Ramp rampOf(const ShipLayout& L, const ShipFootprint& fp, bool landed, const Shi
 
 // how far out along the ramp a point is (0 the sill .. reach the foot), and whether it's over the ramp at all
 bool overRamp(const Ramp& r, dvec3 q, double& u, double margin) {
+  if (r.belly) { u = r.zHinge - q.z; return r.has && u > 0.0 && u < r.reach + margin && q.x > r.x0 - 0.2 && q.x < r.x1 + 0.2; }
   if (r.aft) { u = q.z - r.zOut; return r.has && u > -0.4 && u < r.reach + margin && q.x > r.x0 - 0.2 && q.x < r.x1 + 0.2; }
   u = (q.x - r.xOut) * r.side;
   return r.has && u > -0.4 && u < r.reach + margin && q.z > r.z0 - 0.2 && q.z < r.z1 + 0.2;
@@ -68,10 +77,32 @@ void standClear(World& w, Player& p) {
   }
 }
 
+// the airlock's floor hatch (the reference's airlock: in flight its ramp is folded up into the floor and the ship sealed;
+// landed the ramp is let down and a force field covers the opening): its cells an air curtain while landed, the hull's
+// solid cells otherwise (the folded ramp drawn as the floor over them: assets/ship_parts/engines.cpp airlockStern).
+// Only the host's ship: a guest gets the blocks from it.
+void hatchSeal(Level& lv) {
+  if (lv.isRemote()) return;
+  const ShipLayout& L = shipLayoutOf(lv);
+  if (L.doorways.empty()) return;
+  static BlockId curtain = 0, shut = 0;
+  if (!curtain) { curtain = reg().blockId("sk_air_curtain"); shut = reg().blockId("sk_hull_cell"); }
+  if (!curtain || !shut) return;
+  const BlockId want = shipPoseOf(lv).mode == FlyMode::Landed ? curtain : shut;
+  World& w = lv.world(REALM_SHIP);
+  const int base = dimBase(DIM_OVERWORLD);
+  for (const ivec3& c : L.doorways) {
+    if (c.y >= SHIP_DECK_Y) continue;   // (a doorway in a wall: open always)
+    const int y = base + c.y;
+    if (w.isLoaded(c.x, y, c.z) && w.getBlock(c.x, y, c.z) != want) w.setBlock(c.x, y, c.z, want, 0, SetFlags::Urgent);
+  }
+}
+
 }  // namespace
 
 void shipCrossing(Level& lv, Player& p, float dt) {
   (void)dt;
+  hatchSeal(lv);
   if (p.dead || p.riding || p.sleeping) return;
   if (p.realm != REALM_SHIP) {
     const ShipPose& s0 = shipPoseOf(lv);
@@ -89,7 +120,7 @@ void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, cons
   X.on = true; X.realm = s.realm; X.p = s.p; X.R = s.turn(); X.anchor = fp.anchor;
   const bool landed = s.mode == FlyMode::Landed;
   const Ramp ramp = rampOf(L, fp, landed, groundAt);
-  const double body = ramp.has && !ramp.aft ? std::fabs(ramp.xOut - fp.anchor.x) : std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x));
+  const double body = ramp.has && !ramp.aft && !ramp.belly ? std::fabs(ramp.xOut - fp.anchor.x) : std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x));
   if (p.realm == shipRealm) {
     if (!landed) return;   // (in flight the rooms are shut: a spacewalk keeps to the old rules round the hull)
     const dvec3 q = dvec3(p.pos);
@@ -97,13 +128,14 @@ void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, cons
     const bool onRamp = overRamp(ramp, q, u, 0.2) && u >= 0;
     if (onRamp) {   // the ramp's floor: from the sill down to the legs' foot
       const double floorY = ramp.sill - std::clamp(u / ramp.reach, 0.0, 1.0) * ramp.drop;
-      if (q.y < floorY + 0.02 && q.y > floorY - 0.9 && p.vel.y <= 0.01f) {
+      if (q.y < floorY + (ramp.belly ? 0.45 : 0.02) && q.y > floorY - 0.9 && p.vel.y <= 0.01f) {   // (the airlock's steep ramp held underfoot going down, as stairs are)
         p.pos.y = (float)floorY; p.vel.y = 0; p.onGround = true; p.fallDist = 0; p.hasFallStart = false;
       }
     }
     const dvec3 l = dvec3(p.pos) - fp.anchor;
     const bool past = (!onRamp && std::fabs(l.x) > body + 0.35) || (onRamp && u > ramp.reach + 0.15) ||
-                      l.z < fp.lo.z - 0.3 || (l.z > fp.hi.z + 0.3 && !(ramp.aft && onRamp)) || std::fabs(l.x) > std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x)) + 0.5 || l.y < -0.35;
+                      l.z < fp.lo.z - 0.3 || (l.z > fp.hi.z + 0.3 && !(ramp.aft && onRamp)) || std::fabs(l.x) > std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x)) + 0.5 || l.y < -0.35 ||
+                      (ramp.belly && !onRamp && l.y < ramp.drop - 0.5);   // (off the hatch's ramp, under the belly: out on the ground)
     if (!past) return;
     // out into the world, at the same spot, facing the same way
     const dvec3 to = X.toOuter(dvec3(p.pos));
@@ -131,7 +163,14 @@ void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, cons
     if (p.pos.y < floorY) p.pos.y = p.prevPos.y = (float)floorY;
     return;
   }
-  // the hull's body is solid from outside: eased back out the nearest way
+  // the hull's body is solid from outside: eased back out the nearest way. A ship standing tall on its gear has room
+  // under its belly (the head clear of its lowest cells) to walk to the ramp's foot; a lift's well under its hatch is
+  // open to step into, onto the platform (sim/ship_lift.h: jump or use it to ride up)
+  if (l.y + 1.85 < fp.lo.y) return;
+  if (landed && shipRealm == REALM_SHIP) {
+    const ShipLift lift = shipLiftOf(lv);
+    if (lift.has && std::fabs((float)q.x - lift.centre.x) <= lift.half && std::fabs((float)q.z - lift.centre.z) <= lift.half) return;
+  }
   if (std::fabs(l.x) >= body || l.z <= fp.lo.z || l.z >= fp.hi.z || l.y < -0.6) return;
   const double outX = body - std::fabs(l.x), outF = l.z - fp.lo.z, outB = fp.hi.z - l.z;
   dvec3 n = q;
@@ -146,6 +185,7 @@ bool shipRampTop(Level& lv, vec3& at, float& yaw) {
   const ShipFootprint fp = shipFootprint(lv);
   const Ramp r = rampOf(shipLayoutOf(lv), fp, shipPoseOf(lv).mode == FlyMode::Landed, [&lv](dvec3 q, double& oy, double& gy) { return shipOuterGroundAt(lv, q, oy, gy); });
   if (!r.has) return false;
+  if (r.belly) { at = vec3((float)((r.x0 + r.x1) * 0.5), (float)r.sill, (float)(r.zHinge + 0.6)); yaw = 0; return true; }   // (on the deck behind the hatch, facing down the ramp: forward)
   if (r.aft) { at = vec3((float)((r.x0 + r.x1) * 0.5), (float)r.sill, (float)(r.zOut - 0.6)); yaw = PI; return true; }   // (facing out aft)
   at = vec3((float)(r.xOut - r.side * 0.6), (float)r.sill, (float)((r.z0 + r.z1) * 0.5));
   yaw = r.side < 0 ? PI * 0.5f : -PI * 0.5f;   // (+yaw turns toward -x: the port flank)

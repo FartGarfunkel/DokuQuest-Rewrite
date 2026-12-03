@@ -24,6 +24,8 @@ bool shipLiftRide(Level& lv, Player& p, const PlayerInput& in, float dt);
 // where the platform is for drawing: 0 down on the ground, 1 home under the hatch; < 0 no ride under way (then it rests
 // as the ship stands: down landed, home in flight)
 float shipLiftAt();
+// landed: the spot on the ground under the lift's hatch, in the world the ship stands in (tests: client/test_script.cpp)
+bool shipLiftGroundSpot(Level& lv, vec3& at, int& realm);
 // a guest's ride (sim/content.cpp "shipHatch"): the host opens or shuts the hatch they're riding through, once checked
 // (aboard, by the lift)
 void shipLiftHatchAct(Level& lv, Player& p, bool open);

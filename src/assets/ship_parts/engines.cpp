@@ -100,12 +100,17 @@ void engineRoom(Builder& b, PartCtx& c) {
   if (b.detail) b.stud(vec3(0, h[0].y, (S.zBack() + S.zNose()) * 0.5f), -AY, AX, 0.16f, 0.16f, 0.06f, M_GLOW_AMBER, 0.04f);   // the belly's beacon
 }
 
-// the stern airlock (tools/port/ship_parts/engines.py airlock_stern): the room core measured, its shape laid from its
-// stern (the bulkhead with the round doorway the ship's back wall), plated like the engine room, its outside the ring; the
-// ramp hinged across the doorway's sill, let down aft to the ground the legs stand on (a moving part: stowed in flight)
+// the stern airlock (tools/port/ship_parts/engines.py airlock_stern), the reference's airlock_nesw: the room core measured,
+// its shape laid from its stern (the bulkhead the ship's sealed back); its floor open over its fore cells (the hatch:
+// deck and belly cut through, the room's width), the ramp hinged across the hatch's back edge and let down forward through
+// it under the belly to the ground the gear stands on (its foot about 3 m down: LANDINGRAMP_), a moving part folded up
+// level under the floor in flight; hydraulic arms either side of the ramp, the amber lamps of the opening
 void airlockStern(Builder& b, PartCtx& c) {
   mshape::Shape S;
   if (!c.p.contains("shape") || !mshape::shapeFrom(c.p["shape"], c.z0, S)) return;
+  const auto hz = c.nums("hatch");
+  const float za = c.z0 + (hz.size() >= 2 ? hz[0] : 0.f), zb = c.z0 + (hz.size() >= 2 ? hz[1] : 4.f);
+  for (int side : {-1, 1}) mshape::openSpan(S, side, za, zb, {0}, true, true);   // (facet 0: the floor's half each side, in and out)
   std::vector<vec2> h;
   if (!mshape::sectionAt(S, (S.zBack() + S.zNose()) * 0.5f, false, h) || h.size() < 5) return;
   const RoomPics& R = roomPics();
@@ -117,19 +122,21 @@ void airlockStern(Builder& b, PartCtx& c) {
   r.lightCols = 0.25f; r.louvreCols = 0.1f; r.screens = false;
   ringOutside(b, S, r);
   if (b.detail) {
-    const float zOut = S.zFlange, hingeY = -0.2f;
-    RampSpec rs; rs.out = vec3(0, 0, 1); rs.side = 0; rs.w = std::max(2.4f, S.doorR * 2.f + 0.3f); rs.L = c.num("rampLen", 4.2f); rs.thick = 0.17f; rs.rail = 0.16f;
-    rs.hinge = vec3(0, hingeY, zOut);
-    rs.angle = std::asin(std::clamp((hingeY - c.ground - rs.thick) / rs.L, 0.f, 0.9f));
-    Mover mv; mv.name = "ramp"; mv.pivot = rs.hinge; mv.axis = AX; mv.angle = -rs.angle; mv.stow = vec3(0, 0, -rs.L);
+    const float hingeY = -0.14f, halfW = std::max(1.2f, h[0].x - 0.15f);
+    RampSpec rs; rs.out = vec3(0, 0, -1); rs.side = 0; rs.w = halfW * 2.f; rs.L = c.num("rampLen", 8.f); rs.thick = 0.17f; rs.rail = 0.f;   // (a flat plate: folded up it is the hatch's floor, flush)
+    rs.hinge = vec3(0, hingeY, zb);
+    rs.angle = std::asin(std::clamp((hingeY - c.ground - rs.thick) / rs.L, 0.05f, 0.9f));
+    Mover mv; mv.name = "ramp"; mv.pivot = rs.hinge; mv.axis = AX; mv.angle = rs.angle; mv.stow = vec3(0);
     mv.t0 = 0.35f; mv.t1 = 1.f;
-    const vec3 foot = rs.hinge + vec3(0, -std::sin(rs.angle), std::cos(rs.angle)) * rs.L;
+    const vec3 foot = rs.hinge + vec3(0, -std::sin(rs.angle), -std::cos(rs.angle)) * rs.L;
     mv.hasProbe = true; mv.probe = foot;
     const u8 keep = b.part; b.part = c.mover(mv);
     ramp(b, rs);
+    for (float sx : {-1.f, 1.f})   // (the hydraulic arms from the hatch's back corners down to the ramp's middle)
+      b.cbox((rs.hinge + vec3(sx * (halfW + 0.12f), -0.4f, -0.5f)), AX, AY, AZ, vec3(0.06f, 0.4f, 0.06f), 0.f, M_DARK);
     b.part = keep;
-    c.M.hinge = rs.hinge; c.M.rampAngle = rs.angle; c.M.rampLen = rs.L; c.M.rampSide = 0; c.M.rampDir = vec3(0, 0, 1); c.M.rampFoot = foot;
-    b.stud(vec3(0, S.doorY + S.doorR + 0.25f, zOut + 0.04f), AZ, AX, 0.14f, 0.08f, 0.05f, M_GLOW_AMBER, 0.03f);   // (the lamp over the door)
+    c.M.hinge = rs.hinge; c.M.rampAngle = rs.angle; c.M.rampLen = rs.L; c.M.rampSide = 0; c.M.rampDir = vec3(0, 0, -1); c.M.rampFoot = foot;
+    for (float sx : {-1.f, 1.f}) b.stud(vec3(sx * (halfW - 0.2f), h[0].y + 0.02f, za + 0.2f), -AY, AX, 0.12f, 0.06f, 0.04f, M_GLOW_AMBER, 0.03f);   // (the opening's lamps)
   }
 }
 

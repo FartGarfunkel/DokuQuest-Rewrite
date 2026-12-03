@@ -1,5 +1,5 @@
 {
- "_comment": "The corvette (data/space/ship_modules.json 'corvette'): landed, down its stern ramp into the world and back up aboard (sim/ship_cross.cpp aft ramps).",
+ "_comment": "The corvette (data/space/ship_modules.json 'corvette', the reference starter's recipe): landed on its 3 m gear, down the ramp through the airlock's floor hatch into the world and back up aboard, then in space the hatch sealed underfoot (sim/ship_cross.cpp). Run with --rule shipDesign=corvette --rule shipStart=true.",
  "steps": [
   {
    "wait": 60,
@@ -59,7 +59,7 @@
    "key": "W"
   },
   {
-   "secs": 1.6,
+   "secs": 5.0,
    "do": "release",
    "key": "W"
   },
@@ -88,7 +88,7 @@
    "key": "W"
   },
   {
-   "secs": 3,
+   "secs": 5.0,
    "do": "release",
    "key": "W"
   },
@@ -101,6 +101,54 @@
    "wait": 10,
    "do": "shot",
    "path": "corv_04_aboard_again.png"
+  },
+  {
+   "do": "cmd",
+   "text": "/ship fly orbit"
+  },
+  {
+   "wait": 20,
+   "do": "cmd",
+   "text": "/ship fly space"
+  },
+  {
+   "secs": 2,
+   "do": "expect",
+   "flyMode": "space",
+   "untilFly": "space",
+   "max": 15
+  },
+  {
+   "wait": 20,
+   "do": "tpRamp"
+  },
+  {
+   "do": "press",
+   "key": "W"
+  },
+  {
+   "secs": 1.5,
+   "do": "release",
+   "key": "W"
+  },
+  {
+   "secs": 1,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "expect",
+   "feetAbove": 1663.9,
+   "feetBelow": 1664.6
+  },
+  {
+   "do": "look",
+   "pitch": -80
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "corv_05_hatch_sealed.png"
   },
   {
    "do": "quit"
