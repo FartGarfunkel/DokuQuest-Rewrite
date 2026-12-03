@@ -92,7 +92,7 @@ Objective shipObjective(Level& lv, Player& p) {
   if (!shipWorld(lv)) return o;
   o.on = true;
   if (!shipMindAwake(lv)) { o.head = "WAKE THE SHIP'S MIND"; o.line = "Reboot it at the wall terminal beside the teleporter pad"; return o; }
-  if (!shipPowered(lv)) { o.head = "RESTORE POWER"; o.line = "The main breaker: the engine room, at the stern"; return o; }
+  if (!shipPowered(lv)) { o.head = "RESTORE POWER"; o.line = "Ask the ship's mind at the wall terminal beside the pad"; return o; }
   RepairNext R;
   if (shipNextRepair(lv, &p, R)) {
     o.head = "MEND THE SHIP " + std::to_string(R.n) + "/8: " + upper(R.name);

@@ -20,13 +20,13 @@
    "I am MIRA, your ship's Maintenance, Information and Repair Assistant. I look after this ship.",
    "I am also here to give you information and advice.",
    "We were hit hard on the way out. Most of the ship's systems are down, and so is its main power.",
-   "I am running on the reserve cells. Reset the main breaker in the engine room, at the stern, and I can tell you more."
+   "I am running on the reserve cells. Rerouting them to bring main power back up..."
   ]
  },
  "power": {
   "interval": 5,
   "lines": [
-   "Main power restored. Thank you.",
+   "Main power restored.",
    "We are in orbit around the home world. The ship is badly damaged and we can't leave orbit.",
    "I suggest you beam down to the surface with the teleporter, on the pad beside me, and look for supplies and the parts to mend the ship.",
    "The debris scanner has found our wreckage down there. My REPAIRS page lists each repair and what it still needs.",

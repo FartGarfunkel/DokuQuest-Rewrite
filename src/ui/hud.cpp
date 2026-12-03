@@ -429,6 +429,29 @@ public:
     }
     float hurt = clampv(p.hurtTime * 2.f, 0.f, 1.f) * 0.9f + (p.hp <= 4 && !p.dead ? 0.25f + std::sin((float)a.time * 4) * 0.1f : 0);
     if (hurt > 0.01f) vignette(dl, W, H0, IM_COL32(200, 0, 0, (int)(140 * std::min(1.f, hurt))));
+    // waking aboard on the teleporter pad (sim/ship.cpp: on your back, the ceiling over you): the eyes opening, a slit, a
+    // blink, half open, a blink, then open, the dark lifting
+    if (p.sleeping && p.data.value("padWake", false) && s.viewMode == 0 && p.data.contains("ship") && p.data["ship"].is_object()) {
+      const float e = 5.f - (float)p.data["ship"].value("wakeT", 5.0);   // (seconds since you came to)
+      struct Key { float t, open; };
+      static const Key KEY[] = {{0.f, 0.f}, {0.7f, 0.f}, {1.3f, 0.3f}, {1.55f, 0.04f}, {1.8f, 0.04f}, {2.6f, 0.6f}, {2.8f, 0.15f}, {3.0f, 0.2f}, {3.8f, 1.f}};
+      const int nk = (int)(sizeof(KEY) / sizeof(KEY[0]));
+      float open = e <= 0 ? 0.f : 1.f;
+      for (int i = 0; i + 1 < nk; i++) if (e >= KEY[i].t && e < KEY[i + 1].t) {
+        const float u = (e - KEY[i].t) / (KEY[i + 1].t - KEY[i].t), sm = u * u * (3 - 2 * u);
+        open = KEY[i].open + (KEY[i + 1].open - KEY[i].open) * sm; break;
+      }
+      if (open < 0.999f) {   // the lids: black from the top and the bottom, their edges soft
+        const float half = H0 * 0.5f * (1 - open) + 1, soft = H0 * 0.12f;
+        const ImU32 K0 = IM_COL32(0, 0, 0, 255), K1 = IM_COL32(0, 0, 0, 0);
+        dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, half), K0);
+        dl->AddRectFilledMultiColor(ImVec2(0, half), ImVec2(W, half + soft), K0, K0, K1, K1);
+        dl->AddRectFilled(ImVec2(0, H0 - half), ImVec2(W, H0), K0);
+        dl->AddRectFilledMultiColor(ImVec2(0, H0 - half - soft), ImVec2(W, H0 - half), K1, K1, K0, K0);
+      }
+      const float dim = std::clamp(1.f - e / 4.5f, 0.f, 1.f);
+      if (dim > 0.01f) dl->AddRectFilled(ImVec2(0, 0), ImVec2(W, H0), IM_COL32(0, 0, 0, (int)(170 * dim)));
+    }
     float portal = p.data.value("portalTime", 0.0f);
     if (portal > 0) vignette(dl, W, H0, IM_COL32(120, 40, 160, (int)(153 * std::min(1.f, portal / 1.6f))));
     if (p.scoping && s.viewMode == 0 && !p.dead) {   // through the spyglass: the world in a round glass, black round it, a brass rim

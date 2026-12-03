@@ -755,7 +755,7 @@ bool shipFlyable(Level& lv, std::string* why) {
   auto no = [&](const char* w) { if (why) *why = w; return false; };
   if (!shipWorld(lv)) return no("It shows no ship to steer");
   if (shipInTransit(lv)) return no("Under way: the nav computer has the helm");
-  if (!shipPowered(lv)) return no("Dead: there's no power. Throw the main breaker in the engine room first.");
+  if (!shipPowered(lv)) return no("Dead: there's no power. Reboot the ship's mind at the wall terminal first.");
   if (shipRepairsDone(lv) < shipRepairNo("cargo")) return no("The ship can't fly yet: the hull and the cargo beam come first");
   // (a damaged part never keeps her from the helm: it stops only itself, sim/ship_damage.h)
   const std::string o = orbitKeyOf(lv);
