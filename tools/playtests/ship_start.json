@@ -18,6 +18,12 @@
    "realm": 4
   },
   {
+   "wait": 5,
+   "do": "key",
+   "key": "Space",
+   "hold": 3
+  },
+  {
    "do": "anchor"
   },
   {
@@ -81,6 +87,16 @@
    "wait": 5,
    "do": "mouse",
    "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "teleporter_menu.png"
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "Return"
   },
   {
    "wait": 4000,

@@ -87,7 +87,10 @@ void shipDebugFuel(Level& lv, int n);
 void shipDebugArriveNow(Level& lv);
 void shipDebugBeamDown(Level& lv, Player& p);
 void shipDebugBoard(Level& lv, Player& p);
-void shipTravelOrSend(Level& lv, Player& p, const std::string& to);   // a guest's course goes to the host (sim/content.cpp)
+void shipTravelOrSend(Level& lv, Player& p, const std::string& to);
+// the teleporter pad's menu (ui/teleport_screen.cpp): beam down to its choice (beamTargets' order, the world below first)
+void shipPadBeam(Level& lv, Player& p, int choice);
+void shipPadBeamOrSend(Level& lv, Player& p, int choice);   // a guest's goes to the host   // a guest's course goes to the host (sim/content.cpp)
 // the trip under way called off: the drive spools down where it is and the ship holds over the place it set out from (its
 // fuel spent). False: none under way. A guest's goes to the host
 bool shipTravelAbort(Level& lv, Player* p);

@@ -190,7 +190,7 @@ bool pick(GameSession& s, glm::dvec3 o, vec3 d, Site& out, vec2& uv, float margi
       const RayHit h = raycastBlocks(w, o, d, t);
       if (h.hit && h.dist < t - 0.06f && h.block != site.pos) {   // (behind something: a hull piece reaching over its cell is part of it)
         const BlockDef& hb = reg().block(w.getBlock(h.block.x, h.block.y, h.block.z));
-        if (hb.str("lowpoly").empty() || glm::length(vec3(h.block - site.pos)) > 1.5f) continue;
+        if ((hb.str("lowpoly").empty() && hb.key != "sk_hull_cell") || glm::length(vec3(h.block - site.pos)) > 1.5f) continue;   // (a fitting flushed into the measured wall: its screen inside the hull cell it's set in)
       }
       best = t; out = site; uv = u; got = true;
     }
