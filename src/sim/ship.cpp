@@ -744,6 +744,15 @@ struct ShipSystem : LevelSystem {
           p.give(makeMultitool((u32)(seeds::mix64(seeds::hashStr(p.name) ^ (u64)(u32)lv.info.seed) % 100000u), CLS_C, 1));
           if (reg().item("multitool_battery")) p.give(ItemStack("multitool_battery", 2));
         }
+        // the basic space suit on you from the start, as the reference's exosuit (helmet, suit, boots) with its jetpack in the
+        // cape slot: the Mk 1 pieces (tools/port/space_suit.py), its tank full. The fabricator still makes them for spares.
+        {
+          if (p.suit.size() < 3) p.suit.resize(3);
+          static const char* MK1[3] = {"patchwork_helmet", "patchwork_suit", "patchwork_boots"};
+          for (int i = 0; i < 3; i++) if (p.suit[(size_t)i].empty() && reg().item(MK1[i])) p.suit[(size_t)i] = ItemStack(MK1[i], 1);
+          if (p.cape.empty()) p.cape.resize(1);
+          if (p.cape[0].empty() && reg().item("jetpack")) p.cape[0] = ItemStack("jetpack", 1);
+        }
         lv.fx->message(p.id, "You wake aboard your ship, in orbit. Its engines are cold and half its lights are out.", "rare");
         lv.fx->message(p.id, "Stand on the teleporter pad and use it to beam down to the world below. The ship's beacon brings you back up.");
         continue;

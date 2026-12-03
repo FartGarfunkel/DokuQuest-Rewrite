@@ -44,21 +44,26 @@
    "text": "/ship fly space"
   },
   {
+   "secs": 1,
+   "do": "expect",
+   "flyMode": "space"
+  },
+  {
    "do": "cmd",
    "text": "/ship fly aim homeaf0"
   },
   {
    "do": "press",
-   "key": "Left Ctrl"
+   "key": "W"
   },
   {
-   "do": "key",
-   "key": "W",
-   "hold": 200
+   "secs": 3,
+   "do": "cmd",
+   "text": "/ship fly"
   },
   {
    "do": "release",
-   "key": "Left Ctrl"
+   "key": "W"
   },
   {
    "do": "cmd",
@@ -74,9 +79,10 @@
    "key": "Space"
   },
   {
-   "secs": 3,
    "do": "expect",
-   "flyPhase": "pulse"
+   "flyPhase": "pulse",
+   "untilFly": "pulse",
+   "max": 8
   },
   {
    "do": "release",
@@ -161,9 +167,10 @@
    "key": "Space"
   },
   {
-   "secs": 3,
    "do": "expect",
-   "flyPhase": "pulse"
+   "flyPhase": "pulse",
+   "untilFly": "pulse",
+   "max": 8
   },
   {
    "do": "release",
@@ -190,9 +197,13 @@
   },
   {
    "wait": 10,
-   "do": "key",
-   "key": "Left Shift",
-   "hold": 4
+   "do": "press",
+   "key": "Left Ctrl"
+  },
+  {
+   "wait": 8,
+   "do": "release",
+   "key": "Left Ctrl"
   },
   {
    "wait": 30,

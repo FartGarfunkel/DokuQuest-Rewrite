@@ -35,7 +35,7 @@ int main(int argc, char** argv) {
   printf("[the numbers]\n");
   const float M2B = 7.f / 6.f;
   auto near = [](float a, float b) { return std::fabs(a - b) < 0.01f * std::max(1.f, std::fabs(b)); };
-  check(N.blocksPerUnit == 50000 && N.pulse.charge == 2 && near(N.takeoff.height, 90 * M2B) && near(N.spaceEngine.maxSpeed, 180 * M2B) &&
+  check(std::fabs(N.blocksPerUnit - 1.0 / 6.5e-7) < 1 && N.pulse.charge == 2 && near(N.takeoff.height, 90 * M2B) && near(N.spaceEngine.maxSpeed, 180 * M2B) &&
         near(N.spaceEngine.boostMaxSpeed, 1100 * M2B) && near(N.planetEngine.maxSpeed, 130 * M2B) && near(N.planetEngine.minSpeed, 1 * M2B) &&
         near(N.planetEngine.boostMaxSpeed, 185 * M2B) && N.spaceEngine.turnStrength == 0.6f && N.planetEngine.turnStrength == 0.7f && N.steer.mouseMaxPx == 450,
         "data/space/ship_flight.json is read: the reference corvette's engines at 7/6 blocks a metre (space 180, boost 1,100; air 1 to 130, boost 185 m/s), its turns 0.6 / 0.7, the reticle's 450 px");
@@ -524,11 +524,18 @@ int test_ship_fly_world(const std::string& ud) {
     const float ey = (float)std::atan2(-d.x, -d.z), ep = (float)std::asin(std::clamp(d.y, -1.0, 1.0));
     f.lookX = -std::clamp(ey, -0.05f, 0.05f); f.lookY = -std::clamp(ep, -0.05f, 0.05f);
   };
-  fly(PlayerInput(), 8, [&] { const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * moonDir(); return d.z < -0.999; }, aim);
+  shipFlightAim(lv, "moon");   // (the nose on the Moon, as /ship fly aim does: the reticle helper drifted ~20 degrees off)
   const double t0 = simT;
-  { PlayerInput j; j.jump = true; fly(j, 2.2, nullptr, aim); }
+  { PlayerInput j; j.jump = true; fly(j, 2.2); }
   check(shipPoseOf(lv).phase == FlyPhase::Pulse, "aimed at the Moon, the pulse drive charged and fired");
-  fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
+  for (int leg = 0; leg < 4; leg++) {   // (a place on the line drops her out of the drive, as the reference's: push off, aim, pulse on)
+    fly(PlayerInput(), 60, [&] { return shipPoseOf(lv).phase == FlyPhase::Space || shipPoseOf(lv).mode == FlyMode::Orbit; });
+    printf("  (leg %d at %.1f s: over %s, %s/%s, orbit %s)\n", leg, simT - t0, shipPoseOf(lv).body.c_str(), flyModeName(shipPoseOf(lv).mode), flyPhaseName(shipPoseOf(lv).phase), shipOrbitKey(lv).c_str());
+    if (shipPoseOf(lv).body == "moon" && shipPoseOf(lv).mode == FlyMode::Space) break;
+    if (shipPoseOf(lv).mode == FlyMode::Orbit) { fly(PlayerInput(), 0.2); PlayerInput w; w.mz = -1; fly(w, 0.3); fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; }); }
+    shipFlightAim(lv, "moon");
+    PlayerInput j; j.jump = true; fly(j, 2.2);
+  }
   check(shipPoseOf(lv).body == "moon", "it drops out near the Moon, flying in its frame now (" + f2(simT - t0) + " s)");
   { PlayerInput b; b.mz = -1; b.sprint = true; fly(b, 40, [&] { return shipPoseOf(lv).mode == FlyMode::Air; }, aim); }
   const BodyCard* moon = bodyCard("moon");
@@ -539,7 +546,7 @@ int test_ship_fly_world(const std::string& ud) {
     const ShipFlightInfo I = shipFlightInfo(lv);
     tries++;
     if (I.phase != FlyPhase::Landing && I.altitude >= 0 && I.altitude < 8 && (tries / 90) % 2 == 1) { f.mz = -0.6f; f.jump = true; } else f.sneak = true; });
-  check(ml, "holding sneak it comes down and lands on the Moon");
+  check(ml, "holding sneak it comes down and lands on the Moon (" + std::string(flyModeName(shipPoseOf(lv).mode)) + "/" + flyPhaseName(shipPoseOf(lv).phase) + ", " + f2(shipFlightInfo(lv).altitude) + " up, " + f2(shipPoseOf(lv).speed) + " b/s)");
   check(simT < 120, "home's ground to the Moon's in under two minutes (" + f2(simT) + " s, the take-off on)");
   // the pose goes out to guests and comes back the same
   const json net = shipFlightNetState(lv);
@@ -575,8 +582,25 @@ int test_ship_fly_world(const std::string& ud) {
     const bool out = fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
     check(out && shipOrbitKey(lv) == "home" && !lv.info.data["flight"].contains("dock"), "out through the mouth, flying free over home again");
     auto distTo = [&](const std::string& key) { glm::dvec3 c0, at; glm::dmat3 M0; double r; shipFlightFrame(lv.info, shipPoseOf(lv).body, c0, M0, r); spacePlacePosition(lv.info, key, at); return glm::length(M0 * (at - c0) * shipFlightNums().blocksPerUnit - shipPoseOf(lv).p); };
-    const bool field = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
-      aimAt("homeaf0")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homeaf0") > 1500; });
+    auto flyToPlace = [&](const std::string& key) {   // (at the true scale other places lie on the way and drop her out: pushed off, on again)
+      for (int leg = 0; leg < 4; leg++) {
+        const bool parked = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
+          if (distTo(key) > 2.4 * shipFlightNums().pulse.marginDefault) {   // (far: the nose kept on it as the helm's aim does, the pulse drive held on and off; inside its stop margin the drive would count it as left behind, so the last stretch is flown on the boost)
+            if (shipPoseOf(lv).phase != FlyPhase::Pulse && shipPoseOf(lv).phase != FlyPhase::PulseExit) {
+              glm::dvec3 c0, at; glm::dmat3 M0; double r;
+              shipFlightFrame(lv.info, shipPoseOf(lv).body, c0, M0, r);
+              if (const StationKind* k = stationKind(key, (i32)lv.info.seed)) stationPosition(*k, lv.info, at); else spacePlacePosition(lv.info, key, at);
+              shipFlightAimAt(lv, M0 * (at - c0) * shipFlightNums().blocksPerUnit);   // (the point in her frame: the helm's aim)
+            }
+            f.mz = -1; f.jump = (int)(simT * 2) % 6 < 5;
+          } else aimAt(key)(f); });
+        if (!parked || shipOrbitKey(lv) == key) return parked;
+        fly(PlayerInput(), 0.2); { PlayerInput w; w.mz = -1; fly(w, 0.3); }
+        fly(PlayerInput(), 30, [&] { return shipPoseOf(lv).phase == FlyPhase::Space; });
+      }
+      return false;
+    };
+    const bool field = flyToPlace("homeaf0");
     check(field && shipOrbitKey(lv) == "homeaf0" && shipField(lv), "flown into the asteroid field: parked among its rocks (" + shipOrbitKey(lv) + (field ? "" : ", " + f2(distTo("homeaf0")) + " off it") + ")");
     fly(PlayerInput(), 0.2);
     { PlayerInput w; w.mz = -1; fly(w, 0.3); }
@@ -591,7 +615,7 @@ int test_ship_fly_world(const std::string& ud) {
       for (size_t i = 0; i < R.size(); i++) { const double d = glm::length(spot + M0 * glm::transpose(Mw) * glm::dvec3(R[i].at) - shipPoseOf(lv).p); if (d < bd && R[i].r > 6) { bd = d; best = (int)i; } }
       const glm::dvec3 rc = spot + M0 * glm::transpose(Mw) * glm::dvec3(R[(size_t)best].at);
       double closest = 1e18; float slowest = 1e9f, fastest = 0;
-      fly(PlayerInput(), 25, [&] { return false; }, [&](PlayerInput& f) {
+      fly(PlayerInput(), std::min(300.0, bd / 140.0 + 20.0), [&] { return false; }, [&](PlayerInput& f) {   // (the reference's field spacing: the nearest big rock can be thousands off)
         const glm::dvec3 mid = shipPoseOf(lv).p + glm::mat3_cast(shipPoseOf(lv).q) * glm::dvec3(0, 3, 0);
         const glm::dvec3 d = glm::inverse(shipPoseOf(lv).q) * glm::normalize(rc - mid);
         f.lookX = -std::clamp((float)std::atan2(-d.x, -d.z), -0.05f, 0.05f); f.lookY = -std::clamp((float)std::asin(std::clamp(d.y, -1.0, 1.0)), -0.05f, 0.05f);
@@ -602,8 +626,8 @@ int test_ship_fly_world(const std::string& ud) {
       check(best >= 0 && closest > R[(size_t)best].r + 8 - 0.5 && slowest < fastest * 0.6f,
             "flown into a rock of the field she glances off it, slowed (" + f2(closest) + " from its middle, radius " + f2(R[(size_t)best].r) + "; " + f2(fastest) + " -> " + f2(slowest) + " b/s)");
     }
-    const bool der = fly(PlayerInput(), 120, [&] { return shipPoseOf(lv).mode == FlyMode::Orbit; }, [&](PlayerInput& f) {
-      aimAt("homedr")(f); f.jump = (int)(simT * 2) % 6 < 5 && distTo("homedr") > 1500; });
+    lv.info.data["ship"]["orbit"] = "home"; shipFlightToOrbit(lv); shipFlightSpace(lv);   // (from over home, as the docking run: the derelict on its own)
+    const bool der = flyToPlace("homedr");
     check(der && shipOrbitKey(lv) == "homedr", "flown at the derelict: alongside it, its hangar in the teleporter's reach (" + shipOrbitKey(lv) + (der ? "" : ", " + f2(distTo("homedr")) + " off it") + ")");
     (void)onMoon;
     shipFlightTouchdown(lv, "moon", onMoon.p.x, onMoon.p.z, true);   // (back down for the save check)

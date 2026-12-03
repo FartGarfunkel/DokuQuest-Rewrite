@@ -120,6 +120,8 @@ void clientTickLocalPlayer(GameSession& s, double dt) {
       pi.sneak = in.padButtonDown(2);                  // X: land (held), not B
       pi.padAim = true; pi.padFire = in.padButtonDown(0);   // A: the ship's weapons (the reference's pad)
       pi.drop = pi.dropAll = false;
+    } else if (in.usingPad() && atHelm(*s.level, p) && shipPoseOf(*s.level).mode == FlyMode::Landed && in.padButtonDown(2)) {
+      pi.sneak = true;   // (landed, at the helm: X gets up out of the seat, the reference's pad exit)
     }
     if (in.pressed(Act::Debug)) s.debugOverlay = !s.debugOverlay;
     if (in.pressed(Act::HideHud)) s.hudHidden = !s.hudHidden;

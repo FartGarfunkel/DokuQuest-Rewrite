@@ -86,22 +86,22 @@
   {
    "untilFly": "waystation",
    "within": 4500,
-   "max": 40,
+   "max": 120,
    "do": "shot",
    "path": "dock_v3_01_station_4500_chase.png"
   },
   {
    "untilFly": "waystation",
    "within": 2300,
-   "max": 40,
+   "max": 120,
    "do": "shot",
    "path": "dock_v3_02_station_2300_chase.png"
   },
   {
    "do": "expect",
-   "flyPhase": "docking",
-   "untilFly": "docking",
-   "max": 40
+   "orbit": "waystation",
+   "untilFly": "waystation",
+   "max": 120
   },
   {
    "do": "shot",

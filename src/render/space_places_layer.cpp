@@ -330,9 +330,29 @@ private:
     const vec3 white(0.85f, 0.92f, 1.f), red(1.f, 0.3f, 0.22f);
     const ShipPose fp = shipPoseDrawn(lv, nowSeconds());   // (flying free: the traffic stays where it is in the world, sim/ship_fly.h)
     ShipAvoid me; shipAvoidAtPlace(lv, place, me);   // (they swerve round your ship: sim/traffic_avoid.h)
-    for (const SpaceShip& t : spaceTraffic(lv.info, place, ahead, me.on ? &me : nullptr)) {
+    // over a world (in its air, taking off, landing, landed) the system's ships cross HIGH over the land, the reference's way
+    // (its clouds 650-900 m: they cruise in and over that band, never down among the hills): placed in the land itself,
+    // round a spot that keeps still as you fly (moved on only in 8,192-block steps), so they never ride along with the hull
+    ShipXform OX; bool overLand = false; glm::dvec3 landAnchor(0);
+    if (fp.mode != FlyMode::Space && fp.mode != FlyMode::Orbit && shipOuterXform(lv, OX, &fp)) {
+      overLand = true;
+      const glm::dvec3 here = OX.p;
+      landAnchor = glm::dvec3(std::round(here.x / 8192.0) * 8192.0, dimBase(DIM_OVERWORLD) + 64.0 + 760.0, std::round(here.z / 8192.0) * 8192.0);
+    }
+    for (const SpaceShip& t : spaceTraffic(lv.info, place, ahead, overLand ? nullptr : me.on ? &me : nullptr)) {
       ModelMesh* M = shipMesh(s, t.cls, t.look);
       if (!M) continue;
+      if (overLand) {   // (in the land: the cloud band's floor, a little higher by its own height in the place, level-ish)
+        const glm::dvec3 at = landAnchor + glm::dvec3(t.pos.x, std::clamp((double)t.pos.y * 0.25, 0.0, 300.0), t.pos.z);
+        glm::dvec3 fw(t.fwd.x, t.fwd.y * 0.15, t.fwd.z); fw = glm::length(fw) > 1e-6 ? glm::normalize(fw) : glm::dvec3(0, 0, -1);
+        if (t.phase == SpaceShip::WARP_OUT && t.left < 0.05) continue;
+        const WarpFlash wf = t.phase == SpaceShip::WARP_IN ? warpInFlash(t.since) : t.phase == SpaceShip::WARP_OUT ? warpOutFlash(t.left) : WarpFlash();
+        const vec3 col = t.pirate ? red : white;
+        const vec3 tp = vec3(OX.toShip(at) - glm::dvec3(shipRealmMiddle(lv))), tf = vec3(OX.dirToShip(fw));
+        drawShipAt(s, f, M, rel + tp, tf, col, wf.fadeIn);
+        if (wf.flash > 0.003f || wf.line > 0.003f) glows.push_back({rel + tp, 30.f, tf, col, wf.flash, wf.line});
+        continue;
+      }
       const WarpFlash wf = t.phase == SpaceShip::WARP_IN ? warpInFlash(t.since) : t.phase == SpaceShip::WARP_OUT ? warpOutFlash(t.left) : WarpFlash();
       if (t.phase == SpaceShip::WARP_OUT && t.left < 0.05) continue;
       const vec3 col = t.pirate ? red : white;

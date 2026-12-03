@@ -152,7 +152,7 @@
   },
   {
    "do": "pad",
-   "button": "rb",
+   "button": "a",
    "hold": 600
   },
   {
