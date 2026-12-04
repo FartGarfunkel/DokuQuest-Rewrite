@@ -429,12 +429,13 @@ void MusicSynth::render(float* out, int n, double t0, float volume) {
     if ((i & 63) == 0) { s.wet += (s.wetT - s.wet) * 0.002f; s.width += (s.widthT - s.width) * 0.002f; s.verb.width = s.width; }
     float x = s.tone.run(mono[0][i] * s.bus[0] + mono[1][i] * s.bus[1] + mono[2][i] * s.bus[2]) + rec[0][i] * s.bus[0] + rec[1][i] * s.bus[1] + rec[2][i] * s.bus[2];
     float wl, wr; s.verb.process(x, x, wl, wr);
-    float L = (x * 0.72f + wl * s.wet) * vol, R = (x * 0.72f + wr * s.wet) * vol;
-    // compressor: threshold -16 dB, ratio 4
-    float lev = std::max(std::abs(L), std::abs(R)), th = 0.158f;
+    const float L = x * 0.72f + wl * s.wet, R = x * 0.72f + wr * s.wet;
+    // compressor: threshold -16 dB, ratio 4, on the bus as it is at full volume: the sliders after it are plain gains (before,
+    // it sat after them and squeezed a slider's step 4:1 wherever the music was loud)
+    float lev = std::max(std::abs(L), std::abs(R)) * (float)studioBus, th = 0.158f;
     float want = lev > th ? std::pow(lev / th, -0.75f) : 1.f;
     s.comp += (want - s.comp) * (want < s.comp ? 0.0021f : 0.00007f);
-    out[2 * i] += L * s.comp; out[2 * i + 1] += R * s.comp;
+    out[2 * i] += L * s.comp * vol; out[2 * i + 1] += R * s.comp * vol;
   }
 }
 

@@ -59,13 +59,14 @@ void AudioEngine::Impl::mix(float* out, int n) {
   }
   // ambience's level is used the original's way (how often things sound, how loud the wind), not again here
   float mute = muted.load(std::memory_order_relaxed) ? 0.f : 1.f;
-  float master = vMaster.load(std::memory_order_relaxed) * mute, catG[4] = {master * vSfx.load(std::memory_order_relaxed), master * vMobs.load(std::memory_order_relaxed), master, master * vSfx.load(std::memory_order_relaxed)};
+  float master = vMaster.load(std::memory_order_relaxed) * mute, sfxG = master * vSfx.load(std::memory_order_relaxed);
+  float catG[5] = {sfxG, master * vMobs.load(std::memory_order_relaxed), master, sfxG, master * vAmb.load(std::memory_order_relaxed)};
   static thread_local std::vector<float> dry, bus, alert; dry.assign((size_t)n * 2, 0.f); bus.assign((size_t)n * 2, 0.f); alert.assign((size_t)n * 2, 0.f);
   // buffers
   for (auto& v : voices) {
     if (!v.on) continue;
     const float* d = v.b->d.data(); const size_t L = v.b->d.size();
-    float gl = v.gL * catG[v.cat & 3], gr = v.gR * catG[v.cat & 3];
+    const float cg = catG[std::min<int>(v.cat, 4)], gl = v.gL * cg, gr = v.gR * cg;   // (read every block: a slider moved is heard at once)
     std::vector<float>& to = v.cat == CAT_ALERT ? alert : bus;   // (the alerts on their own: everything else ducks under them)
     for (int i = 0; i < n; i++) {
       if (v.wait > 0) { v.wait--; continue; }
@@ -283,7 +284,7 @@ void AudioEngine::shutdown() {
 
 void AudioEngine::setListener(vec3 pos, vec3 forward, vec3) { impl->lpos = pos; impl->lfwd = forward; }
 void AudioEngine::setVolumes(const Settings& s) {
-  impl->vMaster = s.volume; impl->vMobs = s.mobVol; impl->vMusic = s.music; impl->vAmb = s.ambience; impl->musicFreq = s.musicFreq;
+  impl->vMaster = s.volume; impl->vSfx = s.sfxVol; impl->vMobs = s.mobVol; impl->vMusic = s.music; impl->vAmb = s.ambience; impl->musicFreq = s.musicFreq;
 }
 void AudioEngine::setMuted(bool on) { if (impl) impl->muted.store(on, std::memory_order_relaxed); }
 void AudioEngine::setCategoryVolume(const std::string& cat, float v) {
@@ -302,7 +303,7 @@ bool AudioEngine::Impl::gapOk(const std::string& key, float gap) {
 
 int AudioEngine::Impl::start(const SoundRef& r, AudioCmd c, float pitchMul) {
   if (!r || !ok || !libReady) return 0;
-  if (vMaster.load() <= 0) return 0;
+  if (vMaster.load() <= 0 && !c.loop) return 0;   // (a held sound still starts: turned up, it's heard)
   int take = r.takes > 1 ? (int)(rnd() * r.takes) % r.takes : 0;
   // Sfx.sample: a take, a touch higher or lower each time, a touch louder or softer
   float pv = r.pv;
@@ -490,7 +491,7 @@ void AudioEngine::update(double dt) {
     auto& p = m.pending[i];
     if (p.t < -1e8) { m.pending.erase(m.pending.begin() + i); continue; }   // (stopped before it started)
     if (auto b = m.cached(p.key)) { b->lastStart = m.now; p.cmd.buf = b.get(); m.send(p.cmd); m.pending.erase(m.pending.begin() + i); continue; }
-    if (m.now - p.t > 0.3) { m.pending.erase(m.pending.begin() + i); continue; }
+    if (m.now - p.t > 0.3 && !p.cmd.loop) { m.pending.erase(m.pending.begin() + i); continue; }   // (a held sound waits for its take: it's still wanted)
     i++;
   }
   if (!m.libReady) return;

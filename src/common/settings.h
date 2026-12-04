@@ -17,6 +17,7 @@ struct Settings {
   std::string plantDetail = "near";   // off | near | all
   bool wavingPlants = true, autoJump = false;
   float volume = 0.6f, mobVol = 1, music = 0.5f, ambience = 0.7f;
+  float sfxVol = 1;              // Sound Effects: blocks, tools, the ship's and the screens' sounds (the engine's sfx category)
   bool captions = false;         // captions for the sounds around you (ui/captions.cpp; Options → Accessibility)
   int colorFilter = 0;           // colour-blind filter: 0 off, 1 protanopia, 2 deuteranopia, 3 tritanopia (render/colour_filter_layer.cpp)
   int musicFreq = 1;             // how often music plays: 0 rarely, 1 now and then, 2 often, 3 nearly always

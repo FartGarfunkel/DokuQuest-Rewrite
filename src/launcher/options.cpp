@@ -384,6 +384,7 @@ void drawOptions(Launcher& L) {
         if (k.range("Master Volume", &s.volume, 0, 1, 0.05f, s.volume > 0 ? pct(s.volume) : "Off", D.volume)) changed = true;
         if (k.range("Music", &s.music, 0, 1, 0.05f, s.music > 0 ? pct(s.music) : "Off", D.music, "Pieces of the place and the hour.")) changed = true;
         { int cur = clampv(s.musicFreq, 0, 3); if (k.cycle("Music Frequency", &cur, {"Rarely", "Now and Then", "Often", "Nearly Always"}, D.musicFreq, "How long the quiet lasts between pieces.", 120)) { s.musicFreq = cur; changed = true; } }
+        if (k.range("Sound Effects", &s.sfxVol, 0, 1, 0.05f, s.sfxVol > 0 ? pct(s.sfxVol) : "Off", D.sfxVol, "Blocks, tools, the ship and its screens, and the warnings.")) changed = true;
         if (k.range("World Sounds", &s.ambience, 0, 1, 0.05f, s.ambience > 0 ? pct(s.ambience) : "Off", D.ambience, "Wind, birds, crickets, rain, and the sounds of caves.")) changed = true;
         if (k.range("Entity Sounds", &s.mobVol, 0, 1, 0.05f, s.mobVol > 0 ? pct(s.mobVol) : "Off", D.mobVol, "Voices and footsteps of animals and monsters.")) changed = true;
       }

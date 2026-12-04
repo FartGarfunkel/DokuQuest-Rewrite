@@ -22,7 +22,9 @@ struct AudioBuffer {
   double lastStart = -1e9;     // game-clock time it was last started (eviction)
 };
 
-enum AudioCat : u8 { CAT_SFX = 0, CAT_MOBS = 1, CAT_AMB = 2, CAT_ALERT = 3 };   // (alerts: the sfx volume; the rest ducks under them)
+// (alerts: the sfx volume; the rest ducks under them. CAT_PLACE: a place's own sounds, the ship's chatter and creaks, a
+// station's announcements, a world's vents: the World Sounds slider, like the hum under them)
+enum AudioCat : u8 { CAT_SFX = 0, CAT_MOBS = 1, CAT_AMB = 2, CAT_ALERT = 3, CAT_PLACE = 4 };
 
 struct AudioCmd {
   enum T : u8 { Play, Stop, Note, Bus, Wind, Verb, MusicClear, Rain, Drone, Piece } t = Play;   // Piece: a stretch of a recorded piece onto the music bus (buf, at, a = gain, bus)

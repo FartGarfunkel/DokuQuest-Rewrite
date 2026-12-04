@@ -38,12 +38,13 @@ class ShipDirector {
 public:
   explicit ShipDirector(struct AudioEngine::Impl& e) : e(e) {}
   void update(double dt, const AudioScene& s);
+  // one of the place's own sounds (the computer's chatter, a creak, a station's call): on the World Sounds slider
+  void oneShot(const AudioScene& s, const char* name, vec3 at, float range, float vol, float pitch = 1);
 private:
   AudioEngine::Impl& e;
   ShipAlertCadence cad;
   double tChat = 6, tCreak = 10, tPuff = 3, tPlace = 8, tPlace2 = 20;
   void cue(const AudioScene& s, const ShipCue& c);
-  void oneShot(const AudioScene& s, const char* name, vec3 at, float range, float vol, float pitch = 1);
   float rnd();
 };
 

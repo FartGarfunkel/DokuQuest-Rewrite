@@ -69,7 +69,7 @@ void ShipDirector::oneShot(const AudioScene& s, const char* name, vec3 at, float
   AudioCmd c;
   if (!e.place(at, range, vol, c)) return;
   if (!e.gapOk(name, r.gap)) return;
-  c.cat = CAT_AMB;
+  c.cat = CAT_PLACE;
   e.start(r, c, pitch);
 }
 
@@ -111,7 +111,7 @@ void ShipDirector::update(double dtIn, const AudioScene& s) {
   if (s.ship.on) {
     const ShipAudio& sh = s.ship;
     if (!sh.inside) {   // out on the hull: the radio's chatter in your helmet now and then
-      if (tPlace <= 0) { tPlace = 25 + rnd() * 25; SoundRef r = e.lib.resolve("space_radio"); if (r) { AudioCmd c; c.gL = c.gR = 0.35f; c.cat = CAT_AMB; e.start(r, c, 1); } }
+      if (tPlace <= 0) { tPlace = 25 + rnd() * 25; SoundRef r = e.lib.resolve("space_radio"); if (r) { AudioCmd c; c.gL = c.gR = 0.35f; c.cat = CAT_PLACE; e.start(r, c, 1); } }
       return;
     }
     if (sh.power && tChat <= 0) { tChat = 8 + rnd() * 10; oneShot(s, "ship_computer_chatter", sh.computer + vec3(0.5f, 1.2f, 0.5f), 14, 0.7f, 0.9f + rnd() * 0.2f); }
@@ -137,7 +137,7 @@ void ShipDirector::update(double dtIn, const AudioScene& s) {
   if (s.body.empty()) return;
   const std::string kind = worldSoundKind(s.body);
   const float open = std::clamp(s.skyAtHead / 15.f, 0.f, 1.f);
-  if (kind == "airless") { if (tPlace <= 0) { tPlace = 30 + rnd() * 30; SoundRef r = e.lib.resolve("space_radio"); if (r) { AudioCmd c; c.gL = c.gR = 0.3f; c.cat = CAT_AMB; e.start(r, c, 1); } } return; }
+  if (kind == "airless") { if (tPlace <= 0) { tPlace = 30 + rnd() * 30; SoundRef r = e.lib.resolve("space_radio"); if (r) { AudioCmd c; c.gL = c.gR = 0.3f; c.cat = CAT_PLACE; e.start(r, c, 1); } } return; }
   if (open < 0.3f) return;   // (indoors: the place's own sounds stay out)
   if (kind == "stormy") {
     if (tPlace <= 0) { tPlace = 10 + rnd() * 15; oneShot(s, "world_creak", around(8, 24, -2), 36, 0.7f, 0.8f + rnd() * 0.3f); }
