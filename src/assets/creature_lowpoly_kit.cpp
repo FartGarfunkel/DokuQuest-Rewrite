@@ -339,5 +339,9 @@ void shapeRest(Build& B) {
   }
 }
 
+void finishKitCreature(Build& B) {
+  sm::shapeTrappings(B);
+  shapeRest(B);
+}
 
 } // namespace dq::lpc

@@ -60,7 +60,6 @@ struct Build::Impl {
   const std::vector<u8>& hidden;
   LowPolyCreature& out;
   std::vector<PartData> P;
-  bool kitPieces = false;   // (a kit creature's own "f_" pieces: kept from its plan's shaper, shaped after it by kind)
   Impl(const std::vector<CreaturePics>& p, const std::vector<u8>& h, LowPolyCreature& o) : pics(p), hidden(h), out(o) {}
 };
 
@@ -409,7 +408,6 @@ Build::~Build() = default;
 Part* Build::part(const std::string& name) {
   const int i = M.find(name);
   if (i < 0 || (i < (int)I->hidden.size() && I->hidden[i])) return nullptr;
-  if (!I->kitPieces && name.rfind("f_", 0) == 0) return nullptr;   // (not the plan shaper's to shape: lpc::shapeFeatures)
   PartData& D = I->P[i];
   if (!D.obj) D.obj = std::make_unique<Part>(*this, i);
   D.used = true;
@@ -527,7 +525,7 @@ bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pi
   if (sp->anyOfRig) { own = pics; lpc::importPictures(M, own); }
   lpc::Build B(M, sp->anyOfRig ? own : pics, hidden, out);
   sp->shape(B);
-  if (!M.lowPolyAs.empty()) { B.I->kitPieces = true; lpc::finishKitCreature(B); }   // (a kit creature: the parts the kit put on it that its plan's shaper doesn't know)
+  if (!M.lowPolyAs.empty()) lpc::finishKitCreature(B);   // (a kit creature: the parts the kit put on it that its plan's shaper doesn't know)
   finishParts(B, out);
   if (sp->babyHead > 0 && sp->babyLegs > 0) lpc::babyTransforms(M, sp->babyHead, sp->babyLegs, out.baby);
   else if (sp->baby) sp->baby(M, out.baby);   // (a rig of its own kind: the species' own proportions)
