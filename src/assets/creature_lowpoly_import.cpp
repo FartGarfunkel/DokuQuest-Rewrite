@@ -33,6 +33,27 @@ bool gridOf(const RigPart& p, Grid& g) {
     for (int z = std::max(0, z0); z < std::min(g.n.z, z0 + d); z++) for (int y = std::max(0, y0); y < std::min(g.n.y, y0 + h); y++)
       for (int x = std::max(0, x0); x < std::min(g.n.x, x0 + w); x++) g.c[((size_t)z * g.n.y + y) * g.n.x + x] = v;
   }
+  // the cubed model's boxes are painted shells (only their skin is voxels): what no air from outside reaches is their
+  // inside, filled, so a body is found as the one solid box it was built as (found as six thin plates, it was only
+  // bevelled at their edges and stayed a cube). The pictures read the outside, so they don't change.
+  {
+    const ivec3 n = g.n; const size_t N = g.c.size();
+    std::vector<u8> out(N, 0); std::vector<int> st;
+    auto id = [&](int x, int y, int z) { return ((size_t)z * n.y + y) * n.x + x; };
+    for (int z = 0; z < n.z; z++) for (int y = 0; y < n.y; y++) for (int x = 0; x < n.x; x++)
+      if ((x == 0 || y == 0 || z == 0 || x == n.x - 1 || y == n.y - 1 || z == n.z - 1) && !g.c[id(x, y, z)]) { out[id(x, y, z)] = 1; st.push_back((int)id(x, y, z)); }
+    while (!st.empty()) {
+      const int i = st.back(); st.pop_back();
+      const int x = i % n.x, y = (i / n.x) % n.y, z = i / (n.x * n.y);
+      const int nb[6][3] = {{x + 1, y, z}, {x - 1, y, z}, {x, y + 1, z}, {x, y - 1, z}, {x, y, z + 1}, {x, y, z - 1}};
+      for (auto& q : nb) {
+        if (q[0] < 0 || q[1] < 0 || q[2] < 0 || q[0] >= n.x || q[1] >= n.y || q[2] >= n.z) continue;
+        const size_t j = id(q[0], q[1], q[2]);
+        if (!out[j] && !g.c[j]) { out[j] = 1; st.push_back((int)j); }
+      }
+    }
+    for (size_t i = 0; i < N; i++) if (!g.c[i] && !out[i]) g.c[i] = voxRGBA(128, 128, 128);   // (inside: never seen)
+  }
   return true;
 }
 
@@ -159,8 +180,11 @@ void shapePartOf(Part& P, const Grid& g) {
       continue;
     }
     // chamfered and rounded: its long edges cut in a fair share of its width (less on a thin slab: a fin stays a fin)
-    const float bk = small || std::min({e.x, e.y, e.z}) < 3.f ? 0.16f : 0.34f;   // (a slab, a cloth, a fin: its edges barely cut)
-    L.bevU = std::min(1.1f, h[u] * (h[u] < 0.75f ? 0.12f : bk)); L.bevV = std::min(1.1f, h[v] * (h[v] < 0.75f ? 0.12f : bk)); L.round = 1;
+    // (rounded as the game's own low-poly animals are: the long edges cut a good half of the way in, so a body is a barrel
+    // and a leg a rounded post, as the pack's cow and wolf are; a slab, a cloth, a fin barely cut: a fin stays a fin)
+    const bool slab = std::min({e.x, e.y, e.z}) < 3.f;
+    const float bk = small ? 0.2f : slab ? 0.22f : 0.5f;
+    L.bevU = std::min(4.f, h[u] * (h[u] < 0.75f ? 0.12f : bk)); L.bevV = std::min(4.f, h[v] * (h[v] < 0.75f ? 0.12f : bk)); L.round = 1;
     L.ownBox = true; L.mn = lo; L.mx = hi; L.keepPicture = true;
     // (its ends whole, where it meets what it grows from: the cubed model's joints kept; a thick one's ends domed a little)
     const float endK = 1.f;
@@ -169,19 +193,21 @@ void shapePartOf(Part& P, const Grid& g) {
     const bool farHigh = std::fabs(hi[L.axis]) >= std::fabs(lo[L.axis]);
     const bool rootAtEnd = std::min(std::fabs(lo[L.axis]), std::fabs(hi[L.axis])) <= 0.25f * e[L.axis] || lo[L.axis] > 0 || hi[L.axis] < 0;
     if (bi == main && taper && rootAtEnd && e[L.axis] > 1.5f * std::max(e[u], e[v])) {
-      std::vector<Key> K = {{0, 1, 1}, {0.45f, 0.9f, 0.9f}, {1, 0.58f, 0.58f}};
+      std::vector<Key> K = {{0, 1, 1}, {0.45f, 0.86f, 0.86f}, {1, 0.45f, 0.45f}};
       if (!farHigh) K = sm::flipped(K);
       L.keys = K;
       L.dome[farHigh ? 1 : 0] = std::min(h[u], h[v]) * 0.25f;
     } else if (bi == main && limb && rootAtEnd && e[L.axis] > 1.6f * std::max(e[u], e[v])) {
-      std::vector<Key> K = {{0, 1, 1}, {0.15f, 1, 1}, {0.8f, 0.88f, 0.88f}, {1, 0.84f, 0.84f}};
+      std::vector<Key> K = {{0, 1, 1}, {0.15f, 1, 1}, {0.85f, 0.78f, 0.78f}, {1, 0.74f, 0.74f}};
       if (!farHigh) K = sm::flipped(K);
       L.keys = K;
       L.dome[0] = L.dome[1] = 0.12f;
     } else {
-      const float t0 = std::min(0.3f, 0.9f / std::max(1.f, e[L.axis]));
-      L.keys = {{0, endK, endK}, {t0, 1, 1}, {1 - t0, 1, 1}, {1, endK, endK}};
-      L.dome[0] = L.dome[1] = domed ? std::min(0.5f, std::min(h[u], h[v]) * 0.18f) : 0.f;
+      // (a body or a head: its ends drawn in a little, so it's a rounded barrel; domed over the ends)
+      const float t0 = std::min(0.3f, 1.6f / std::max(1.f, e[L.axis]));
+      const float endIn = domed ? 0.86f : endK;
+      L.keys = {{0, endIn, endIn}, {t0, 1, 1}, {1 - t0, 1, 1}, {1, endIn, endIn}};
+      L.dome[0] = L.dome[1] = domed ? std::min(1.2f, std::min(h[u], h[v]) * 0.3f) : 0.f;
     }
     P.loft(L);
   }
