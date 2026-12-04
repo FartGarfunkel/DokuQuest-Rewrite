@@ -35,6 +35,10 @@ struct ShipXform {
   glm::dvec3 dirToShip(glm::dvec3 d) const { return glm::transpose(R) * d; }
 };
 bool shipOuterXform(Level& lv, ShipXform& out, const ShipPose* pose = nullptr);
+// the ship hanging over a round world (parked in orbit at the start, or left in space near it, under 4,000 up): where it
+// is in that world's own terms, as if flying in its air. render/hull_layer.cpp draws it there and someone flying up
+// (creative) can reach it and come aboard by touching its hull (sim/ship.cpp shipBoardFromOutside)
+bool shipParkedOverXform(Level& lv, ShipXform& out, const ShipPose* pose = nullptr);
 // coming down in space over a world with land (the last few thousand blocks): its realm and the land spot under the ship, as
 // the hand-over into its air will put her (render/ship_outside_layer.cpp streams and meshes it ahead, so the land is in)
 bool shipLandBelow(Level& lv, int& realm, glm::dvec3& at, const ShipPose* pose = nullptr);

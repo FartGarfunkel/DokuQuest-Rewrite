@@ -107,7 +107,7 @@ public:
     glm::dmat3 T; glm::dvec3 off; const CubeSphere* S = nullptr;
     int realm = -1;
     if (!s.level) return;
-    bool fromShip = shipRoundPlanetFrame(*s.level, nowSeconds(), T, off, S, &realm) && S;
+    bool fromShip = f.cam.realm != REALM_MAIN && shipRoundPlanetFrame(*s.level, nowSeconds(), T, off, S, &realm) && S;
     if (!fromShip) {   // (high over a round planet, anyway you got there: its whole globe under you, past the land drawn)
       if (!s.player || f.cam.realm != REALM_MAIN) return;
       const CubeSphere& HS = s.level->world(REALM_MAIN).sphere;

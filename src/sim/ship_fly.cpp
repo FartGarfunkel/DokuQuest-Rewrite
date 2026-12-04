@@ -756,6 +756,31 @@ bool shipOuterXform(Level& lv, ShipXform& out, const ShipPose* pose) {
   return true;
 }
 
+bool shipParkedOverXform(Level& lv, ShipXform& out, const ShipPose* pose) {
+  out = ShipXform();
+  if (!shipWorld(lv) || shipInTransit(lv)) return false;
+  ShipPose s = pose ? *pose : shipPoseOf(lv);
+  if (s.body.empty()) return false;
+  const int realm = realmOfBody(s.body);
+  if (realm < 0 || realm == REALM_SHIP) return false;
+  const CubeSphere* S = roundOf(lv, realm);
+  if (!S) return false;
+  const dmat3 LF = landToFlight(lv.info, s.body);
+  if (s.mode == FlyMode::Orbit) {   // (where shipRoundPlanetFrame parks her: the bridge's view and the hull seen from below agree)
+    s.p = LF * (glm::normalize(dvec3(-0.104, 0.966, -0.19)) * (shipFlightNums().edge.park * bodyRadiusBlocks(lv, s.body)));
+    s.q = dquat(1, 0, 0, 0); s.v = vec3(0); s.mode = FlyMode::Space; s.phase = FlyPhase::Space;
+  }
+  if (s.mode != FlyMode::Space || s.phase == FlyPhase::Pulse || s.phase == FlyPhase::Docking || s.phase == FlyPhase::Undocking) return false;
+  poseTurned(s, glm::transpose(LF));   // (the system's still frame -> over the land as it turns now)
+  const double alt = glm::length(s.p) - S->radius;
+  if (alt < 0 || alt > 4000) return false;
+  spaceToAirRound(shipFlightNums(), s, *S, realm, bandBase());
+  s.p.y = (double)(bandBase() + SEA_LEVEL) + alt;   // (its real height over the sea, not the air's entry height)
+  out.on = true; out.realm = realm; out.p = s.p; out.R = s.turn();
+  out.anchor = shipFootprint(lv).anchor;
+  return true;
+}
+
 bool shipFlightSkyTurn(Level& lv, std::string& place, SkyTurn& out, const ShipPose* pose) {
   const ShipPose& s = pose ? *pose : shipPoseOf(lv);
   if (s.mode != FlyMode::Space) return false;

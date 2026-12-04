@@ -20,6 +20,7 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/ship_fly.h"
+#include "render/sky.h"
 #include "sim/felled.h"
 #include "sim/dyntree.h"
 #include "sim/worktable.h"
@@ -744,6 +745,25 @@ void runStep(App& a, const json& st1) {
       return;
     }
     result(false, "tpsite: no such site (the ship's power on yet?)");
+  } else if (op == "lookGlobe" && p) {   // lookGlobe{nth}: aim at the sky's nth biggest body globe drawn now (0 the biggest), logging them all
+    const SkyEnv& E = currentSkyEnv();
+    std::vector<const SkyGlobe*> G; for (const SkyGlobe& g : E.globes) if (!g.ground) G.push_back(&g);
+    std::sort(G.begin(), G.end(), [](const SkyGlobe* a, const SkyGlobe* b) { return a->angRadius > b->angRadius; });
+    DQ_LOG("test: sky sun %.2f %.2f %.2f day %.2f time %.0f", E.sunDir.x, E.sunDir.y, E.sunDir.z, E.day, s ? s->level->info.time : -1.0);
+    for (const SkyGlobe* g : G) DQ_LOG("test: globe %s dir %.2f %.2f %.2f r %.4f lit %.2f", g->look ? g->look->key.c_str() : "?", g->dir.x, g->dir.y, g->dir.z, g->angRadius, g->lit);
+    const size_t n = (size_t)st.value("nth", 0);
+    if (n < G.size()) { const vec3 d = G[n]->dir; p->yaw = std::atan2(-d.x, -d.z); p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); }
+    else result(false, "lookGlobe: no such globe in the sky");
+  } else if (op == "toMain" && p && s) {   // toMain: off the ship, down on the home world at its spawn
+    p->realm = REALM_MAIN; p->pos = s->level->info.spawn; p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0;
+  } else if (op == "nearParked" && p && s) {   // nearParked{dx,dy,dz}: that far off the parked ship's hull middle (world axes) in the world it hangs over
+    ShipXform X;
+    if (shipParkedOverXform(*s->level, X)) {
+      const ShipFootprint F = shipFootprint(*s->level);
+      const glm::dvec3 mid = X.toOuter(F.anchor + glm::dvec3((F.lo + F.hi) * 0.5f));
+      p->realm = X.realm; p->pos = vec3(mid + glm::dvec3(st.value("dx", 0.0), st.value("dy", 0.0), st.value("dz", 0.0))); p->vel = vec3(0);
+      DQ_LOG("test: parked ship's middle %.1f %.1f %.1f (realm %d); you at %.1f %.1f %.1f", mid.x, mid.y, mid.z, X.realm, p->pos.x, p->pos.y, p->pos.z);
+    } else result(false, "nearParked: the ship isn't hanging over a round world");
   } else if (op == "tpship" && p && s) {   // aboard your ship, by its pad
     const ShipLayout& L = shipLayout(shipDesignOf(*s->level));
     p->realm = REALM_SHIP; p->pos = L.stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); p->vel = vec3(0); p->hasFallStart = false;

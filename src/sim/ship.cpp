@@ -786,11 +786,40 @@ struct ShipSystem : LevelSystem {
       lv.fx->particles("crit", vec3(sp.x + 0.5f, b + sp.y + 0.5f, sp.z + 0.5f), 4);
     }
   }
+  // flown up to her where she hangs over a round world (creative flight, sim/ship_fly.h shipParkedOverXform): touching
+  // her hull takes you in through the airlock to the pad, as the teleporter would, with no beam (the way down: her helm, or
+  // the teleporter as ever)
+  void boardFromOutside(Level& lv) {
+    ShipXform X;
+    bool have = false, tried = false;
+    for (auto& e : lv.entities()) {
+      if (!e || e->removed || !e->isPlayer()) continue;
+      Player& p = *static_cast<Player*>(e.get());
+      if (p.dead || p.riding || p.realm == REALM_SHIP || p.ghost) continue;
+      if (!tried) { tried = true; have = shipParkedOverXform(lv, X); }
+      if (!have || X.realm != p.realm) return;
+      const ShipFootprint F = shipFootprint(lv);
+      const glm::dvec3 q = X.toShip(glm::dvec3(p.pos) + glm::dvec3(0, 0.9, 0)) - F.anchor;
+      constexpr double M = 1.5;   // (a hand's reach off the hull)
+      if (q.x < F.lo.x - M || q.x > F.hi.x + M || q.y < F.lo.y - M || q.y > F.hi.y + M || q.z < F.lo.z - M || q.z > F.hi.z + M) continue;
+      const json spot = {{"x", p.pos.x}, {"y", p.pos.y}, {"z", p.pos.z}};
+      if (!p.data.contains("ship") || !p.data["ship"].is_object()) p.data["ship"] = json::object();
+      if (p.realm == REALM_MAIN) p.data["ship"]["down"] = spot; else p.data["ship"]["downs"][std::to_string(p.realm)] = spot;
+      loadShip(lv);
+      p.data["ship"]["arriving"] = true;
+      lv.world(REALM_SHIP);
+      p.realm = REALM_SHIP; p.pos = padStand(lv); p.prevPos = p.pos; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; p.yaw = 0;
+      sfxUi(lv, p, "ship_airlock_open");
+      lv.fx->message(p.id, "Aboard through the airlock. Her helm flies you back down; the teleporter beams you down.", "rare");
+      DQ_LOG("ship: %s came aboard from outside (over realm %d at %.0f %.0f %.0f)", p.name.c_str(), X.realm, spot["x"].get<double>(), spot["y"].get<double>(), spot["z"].get<double>());
+    }
+  }
   void tick(Level& lv, double dt) override {
     if (lv.isRemote() || !shipWorld(lv)) return;
     if ((siteT -= dt) <= 0) { siteT = 0.5; sites(lv); }
     if ((sparkT -= dt) <= 0) { sparkT = 0.7; sparks(lv); }
     tripTick(lv, dt);
+    boardFromOutside(lv);
     shipMindTick(lv, dt);
     commissionTick(lv);
     if (!lv.info.data.value("ship", json::object()).value("lightsKit", false) && shipLoaded(lv)) upgradeLights(lv);

@@ -356,9 +356,22 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       // one side of the world and night on the other; here, the sun as it stands over this spot
       const CubeSphere& PS = lv.world(REALM_MAIN).sphere;
       vec3 roundSun(0);
+      SystemSkyView RV;   // (a round home world: the system's sky turned to the spot you stand on)
       if (PS.chunks > 0 && realm == REALM_MAIN) {
-        const glm::dvec3 sunSpace = glm::normalize(glm::dvec3(std::cos(ang), 0.35, std::sin(ang)));
-        roundSun = vec3(glm::normalize(glm::inverse(PS.frameAt(g_cam)) * sunSpace));
+        // the system model (sim/system_model.h) gives the sky over the landing ground, whose axes are the planet's own space
+        // (x east, y up through it, z south: sim/ship_flight.h airToSpaceRound): its sun, its planets and moons where their
+        // orbits have them now, the stars turning with the planet's day. Here they're turned to the ground under you, so
+        // it's day on one side of the planet and night on the other, and the moon rises and sets as you walk round
+        RV = systemSkyView(lv.info, "home", false);
+        const glm::dvec3 flat(g_cam.x, (double)PS.datumY, g_cam.z);
+        const glm::dvec3 u = glm::normalize(PS.spaceOf(flat)), j0 = PS.frameAt(flat)[0];
+        const glm::dvec3 ea = glm::normalize(j0 - u * glm::dot(j0, u)), so = glm::cross(ea, u);
+        const glm::mat3 L = glm::mat3(glm::transpose(glm::dmat3(ea, u, so)));   // (the planet's space -> the sky here)
+        auto T = [&](vec3 d) { return glm::normalize(L * d); };
+        RV.sunDir = T(RV.sunDir); RV.systemUp = T(RV.systemUp); RV.herePole = T(RV.herePole); RV.eclToSky = L * RV.eclToSky;
+        for (SkyBody& b : RV.bodies) { b.dir = T(b.dir); b.light = T(b.light); b.pole = T(b.pole); }
+        for (SunSight& o : RV.otherSuns) o.dir = T(o.dir);
+        roundSun = RV.sunDir;
         sh = roundSun.y; real = false;
       }
       if (real) { sv = homeSkyView(lv); sh = homeSunHeight(lv); }
@@ -393,6 +406,14 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
         e.starRot = sv.starRot;
         e.bodyDay = dayF; e.bodyThick = 0.32f; e.bodyHaze = e.horizon;
         e.backK = 0.2f * e.stars;   // (the galaxy's band and the nebulae faint over a clear night)
+      }
+      if (roundSun != vec3(0) && RV.sys) {   // (the round world: every other body of the system a real globe, home's moon too)
+        e.realSky = true; e.moonSize = 0; e.moonDir = vec3(0, -1, 0);
+        const float st = e.stars, bk = e.backK;
+        fillBodies(e, RV, false);
+        e.sunDir = roundSun; e.sunDisc = RV.sunAngRadius;
+        e.bodyDay = dayF; e.bodyThick = 0.32f; e.bodyHaze = e.horizon;
+        e.stars = st; e.backK = std::max(bk, 0.2f * e.stars);
       }
       if (realm == REALM_MAIN && riftStability(lv) < 15) {   // riftarc.js: the Overworld's sky going wrong near the end
         e.zenith = mixc(e.zenith, rgb(0x3a0a5a), 0.35f); e.horizon = mixc(e.horizon, rgb(0x8a2aa0), 0.35f); e.fog = mixc(e.fog, rgb(0x4a1a5a), 0.35f);

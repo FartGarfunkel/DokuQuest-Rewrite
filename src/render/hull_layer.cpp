@@ -62,7 +62,7 @@ public:
     const ShipPose pose = shipPoseDrawn(*s.level, nowSeconds());
     ShipXform X;
     const int realm = f.cam.realm;
-    const bool aboard = realm == REALM_SHIP, outside = !aboard && shipOuterXform(*s.level, X, &pose) && X.realm == realm;
+    const bool aboard = realm == REALM_SHIP, outside = !aboard && (shipOuterXform(*s.level, X, &pose) || shipParkedOverXform(*s.level, X, &pose)) && X.realm == realm;
     if (!aboard && !outside) { if (f.portalDepth == 0) model = nullptr; return; }
     if (frameNo++ % 60 == 0 || design.empty()) {   // (the rule shipAssembly shows another assembly's outside: a showcase of parts on the test pad)
       design = shipDesignOf(*s.level);
