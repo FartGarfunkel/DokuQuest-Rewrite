@@ -327,8 +327,21 @@ void clientPlayerCamera(GameSession& s, Camera& cam, double dtd) {
     if (orbit != 0) L = lookVector(p.yaw + orbit, p.pitch);
     const float far = set.extra.is_object() ? std::clamp(set.extra.value("camDist", 4.f), 0.8f, 4.f) : 4.f;   // (playtests: a closer look)
     if (set.extra.is_object()) h.y -= std::clamp(set.extra.value("camLower", 0.f), 0.f, 1.5f);   // (playtests: swung round a point lower on the body)
-    RayHit hit = raycastBlocks(w, h, L * d, far + 0.2f);
-    float want = std::max(0.6f, (hit.hit ? hit.dist : far) - 0.25f);
+    // the camera has a size: the middle ray and four spread round it (a quarter block apart at the far end), so it can't
+    // slip out between two blocks that meet at a corner; and it comes in as near as the wall is (it was held 0.6 out: a
+    // wall nearer than that, or a corner slipped past, put the camera inside the ship's wall, the next room showing)
+    const vec3 dir = L * d;
+    vec3 u = glm::cross(dir, vec3(0, 1, 0));
+    u = glm::length(u) > 1e-3f ? glm::normalize(u) : vec3(1, 0, 0);
+    const vec3 v = glm::cross(u, dir);
+    float want = far - 0.25f;
+    static const float OFF[5][2] = {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (const auto& o : OFF) {
+      const vec3 rd = glm::normalize(dir * far + (u * o[0] + v * o[1]) * 0.25f);
+      const RayHit hit = raycastBlocks(w, h, rd, far + 0.2f);
+      if (hit.hit) want = std::min(want, hit.dist * glm::dot(rd, dir) - 0.25f);
+    }
+    want = std::max(0.1f, want);
     if (!st.hasTp) { st.tpDist = want; st.hasTp = true; }
     st.tpDist = std::min(want, st.tpDist + (want - st.tpDist) * std::min(1.f, dt * 5));
     cam.pos = h + glm::dvec3(L * d * st.tpDist);

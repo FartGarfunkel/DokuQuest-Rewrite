@@ -106,7 +106,7 @@ static void bowDrawArms(CharAngles& A, const CharPose& pose, const CharModel& M,
   reachArm(sR, toBody(D), l1, l2, vec3(1, -0.25f, 0.6f), A.armR, A.foreR);
 }
 
-// an aimed tool in the right hand (a multitool, a gun), held up as a hand gun is aimed, the side-on space game's way: the
+// an aimed tool in the right hand (a multitool, a gun), held up as a hand gun is aimed: the
 // arm out along the aim and the fist up before the eye, a little right of it and under it, so the arm and the tool turn up
 // and down with wherever you aim (render/char_layer.cpp points the tool itself along the look from the fist:
 // core/multitool_hold.h). The fist is put about the neck along the whole look (CharPose::aimPitch, not the head's share),

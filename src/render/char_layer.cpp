@@ -647,11 +647,11 @@ void CharacterLayer::update(GameSession& s, double dt) {
     // the look eased (a remote player's comes in steps), a hit's flinch timed from the hit, a lead leg per jump
     // (the pitch is a bounded look, up or down, never an angle that wraps round: eased as one that wraps, a pitch out of
     // range for a moment (waking on the pad set 80) left this a whole turn off the look, and for the rest of the session
-    // the head was tipped far back and an aimed tool's arm held at its lowest)
+    // the head was tipped far back and an aimed tool's arm held at its lowest). Eased the same at any frame rate.
     {
       const float want = std::isfinite(p->pitch) ? clampf(p->pitch, -PI / 2, PI / 2) : 0.f;
       if (!(std::fabs(st.pitch) <= PI / 2)) st.pitch = want;
-      st.pitch += (want - st.pitch) * std::min(1.f, fdt * (p == s.player ? 30.f : 14.f));
+      st.pitch += (want - st.pitch) * (1.f - std::exp(-fdt * (p == s.player ? 30.f : 14.f)));
     }
     if (p->hurtTime > st.lastHurt + 0.01f) {
       st.hurtT = 0.0001f;

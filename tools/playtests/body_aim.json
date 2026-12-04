@@ -1,0 +1,123 @@
+{
+ "steps": [
+  {
+   "wait": 60,
+   "do": "rule",
+   "key": "shipDesign",
+   "value": "corvette"
+  },
+  {
+   "wait": 1,
+   "do": "rule",
+   "key": "shipStart",
+   "value": true
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "Space",
+   "hold": 3
+  },
+  {
+   "wait": 120,
+   "do": "select",
+   "slot": 1
+  },
+  {
+   "wait": 5,
+   "do": "expect",
+   "held": "multitool"
+  },
+  {
+   "do": "view",
+   "mode": 3
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "pitch": -45
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/body_aim/front_down.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "pitch": 0
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/body_aim/front_level.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "pitch": 45
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/body_aim/front_up.png"
+  },
+  {
+   "do": "view",
+   "mode": 2
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "pitch": -45
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/body_aim/behind_down.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "pitch": 0
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/body_aim/behind_level.png"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "pitch": 45
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/body_aim/behind_up.png"
+  },
+  {
+   "do": "view",
+   "mode": 3
+  },
+  {
+   "do": "look",
+   "yaw": 315,
+   "pitch": 0
+  },
+  {
+   "wait": 40,
+   "do": "shot",
+   "path": "build/tmp/body_aim/front_by_wall.png"
+  },
+  {
+   "do": "view",
+   "mode": 0
+  }
+ ]
+}
