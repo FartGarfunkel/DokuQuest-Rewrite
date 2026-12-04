@@ -1,6 +1,7 @@
 // sim/controller.cpp — port of game/local.js (LocalPlayer.update/interact/use/mining/breaking/tree
 // felling/breath/fire/falls/drop/pick block), fairplay.js (food over time), itemfix.js (eating for
 // effect, the off hand), blocks2.js (bow and arrows) and blockfx.js (cracks that mend).
+#include "sim/sphere_carry.h"
 #include "sim/gear_stats.h"
 #include "sim/tech.h"
 #include "sim/scanner.h"
@@ -270,6 +271,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   PlayerInput mi = floatInput(mo, in);   // (floating: sneak tapped twice or the Dampers key switch the pack's dampening)
   if (jumpFromBed) { if (in.jump) mi.jump = false; else jumpFromBed = false; }   // (getting up isn't a leap)
   MoveInfo mv = shipLiftRide(lv, p, mi, (float)dt) ? MoveInfo{} : p.move(w, mi, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
+  sphereCarry(w, p);   // (a round planet: walked past a face's edge, onto the next: sim/sphere_carry.h)
   visitorCrossing(lv, p, (float)dt);   // (a traveller's own ship landed in this world: sim/visitor_ships.h)
   shipCrossing(lv, p, (float)dt);   // (the ship landed: its ramp underfoot, its hull solid from outside, walking between it and the world: sim/ship_fly.h)
   packAfterMove(mo, (float)dt);   // (the pack's tank filling, its sounds and burn: sim/jetpack.h)

@@ -1,3 +1,4 @@
+#include "render/planet_bend.h"
 #include "render/world_renderer.h"
 #include "render/land_materials.h"
 #include "render/mesh_ctx.h"
@@ -37,14 +38,9 @@ void FrameCtx::apply(Shader& s) const {
   {   // a round planet: where the camera's block is on the sphere, and the sphere's frame there back to cells
     s.set("uPlanetOn", planet.chunks > 0 ? 1 : 0);
     if (planet.chunks > 0) {
-      const glm::dvec3 o = cam.origin;
-      const int L = FACE_STRIDE * 16, f = std::clamp((int)std::floor(o.x / L), 0, SPHERE_FACES - 1);
-      const double i = o.x - (double)f * L, j = o.z;
-      const glm::dvec3 C = planet.spherePoint(f, i, j, o.y);
-      const glm::dvec3 Ji = planet.spherePoint(f, i + 1, j, o.y) - C, Jy = planet.spherePoint(f, i, j, o.y + 1) - C, Jj = planet.spherePoint(f, i, j + 1, o.y) - C;
-      const glm::dmat3 J(Ji, Jy, Jj);
-      s.set("uRoundPlanet", vec4((float)planet.radius, (float)planet.datumY, (float)planet.side(), (float)L));
-      s.set("uCamBlock", vec3(o)); s.set("uCamSphere", vec3(C)); s.set("uPlanetInvJ", mat3(glm::inverse(J)));
+      const PlanetView V = planetView(*this);
+      s.set("uRoundPlanet", vec4((float)planet.radius, (float)planet.datumY, (float)planet.side(), (float)(FACE_STRIDE * 16)));
+      s.set("uCamBlock", vec3(cam.origin)); s.set("uCamSphere", vec3(V.C)); s.set("uPlanetInvJ", mat3(V.invJ));
     }
   }
   s.set("uAmbient", rgbAmbient(daylight));
@@ -614,17 +610,19 @@ void WorldRenderer::drawPass(const FrameCtx& f, int pass) {
     int band = f.dim;
     // cave culling: not through a portal's window (its own view), and not when switched off (DQ_NO_CAVE_CULL)
     static const bool noCull = std::getenv("DQ_NO_CAVE_CULL") != nullptr;
-    const bool cull = !clip && !noCull && band >= 0 && band < DIM_COUNT;
+    const bool round = f.planet.chunks > 0;   // (a round planet: sections where they're drawn on the sphere, render/planet_bend.h)
+    const bool cull = !clip && !noCull && band >= 0 && band < DIM_COUNT && !round;   // (the walk doesn't cross a face's seam yet)
     if (cull) caveWalk(f, band);
+    const PlanetView pv = round ? planetView(f) : PlanetView();
     for (auto& [k, m] : meshes) {
-      vec3 rel = vec3(glm::dvec3(m->origin) - f.cam.origin);
+      vec3 rel = round ? planetBendCPU(f, glm::dvec3(m->origin), &pv) : vec3(glm::dvec3(m->origin) - f.cam.origin);
       // the land next door: only near its edge. But the Overworld and the Underworld under it are one rock, its caves running
       // on into the other's: drawn as far as the view goes up or down (from a deep cave, the ceiling over 56 blocks up, in
       // the band over, was left out and the sky showed through it)
       const bool joined = k.dim != band && (isUnderworld(k.dim) || isUnderworld(band)) && std::abs(dimBase(k.dim) - dimBase(band)) <= 256;
       if (k.dim != band && band >= 0 && band < DIM_COUNT && std::abs(m->origin.y + 8 - (float)f.cam.pos.y) >= (joined ? 200.f : 56.f)) continue;
       if (cull && k.dim == band && !reached(k)) continue;   // shut away behind rock
-      if (!f.cam.frustum.box(rel, rel + vec3(16))) continue;
+      if (round ? !f.cam.frustum.sphere(rel + vec3(8), 15.f) : !f.cam.frustum.box(rel, rel + vec3(16))) continue;
       if (clip && glm::dot(vec3(clipPlane), rel + vec3(8)) + clipPlane.w < -14) continue;   // entirely behind the portal plane
       visible.push_back({glm::length(rel + vec3(8) - cf), m.get()});
     }

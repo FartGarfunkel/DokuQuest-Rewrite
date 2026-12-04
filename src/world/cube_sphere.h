@@ -9,11 +9,12 @@
 #pragma once
 #include "common/common.h"
 #include <glm/glm.hpp>
+#include <cmath>
 
 namespace dq {
 
 constexpr int SPHERE_FACES = 6;
-constexpr int FACE_STRIDE = 4096;            // chunks between faces in the chunk map (a face is at most this wide)
+constexpr int FACE_STRIDE = 512;             // chunks between faces in the chunk map (a face is at most this wide: the lanes kept small, so a float position stays fine-grained: 5 lanes ~ 41k blocks)
 
 struct CubeSphere {
   double radius = 2500;                      // the land's datum, blocks from the centre
@@ -50,6 +51,25 @@ struct CubeSphere {
   bool remapCell(int f, int i, int j, int& f2, int& i2, int& j2, int& turn) const;
   // the same for a world x, z (the face read from x): false when it's on its face
   bool remapXZ(int x, int z, int& x2, int& z2, int& turn) const;
+  // the face whose lane a world x is in (the far half of a lane past the face: the next face's negative side) and the
+  // cell across it (outside 0..side past an edge: the face's own grid carried on round the sphere)
+  int laneFace(double x, double& i) const {
+    const double L = FACE_STRIDE * 16.0;
+    int f = (int)std::floor(x / L); i = x - f * L;
+    if (i >= side() + (L - side()) * 0.5) { f++; i -= L; }
+    if (f < 0) { f = 0; i = x; }
+    if (f >= SPHERE_FACES) { f = SPHERE_FACES - 1; i = x - f * L; }
+    return f;
+  }
+  // a world point's flat (face-lane) coordinates to space, and how a step in the flat cells there moves in space (columns:
+  // x, y, z cells)
+  glm::dvec3 spaceOf(const glm::dvec3& p) const { double i; const int f = laneFace(p.x, i); return spherePoint(f, i, p.z, p.y); }
+  glm::dmat3 frameAt(const glm::dvec3& p) const {
+    double i; const int f = laneFace(p.x, i); const glm::dvec3 C = spherePoint(f, i, p.z, p.y);
+    return glm::dmat3(spherePoint(f, i + 1, p.z, p.y) - C, spherePoint(f, i, p.z, p.y + 1) - C, spherePoint(f, i, p.z + 1, p.y) - C);
+  }
+  // a point in space to the world's flat coordinates on the face it lies on
+  glm::dvec3 flatOf(const glm::dvec3& P) const { int f; double i, j, y; placeOf(P, f, i, j, y); return glm::dvec3(faceX0(f) + i, y, j); }
   bool inFace(int x, int z) const { const int f = faceOfX(x); if (f < 0 || f >= SPHERE_FACES) return false; const int i = x - faceX0(f); return i >= 0 && i < side() && z >= 0 && z < side(); }
 };
 

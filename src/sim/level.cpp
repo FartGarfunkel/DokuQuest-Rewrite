@@ -1,4 +1,5 @@
 #include "gen/sphere_gen.h"
+#include "sim/sphere_carry.h"
 #include "sim/level.h"
 #include "sim/space_places.h"
 #include "gen/derelict_realm.h"
@@ -294,6 +295,7 @@ void Level::tick(double dt) {
     fxEntity = e;   // (its sounds and puffs are its realm's: fxRealmNow)
     if (prof) { const double t = nowSeconds(); e->tick(*this, dt); hitch("entity " + e->type, nowSeconds() - t); }
     else e->tick(*this, dt);
+    if (!e->removed) if (World* ew = worldIfOpen(e->realm)) sphereCarry(*ew, *e);   // (a round planet: past a face's edge, onto the next)
     fxEntity = nullptr;
   }
   ents.erase(std::remove_if(ents.begin(), ents.end(), [&](const std::unique_ptr<Entity>& e) {

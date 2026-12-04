@@ -1,6 +1,9 @@
 // tools/test/cube_sphere_test.cpp — the round planet's layout (world/cube_sphere.h): faces round trip, every edge crossed
 // lands at the same place on the sphere, corners, the turns across the seams, sizes from the seed.
 #include "world/cube_sphere.h"
+#include "sim/sphere_carry.h"
+#include "sim/entity.h"
+#include "sim/physics.h"
 #include <cstdio>
 #include <cmath>
 #include <string>
@@ -65,6 +68,29 @@ int main() {
   double mn = 1e9, mx = 0; for (unsigned long long s = 1; s < 500; s++) { const double r = planetRadiusFor(s * 7919, false); mn = std::min(mn, r); mx = std::max(mx, r); }
   check(mn >= 2000 && mx <= 4000 && mx - mn > 1500, "worlds 2-4 km from their seeds (" + std::to_string((int)mn) + "-" + std::to_string((int)mx) + ")");
   check(planetRadiusFor(42, true) < 2400, "a moon is smaller");
+  // walking round: something going straight (in its own cells) past every seam it meets comes back round to where it
+  // started, having gone the planet's circumference, on one great circle (sim/sphere_carry.h)
+  for (int dir = 0; dir < 2; dir++) {
+    const CubeSphere P = cubeSphereFor(400, 600);
+    Entity e; e.pos = vec3(CubeSphere::faceX0(4) + P.side() * 0.5f + 0.25f, 610.f, P.side() * 0.5f + 0.25f);
+    e.yaw = dir ? 0.f : 1.5707963f;   // (along -z, or along -x)
+    const glm::dvec3 start = P.spaceOf(glm::dvec3(e.pos)), axis = glm::normalize(glm::cross(start, P.spaceOf(glm::dvec3(e.pos) + glm::dvec3(lookVector(e.yaw, 0)))));
+    const double step = 0.2; double went = 0, offPlane = 0; int seams = 0; double nearest = 1e9;
+    const double round_ = 2 * 3.14159265358979 * (400 + 10);
+    while (went < round_ * 1.02) {
+      const vec3 fw = lookVector(e.yaw, 0);
+      const glm::dvec3 a = P.spaceOf(glm::dvec3(e.pos));
+      e.pos += fw * (float)step;
+      went += glm::length(P.spaceOf(glm::dvec3(e.pos)) - a);
+      if (sphereCarry(P, e)) seams++;
+      const glm::dvec3 here = P.spaceOf(glm::dvec3(e.pos));
+      offPlane = std::max(offPlane, std::fabs(glm::dot(here, axis)));
+      if (went > round_ * 0.9) nearest = std::min(nearest, glm::length(here - start));
+    }
+    check(seams == 4, std::string(dir ? "along z" : "along x") + ": round the planet over " + std::to_string(seams) + " seams");
+    check(nearest < 3, std::string(dir ? "along z" : "along x") + ": back where it started (" + std::to_string(nearest) + " blocks off)");
+    check(offPlane < 3, std::string(dir ? "along z" : "along x") + ": on one great circle (" + std::to_string(offPlane) + " blocks off it at most)");
+  }
   printf("\n%d passed, %d failed\n", pass, fail);
   return fail ? 1 : 0;
 }
