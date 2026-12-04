@@ -487,6 +487,7 @@ void DistantTerrain::update(Level& lv, World& w, const FrameCtx& f, ThreadPool& 
   // (Overworld <-> Skylands) made ready while you're in the bank, so it's there when you come out of it
   int d = f.land;   // (the deep world: under the land or up in its sky, the far land is the Overworld's)
   if (isUnderworld(f.dim)) d = DIM_NETHER;   // (the Underworld: under the land, no far land; as the roofed Nether)
+  if (f.planet.chunks > 0 && f.dim >= 0 && f.dim < DIM_COUNT && dimBase(f.dim) > dimBase(DIM_OVERWORLD)) d = DIM_OVERWORLD;   // (a round planet: high over it, its land)
   if (d != DIM_NETHER && cacheLoaded) genFar(w, d, f.cam.pos, pool);
   trimSummaries(f.cam.pos);
   for (auto& b : bands) b->active = false;

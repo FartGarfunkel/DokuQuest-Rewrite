@@ -472,6 +472,9 @@ void World::stream(const std::vector<StreamAnchor>& anchors, double budgetMs) {
     int d = dimOfY(clampv(y, 0, WORLD_H - 1));
     int pcx = ifloor(a.pos.x) >> 4, pcz = ifloor(a.pos.z) >> 4;
     std::vector<std::pair<int, int>> bands = {{d, a.radius}};
+    // (a round planet: high in the open air over it, its land under you stays (the land is drawn from the air: no band
+    // between); the air's own bands are empty)
+    if (sphere.chunks > 0 && d != DIM_OVERWORLD && dimBase(d) > dimBase(DIM_OVERWORLD)) bands = {{DIM_OVERWORLD, a.radius}};
     if (a.nearDims) {
       int ly = y - dimBase(d);
       if (ly > DIM_H - 64 && dimAbove(d) >= 0) bands.push_back({dimAbove(d), std::max(2, a.radius / 2)});

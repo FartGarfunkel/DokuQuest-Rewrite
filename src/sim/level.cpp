@@ -221,7 +221,7 @@ std::unique_ptr<Level> Level::create(const fs::path& savesDir, LevelInfo info, T
   info.folder = name;
   if (!info.layout) {   // the deep world (docs/WORLD_DEPTH.md) for the land's own kinds; the made-up ones keep the old column
     const std::string& t = info.worldType;
-    info.layout = info.genVersion >= 19 && (t.empty() || t == "default" || t == "large_biomes" || t == "amplified") ? 3 : 1;   // (3: no Skylands)
+    info.layout = info.genVersion >= 19 && (t.empty() || t == "default" || t == "round" || t == "large_biomes" || t == "amplified") ? 3 : 1;   // (3: no Skylands)
   }
   writeJson(savesDir / name / "level.json", info.toJson());
   return std::make_unique<Level>(info, savesDir / name, pool, events);

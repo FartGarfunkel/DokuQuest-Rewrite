@@ -324,6 +324,7 @@ bool WorldRenderer::wanted(const SectionKey& k) const {
   }
   int band = dimOfY(clampv((int)std::floor(camPos.y), 0, WORLD_H - 1));
   if (k.dim == band) return true;
+  if (w && w->sphere.chunks > 0 && k.dim == DIM_OVERWORLD && dimBase(band) > dimBase(DIM_OVERWORLD)) return true;   // (a round planet: its land seen from the air over it)
   float cy = (float)(dimBase(k.dim) + k.sy * 16 + 8);
   // (the Overworld and the Underworld under it are one rock: meshed as far up or down as they're drawn, drawPass)
   const bool joined = (isUnderworld(k.dim) || isUnderworld(band)) && std::abs(dimBase(k.dim) - dimBase(band)) <= 256;
@@ -626,7 +627,9 @@ void WorldRenderer::drawPass(const FrameCtx& f, int pass) {
       // on into the other's: drawn as far as the view goes up or down (from a deep cave, the ceiling over 56 blocks up, in
       // the band over, was left out and the sky showed through it)
       const bool joined = k.dim != band && (isUnderworld(k.dim) || isUnderworld(band)) && std::abs(dimBase(k.dim) - dimBase(band)) <= 256;
-      if (k.dim != band && band >= 0 && band < DIM_COUNT && std::abs(m->origin.y + 8 - (float)f.cam.pos.y) >= (joined ? 200.f : 56.f)) continue;
+      // (a round planet seen from the air over it: its land drawn whatever band the eye has risen into)
+      const bool fromAbove = round && k.dim == DIM_OVERWORLD && band >= 0 && band < DIM_COUNT && dimBase(band) > dimBase(DIM_OVERWORLD);
+      if (!fromAbove && k.dim != band && band >= 0 && band < DIM_COUNT && std::abs(m->origin.y + 8 - (float)f.cam.pos.y) >= (joined ? 200.f : 56.f)) continue;
       if (cull && k.dim == band && !reached(k)) continue;   // shut away behind rock
       if (round ? !f.cam.frustum.sphere(rel + vec3(8), 15.f) : !f.cam.frustum.box(rel, rel + vec3(16))) continue;
       if (clip && glm::dot(vec3(clipPlane), rel + vec3(8)) + clipPlane.w < -14) continue;   // entirely behind the portal plane

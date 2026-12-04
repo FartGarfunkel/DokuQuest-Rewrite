@@ -22,8 +22,12 @@
 namespace dq {
 
 CubeSphere roundPlanetLayout(u32 seed) {
-  if (const char* r = std::getenv("DQ_PLANET_RADIUS")) return cubeSphereFor(std::atof(r), dimBase(DIM_OVERWORLD) + SEA_LEVEL);   // (tests: a small one, its curve plain)
-  return cubeSphereFor(planetRadiusFor((unsigned long long)seed * 2654435761ull + 17, false), dimBase(DIM_OVERWORLD) + SEA_LEVEL);
+  const int datum = dimBase(DIM_OVERWORLD) + SEA_LEVEL;
+  double r = planetRadiusFor((unsigned long long)seed * 2654435761ull + 17, false);
+  if (const char* e = std::getenv("DQ_PLANET_RADIUS")) r = std::atof(e);   // (tests: a small one, its curve plain)
+  // (the column's floor, the End's core, must stay well out from the centre: a face's cells there no smaller than a fifth)
+  r = std::max(r, datum * 1.25);
+  return cubeSphereFor(r, datum);
 }
 
 namespace {
