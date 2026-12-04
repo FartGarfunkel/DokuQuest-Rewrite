@@ -59,7 +59,7 @@ bool suitModuleUse(UseCtx& u) {
       p.packFuel = S.tank;
       if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
       lv.fx->message(p.id, "The canister fills your pack's tank", "good");
-      lv.fx->sound("hiss", p.pos, 8, 0.5f, 1.3f);
+      lv.fx->sound("jet_refuel", p.pos, 8, 0.6f, 1.f);
       return true;
     }
   }
@@ -75,7 +75,7 @@ bool suitModuleUse(UseCtx& u) {
       p.suitTank = std::min(S.airMax, have + (float)held->num("airCanister", 60));
       if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
       lv.fx->message(p.id, "Air into your tank: " + std::to_string((int)p.suitTank) + " of " + std::to_string((int)S.airMax) + " seconds", "good");
-      lv.fx->sound("hiss", p.pos, 8, 0.5f, 1.6f);
+      lv.fx->sound("suit_air_refill", p.pos, 8, 0.6f, 1.f);
       return true;
     }
   }

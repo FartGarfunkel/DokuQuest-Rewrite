@@ -202,23 +202,23 @@ bool refinerUse(UseCtx& u) {
     if (n <= 0) { say(lv, p, "That hopper is full"); return true; }
     if (s.empty()) { s = h; s.n = n; } else s.n += n;
     if (!p.creative()) { h.n -= n; if (h.n <= 0) h.clear(); }
-    sfx(lv, "pop", at, 1.1f);
+    sfx(lv, "item_lay", at, 1.f);
   } else if (p.sneaking) {
     int back = 0;
     for (ItemStack& s : in) if (!s.empty()) { back += s.n; p.give(s); s.clear(); }
     if (!back) { say(lv, p, std::string("The ") + what + "'s hoppers are empty"); return true; }
     say(lv, p, "You take back what was in its hoppers");
-    sfx(lv, "pop", at, 0.9f);
+    sfx(lv, "item_take", at, 0.9f);
   } else if (!out.empty()) {
     const std::string nm = nameOf(out.id); const int n = out.n;
     p.give(out); out.clear();
     say(lv, p, "You take " + std::to_string(n) + " " + nm + " off the tray", "good");
-    sfx(lv, "pop", at, 1.3f);
+    sfx(lv, "item_take", at, 1.f);
   } else {
     int last = -1; for (int i = 0; i < H; i++) if (!in[(size_t)i].empty()) last = i;
     if (last < 0) { say(lv, p, H == 1 ? "Put a material into the field refiner's hopper (use it with the material in hand)" : "Put materials into the refinery's three hoppers (use it with them in hand): what they hold together picks what it makes"); return true; }
     p.give(in[(size_t)last]); in[(size_t)last].clear();
-    sfx(lv, "pop", at, 0.9f);
+    sfx(lv, "item_take", at, 0.9f);
   }
   setHoppers(r, in);
   if (out.empty()) r.erase("out"); else r["out"] = out.toJson();

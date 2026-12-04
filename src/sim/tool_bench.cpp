@@ -107,7 +107,7 @@ bool toolBenchUse(UseCtx& u) {
     setBench(w, at, h); h.clear();
     on = benchItem(w, at);
     say(lv, p, "Laid on the bench: " + slotsLine(on) + ". Use an upgrade on it to fit it; an empty hand takes it up again.");
-    sfx(lv, "click", at, 0.9f);
+    sfx(lv, "item_lay", at, 1.f);
     return true;
   }
   // an upgrade in hand
@@ -153,13 +153,13 @@ bool toolBenchUse(UseCtx& u) {
       setBench(w, at, on);
       p.give(techModuleStack(id));
       say(lv, p, "Taken out: " + techModuleName(rollTechModule(id)) + ". " + slotsLine(on));
-      sfx(lv, "click", at, 1.2f);
+      sfx(lv, "module_remove", at, 1.f);
       return true;
     }
     if (!on.empty()) {
       p.give(on); setBench(w, at, ItemStack());
       say(lv, p, "You take up the " + multitoolName(on));
-      sfx(lv, "pop", at, 1.1f);
+      sfx(lv, "item_take", at, 1.f);
       return true;
     }
     if (p.sneaking) {   // the last upgrade out of the ship (aboard) or the suit
@@ -169,7 +169,7 @@ bool toolBenchUse(UseCtx& u) {
           const std::string id = ids.back(); ids.pop_back(); shipRec(lv)["tech"] = ids;
           p.give(techModuleStack(id));
           say(lv, p, "Taken out of the ship: " + techModuleName(rollTechModule(id)));
-          sfx(lv, "click", at, 1.2f);
+          sfx(lv, "module_remove", at, 1.f);
           return true;
         }
       }
@@ -180,7 +180,7 @@ bool toolBenchUse(UseCtx& u) {
           mods.erase(mods.begin() + i); p.suit[1].tag["mods"] = mods;
           p.give(techModuleStack(id));
           say(lv, p, "Taken out of your suit: " + techModuleName(rollTechModule(id)));
-          sfx(lv, "click", at, 1.2f);
+          sfx(lv, "module_remove", at, 1.f);
           return true;
         }
       }

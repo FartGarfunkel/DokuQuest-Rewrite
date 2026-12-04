@@ -17,7 +17,9 @@ argument; nothing about where they live is kept here.
   python3 tools/port/sound_import.py size <sources>                       # what the listed pieces cost, and all the rest
 
 The tables below say which recording becomes which of our sounds: MUSIC_FOLDER / MUSIC_BANK (-> our piece name and the
-moments it plays in) and SFX (-> our sound name). SFX_LATER holds good matches nothing plays yet: move a line up to wire it.
+moments it plays in) and SFX (-> our sound name; an optional {'start', 'max'} in seconds cuts a long take, its end faded).
+ALIAS gives names the game plays the pack's own events (no new bytes). SFX_LATER holds good matches nothing plays yet: move a
+line up to wire it.
 
 Music is long, so its profiles are coarser than an effect's: the loudness every 256 samples (5.3 ms) instead of 128, the
 noise bands and partials every 1920 samples (40 ms; the menu theme every 960), at most 24 partials a frame, and the
@@ -119,30 +121,52 @@ SFX = [
     # the ship: ours were built to these recordings' measured numbers; now the recordings themselves, resynthesised
     ('a', 'objects/airlock_open.ogg', 'ship_airlock_open'), ('a', 'objects/airlock_close.ogg', 'ship_airlock_close'),
     ('a', 'objects/airlock_heavy_open.ogg', 'ship_hatch_open'), ('a', 'objects/airlock_heavy_close.ogg', 'ship_hatch_close'),
+    ('a', 'objects/metalslidingdoor_open.ogg', 'ship_door_open'), ('a', 'objects/metalslidingdoor_close.ogg', 'ship_door_close'),
     ('a', 'cinematics/teleporting_start.ogg', 'ship_beam_charge'),
     ('a', 'tools/teleport_up.ogg', 'ship_beam_out'), ('a', 'tools/teleport_down.ogg', 'ship_beam_in'),
+    ('a', 'interface/hyperspace_start.ogg', 'ship_jump', {'max': 6.0}), ('a', 'interface/hyperspace_end.ogg', 'ship_jump_out', {'max': 6.0}),
     ('a', 'interface/nav_select.ogg', 'ship_ui_blip'), ('a', 'interface/nav_select2.ogg', 'ship_ui_select'),
+    ('a', 'interface/ship_confirm1.ogg', 'ship_ui_confirm'), ('a', 'interface/ship_confirm2.ogg', 'ship_ui_confirm'),
     ('a', 'interface/ship_error1.ogg', 'ship_ui_deny'), ('a', 'interface/nav_insufficient_fuel.ogg', 'ship_no_fuel'),
     ('a', 'interface/nav_computer_on.ogg', 'ship_ui_open'), ('a', 'interface/nav_computer_off.ogg', 'ship_ui_close'),
     ('a', 'interface/keypad_press.ogg', 'ship_ui_type'),
     ('a', 'interface/aichatter1.ogg', 'ship_computer_chatter'), ('a', 'interface/aichatter2.ogg', 'ship_computer_chatter'),
     ('a', 'interface/ship_powerup.ogg', 'ship_power_up'), ('a', 'interface/thruster_off.ogg', 'ship_arrive'),
+    ('a', 'cinematics/ship_upgrade/ship_repair.ogg', 'ship_repair_done', {'max': 4.0}),
+    # the multitool (sim/multitool.cpp; the beam's start, hum and stop: client/tool_audio.cpp)
+    ('a', 'interface/actionbar_select.ogg', 'mt_mode'),
+    ('a', 'gun/reload/pistol_reload_clip1.ogg', 'mt_battery'), ('a', 'gun/reload/pistol_reload_clip2.ogg', 'mt_battery'),
+    ('a', 'interface/energy_out1.ogg', 'mt_empty'), ('a', 'projectiles/fire_out.ogg', 'mt_overheat'), ('a', 'interface/energy_full1.ogg', 'mt_cooled'),
+    ('a', 'gun/plasma_pistol1.ogg', 'mt_bolt'), ('a', 'gun/plasma_pistol2.ogg', 'mt_bolt'),
+    ('a', 'interface/scan.ogg', 'mt_scan'),
+    ('a', 'gun/mech_beamdrill_windup.ogg', 'mt_beam_start', {'max': 0.7}), ('a', 'gun/mech_beamdrill_loop.ogg', 'mt_beam_loop', {'max': 3.0, 'start': 1.0}),
+    ('a', 'gun/mech_beamdrill_winddown.ogg', 'mt_beam_stop', {'max': 1.0}),
+    # scanning, the tools, the benches and machines, the suit
+    ('a', 'interface/nav_scanning_single.ogg', 'scan_pulse'), ('a', 'interface/stationtransponder_valid1.ogg', 'scan_found'),
+    ('a', 'interface/clickon_error_single.ogg', 'scan_none'), ('a', 'objects/mechcrafting_weld.ogg', 'weld'),
+    ('a', 'interface/crafting_furnacetech.ogg', 'fab_start', {'max': 1.6}),
+    ('a', 'interface/inventory_pickup1.ogg', 'item_take'), ('a', 'interface/inventory_pickup2.ogg', 'item_take'),
+    ('a', 'interface/inventory_putdown1.ogg', 'item_lay'), ('a', 'interface/inventory_putdown2.ogg', 'item_lay'),
+    ('a', 'interface/item_holster.ogg', 'module_remove'),
+    ('a', 'interface/mech_energy_refill.ogg', 'jet_refuel'), ('a', 'objects/gasbooster_off.ogg', 'suit_air_refill'),
+    ('a', 'statuseffects/stimuse.ogg', 'hazard_recharge'),
+    # more the game played with nothing behind them
+    ('a', 'melee/swing_hammer.ogg', 'swing_heavy'), ('a', 'melee/swing_axe.ogg', 'swing_heavy'),
+    ('a', 'gun/paintgun1.ogg', 'dye_use'), ('a', 'interface/clickon_error.ogg', 'door_locked'),
+    ('a', 'projectiles/gustchime1.ogg', 'amethyst_chime', {'max': 2.0}),
     # the suit and its jets
     ('a', 'tech/tech_jetpack_thrust1.ogg', 'jet_burn'), ('a', 'tech/tech_jetpack_thrust2.ogg', 'jet_burn'),
     ('a', 'interface/drowning1.ogg', 'choke'), ('a', 'interface/drowning2.ogg', 'choke'),
 ]
+# Sounds the game asks for by a name of their own that the pack already has under another event: the same profiles, no bytes.
+# our name -> the pack events to borrow (the first the pack has)
+ALIAS = {'wool_place': ['wool.place'], 'wood_place': ['wood.place'], 'chain_place': ['chain.place', 'iron.place', 'stone.place'],
+         'ghast_moan': ['mob.ghast'], 'ghast_fireball': ['fx.ghast_shoot']}
 # Good matches for things the game doesn't make yet, or would make better with them: not built (move a line into SFX).
 SFX_LATER = [
-    # the ship: ours were built to the numbers of a door, a two-note confirm and a jump these don't match (its test holds them to it),
-    # and the jump's and the repair's recordings run 6 to 10 s, longer than the ship's sequence leaves room for
-    ('a', 'objects/bunkerslidingdoor_open.ogg', 'ship_door_open'), ('a', 'objects/bunkerslidingdoor_close.ogg', 'ship_door_close'),
-    ('a', 'interface/hyperspace_start.ogg', 'ship_jump'), ('a', 'interface/hyperspace_end.ogg', 'ship_jump_out'),
-    ('a', 'interface/ship_confirm1.ogg', 'ship_ui_confirm'), ('a', 'interface/ship_confirm2.ogg', 'ship_ui_confirm'),
-    ('a', 'cinematics/ship_upgrade/ship_repair.ogg', 'ship_repair_done'),
     ('a', 'objects/alarmbell_loop.ogg', 'ship_alarm_bell'), ('a', 'interface/hyperspace_loop.ogg', 'ship_jump_loop'),
     ('a', 'cinematics/teleporting_loop.ogg', 'ship_beam_loop'), ('a', 'objects/shipengine.ogg', 'ship_engine_loop'),
-    ('a', 'interface/scan.ogg', 'scanner_ping'), ('a', 'tools/area_scan1.ogg', 'scanner_sweep'),
-    ('a', 'tools/beamaxe.ogg', 'mining_beam'), ('a', 'tools/drill_hit.ogg', 'drill_hit'),
+    ('a', 'tools/area_scan1.ogg', 'scanner_sweep'), ('a', 'tools/drill_hit.ogg', 'drill_hit'), ('a', 'objects/mechcrafting_loop.ogg', 'fab_running'),
     ('a', 'blocks/footstep_metallic.ogg', 'metal.step'), ('a', 'blocks/footstep_lightmetal.ogg', 'metal.step'),
     ('a', 'blocks/footstep_girder.ogg', 'girder.step'), ('a', 'tech/tech_doublejump.ogg', 'double_jump'),
     ('a', 'environmental/moon_surface.ogg', 'amb_airless'), ('a', 'environmental/arctic_day.ogg', 'amb_frozen'),
@@ -400,14 +424,24 @@ def sfx_path(a, src, rel):
     root = a.sfx if src == 'a' else a.sounds
     return pathlib.Path(root) / rel if root else None
 
+def trim(x, opt):
+    """A take cut to the part that fits ('start', 'max' seconds), its end faded (a tenth of it, at most 0.4 s)."""
+    if opt.get('start'): x = x[int(opt['start'] * SR):]
+    if opt.get('max') and len(x) > opt['max'] * SR:
+        x = x[:int(opt['max'] * SR)].copy(); f = min(int(0.4 * SR), len(x) // 10)
+        x[-f:] *= np.linspace(1, 0, f) ** 2
+    return x
+
 def cmd_sfx(a):
     data = pathlib.Path(a.data)
     blob, index, events, take = bytearray(), {}, {}, {}
-    for src, rel, ours in SFX:
+    for e in SFX:
+        src, rel, ours = e[:3]; opt = e[3] if len(e) > 3 else {}
         p = sfx_path(a, src, rel)
         if not p or not p.exists(): print('not found:', src, rel, file=sys.stderr); continue
-        x = SA.decode(p)
+        x = trim(SA.decode(p), opt)
         if len(x) < 64: continue
+        x = x * min(1.0, 0.7 / max(float(np.abs(x).max()), 1e-6))   # (headroom: a take mastered to full scale would soft-clip when resynthesised)
         b = SA.encode(SA.analyze(x))
         take[ours] = take.get(ours, 0) + 1
         key = 'more/%s_%d' % (ours, take[ours])
@@ -415,6 +449,11 @@ def cmd_sfx(a):
         y = SA.resynth(SA.decode_profile(b), seed=3)   # the take's volume: its resynthesis brought to the common peak
         vol = round(min(10.0, SFX_PEAK / max(float(np.abs(y).max()) if len(y) else 1.0, 1e-4)), 3)
         events.setdefault('fx.' + ours, []).append([key, 1.0, vol])
+    pack = json.loads((data / 'sounds.json').read_text()).get('events', {}) if (data / 'sounds.json').exists() else {}
+    for ours, evs in ALIAS.items():
+        got = next((pack[e] for e in evs if e in pack), None)
+        if got: events['fx.' + ours] = got
+        else: print('no pack event for', ours, file=sys.stderr)
     z = zlib.compress(bytes(blob), 9)
     (data / 'sounds_more.bin').write_bytes(z)
     meta = {'about': 'Synthesis profiles of more recorded effects (tools/port/sound_import.py sfx). No audio: levels, bands and partials only.',
@@ -425,10 +464,11 @@ def cmd_sfx(a):
 
 def cmd_eval_sfx(a, names):
     rows = []
-    for src, rel, ours in SFX:
+    for e in SFX:
+        src, rel, ours = e[:3]
         p = sfx_path(a, src, rel)
         if (names and ours not in names) or not p or not p.exists(): continue
-        x = SA.decode(p)
+        x = trim(SA.decode(p), e[3] if len(e) > 3 else {})
         y = SA.resynth(SA.decode_profile(SA.encode(SA.analyze(x))), seed=7); d, c = SA.distance(x, y)
         dn = SA.distance(x, SA.match_fine(np.random.default_rng(3).standard_normal(len(x)), SA.loudness(x, SA.FINE), SA.FINE))[0]
         rows.append((d, c, dn)); print('%-22s dist %5.2f dB  env r %.3f  (noise-with-envelope %5.2f)' % (ours, d, c, dn), flush=True)

@@ -9,9 +9,11 @@ and keep the whole mix without a sound card).
 
 Since 2026-12-03 some of the one-shots are the sandbox reference's own recordings, resynthesised from profiles like the pack's
 (`tools/port/sound_import.py sfx`, data/sounds_more.*: the airlock and hatch, the teleporter's charge, beam out and in, the
-nav blips, deny, no fuel, the screens opening and closing, typing, the computer's chatter, the power-up, arriving). Their pack
-events win over the synth here, which stays as the fallback; the door, the two-note confirm, the jump and the repair keep
-ours (the table's SFX_LATER says why).
+nav blips, deny, no fuel, the screens opening and closing, typing, the computer's chatter, the power-up, arriving, the
+sliding door, the confirm, the jump and the drop out of it (cut to 6 s, faded) and the repair's fanfare (cut to 4 s)). Their
+pack events win over the synth here, which stays as the fallback. The multitool's sounds come from the same table
+(mt_*: the beam's spin-up, its hum looped seamlessly by AudioEngine::playLoop while it burns, client/tool_audio.cpp, and its
+wind-down).
 
 ## How the references were studied
 

@@ -114,7 +114,7 @@ bool planetToolUse(UseCtx& u) {
     int n = 0;
     for (auto& [name, f] : near) { if (n++ >= 4) break; lv.fx->message(p.id, name + ": " + std::to_string((int)std::lround(f.first)) + " blocks " + compassOf(f.second.x, f.second.z)); }
     if (near.empty()) lv.fx->message(p.id, "Nothing living within " + std::to_string((int)reach) + " blocks");
-    lv.fx->sound("levelup", p.pos, 8, 0.3f, 2.f);
+    lv.fx->sound("scan_found", p.pos, 8, 0.5f, 1.f);
     lv.fx->particles("end_mote", p.pos + vec3(0, 1.2f, 0), 12);
     return true;
   }

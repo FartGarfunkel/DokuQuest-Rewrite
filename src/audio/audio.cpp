@@ -36,7 +36,7 @@ void AudioEngine::Impl::startVoice(const AudioCmd& c) {
   }
   Voice& v = voices[slot];
   v = Voice();
-  v.on = true; v.handle = c.handle; v.b = c.buf; v.pos = 0; v.rate = std::clamp(c.rate, 0.25f, 4.f);
+  v.on = true; v.handle = c.handle; v.b = c.buf; v.pos = 0; v.rate = std::clamp(c.rate, 0.25f, 4.f); v.loop = c.loop;
   v.gL = c.gL; v.gR = c.gR; v.cat = c.cat; v.wait = (int)(c.delay * SR);
   if (c.lp > 0 && c.lp < 16000) { v.lpOn = true; v.lpL.setWA("lowpass", c.lp, 0.5); }
 }
@@ -70,7 +70,7 @@ void AudioEngine::Impl::mix(float* out, int n) {
     for (int i = 0; i < n; i++) {
       if (v.wait > 0) { v.wait--; continue; }
       size_t k = (size_t)v.pos;
-      if (k + 1 >= L) { v.on = false; break; }
+      if (k + 1 >= L) { if (v.loop && L > 2) { v.pos -= (double)(L - 1); k = (size_t)v.pos; } else { v.on = false; break; } }
       float fr = (float)(v.pos - k), s = d[k] + (d[k + 1] - d[k]) * fr;
       if (v.lpOn) s = v.lpL.run(s);
       if (v.fadeStep > 0) { v.fade -= v.fadeStep; if (v.fade <= 0) { v.on = false; break; } }
@@ -175,16 +175,21 @@ std::shared_ptr<AudioBuffer> AudioEngine::Impl::cached(const std::string& key) {
   auto it = cache.find(key);
   return it == cache.end() ? nullptr : it->second;
 }
-void AudioEngine::Impl::requestRender(const std::string& key, const SoundRef& r, int take, u32 seed) {
+void AudioEngine::Impl::requestRender(const std::string& key, const SoundRef& r, int take, u32 seed, bool loop) {
   {
     std::lock_guard<std::mutex> l(cmx);
     if (cache.count(key) || rendering.count(key)) return;
     rendering[key] = true;
   }
-  post([this, key, r, take, seed] {
+  post([this, key, r, take, seed, loop] {
     auto b = std::make_shared<AudioBuffer>();
     float p = 1, v = 1;
     b->d = lib.render(r, take, seed, &p, &v);
+    if (loop && b->d.size() > 64) {   // seamless: its tail folded over its head (equal power), then cut there
+      std::vector<float>& d = b->d; const size_t F = std::min(d.size() / 4, (size_t)(0.08 * SR)), L = d.size() - F;
+      for (size_t i = 0; i < F; i++) { const double u = (double)i / F; d[i] = (float)(d[i] * std::sin(u * 1.5707963) + d[L + i] * std::cos(u * 1.5707963)); }
+      d.resize(L);
+    }
     if (b->d.empty()) b->d.assign(2, 0.f);
     nRenders++;
     std::lock_guard<std::mutex> l(cmx);
@@ -310,11 +315,12 @@ int AudioEngine::Impl::start(const SoundRef& r, AudioCmd c, float pitchMul) {
   }
   c.gL *= g; c.gR *= g;
   c.cat = r.mob ? CAT_MOBS : r.alert ? CAT_ALERT : c.cat;
-  std::string key = cacheKey(r, take);
+  std::string key = cacheKey(r, take) + (c.loop ? "#loop" : "");
+  if (c.loop) loops[c.handle] = key;
   nPlays++;
   if (r.kind == SoundRef::Live) { heard.push_back(r.key); if (heard.size() > 512) heard.erase(heard.begin(), heard.begin() + 256); }
   if (auto b = cached(key)) { b->lastStart = now; c.buf = b.get(); send(c); return c.handle; }
-  requestRender(key, r, take, (u32)take);
+  requestRender(key, r, take, (u32)take, c.loop);
   pending.push_back({key, r, take, c, now});
   return c.handle;
 }
@@ -455,15 +461,34 @@ int AudioEngine::playSamples(const std::vector<float>& mono48k, float volume, fl
   return c.handle;
 }
 void AudioEngine::musicClear() { if (!impl) return; AudioCmd c; c.t = AudioCmd::MusicClear; c.bus = 0; impl->send(c); }
-void AudioEngine::stop(int handle) { AudioCmd c; c.t = AudioCmd::Stop; c.handle = handle; impl->send(c); }
+void AudioEngine::stop(int handle) {
+  impl->loops.erase(handle);
+  for (auto& p : impl->pending) if (p.cmd.handle == handle) p.t = -1e9;   // (not started yet: never)
+  AudioCmd c; c.t = AudioCmd::Stop; c.handle = handle; impl->send(c);
+}
+int AudioEngine::playLoop(const std::string& name, float volume) {
+  Impl& m = *impl;
+  if (!m.ok || !m.libReady) return 0;
+  SoundRef r = m.lib.resolve(name);
+  if (!r) return 0;
+  r.pv = 0;   // (a held sound keeps its pitch)
+  AudioCmd c; c.gL = c.gR = volume; c.loop = true;
+  return m.start(r, c, 1);
+}
 
 void AudioEngine::update(double dt) {
   Impl& m = *impl;
   if (!m.ok) return;
   m.now += dt;
+  // the held sounds: out of the world they all stop; while they play their buffers stay in the cache
+  if (!m.loops.empty()) {
+    if (!m.scene.inWorld) { std::vector<int> hs; for (auto& [h, k] : m.loops) hs.push_back(h); for (int h : hs) stop(h); }
+    else for (auto& [h, k] : m.loops) if (auto b = m.cached(k)) b->lastStart = m.now;
+  }
   // sounds that were waiting for their take to be rendered
   for (size_t i = 0; i < m.pending.size();) {
     auto& p = m.pending[i];
+    if (p.t < -1e8) { m.pending.erase(m.pending.begin() + i); continue; }   // (stopped before it started)
     if (auto b = m.cached(p.key)) { b->lastStart = m.now; p.cmd.buf = b.get(); m.send(p.cmd); m.pending.erase(m.pending.begin() + i); continue; }
     if (m.now - p.t > 0.3) { m.pending.erase(m.pending.begin() + i); continue; }
     i++;

@@ -71,7 +71,7 @@ bool scanWave(Level& lv, Player& p) {
     S.marks.push_back({e->pos + vec3(0, e->h, 0), mobName(e->type), "creature", dexKills(p, e->type) < 0, (int)e->id});
   }
   if (lv.fx) {
-    lv.fx->sound("click", p.pos, 16, 0.5f, 1.6f);
+    lv.fx->sound("scan_pulse", p.pos, 16, 0.6f, 1.f);
     const int ores = (int)best.size();
     lv.fx->message(p.id, "Scan: " + std::to_string(ores) + (ores == 1 ? " kind of ore, " : " kinds of ore, ") + std::to_string(std::min(creatures, 24)) +
                          (creatures == 1 ? " creature" : " creatures") + " (hold the scanner to look closer)");

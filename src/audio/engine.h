@@ -32,6 +32,7 @@ struct AudioCmd {
   float rate = 1, gL = 1, gR = 1, lp = 0, delay = 0;
   double at = 0;                 // Note: start time on the audio clock (seconds)
   float a = 0, b = 0, c = 0;     // Note: midi, dur, vel | Bus: target, ramp s | Wind: gain, freq | Verb: room, cave
+  bool loop = false;             // Play: round and round (a held sound: its buffer made seamless) until a Stop
 };
 
 // single producer (game thread), single consumer (audio thread)
@@ -63,7 +64,7 @@ struct AudioEngine::Impl {
 
   // ---- audio thread ----
   static constexpr int MAXV = 56;
-  struct Voice { bool on = false; int handle = 0; const AudioBuffer* b = nullptr; double pos = 0, rate = 1; float gL = 1, gR = 1, fade = 1, fadeStep = 0; int wait = 0; u8 cat = 0; bool lpOn = false; snd::Biquad lpL; };
+  struct Voice { bool loop = false; bool on = false; int handle = 0; const AudioBuffer* b = nullptr; double pos = 0, rate = 1; float gL = 1, gR = 1, fade = 1, fadeStep = 0; int wait = 0; u8 cat = 0; bool lpOn = false; snd::Biquad lpL; };
   Voice voices[MAXV];
   snd::Reverb room, cave;
   float roomG = 0, caveG = 0, roomT = 0, caveT = 0;
@@ -90,7 +91,8 @@ struct AudioEngine::Impl {
   std::atomic<int> nRenders{0}; int nPlays = 0;   // shown in the log at shutdown
   void post(std::function<void()> f);
   std::shared_ptr<AudioBuffer> cached(const std::string& key);
-  void requestRender(const std::string& key, const snd::SoundRef& r, int take, u32 seed);
+  void requestRender(const std::string& key, const snd::SoundRef& r, int take, u32 seed, bool loop = false);
+  std::unordered_map<int, std::string> loops;            // held sounds playing (handle -> cache key): kept fresh in the cache
 
   // ---- game thread ----
   double now = 0;                                         // game-side clock (seconds since init)
