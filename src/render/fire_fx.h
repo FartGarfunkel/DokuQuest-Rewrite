@@ -16,7 +16,7 @@ struct FireSpec {
   float radius = 0.2f;   // how wide the fire is
   float height = 0.5f;   // how tall its flames reach
   float rate = 30;       // tongues a second, up close
-  u8 kind = 1;           // 1 fire, 2 soul fire
+  u8 kind = 1;           // 1 fire, 2 soul fire, 3 a redstone torch's red
   float embers = 1, smoke = 0;   // how many of each, against the flames (0 none)
 };
 // a frame's fires begin: the eye they're seen from, the particle setting (0 off, 1 few, 2 all)

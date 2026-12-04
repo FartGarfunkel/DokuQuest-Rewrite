@@ -61,13 +61,26 @@ public:
 private:
   std::unordered_map<u64, glm::dvec3> last;
   void burn(ParticleSystem& P, Kind k, vec3 tip, vec3 was, float dt, bool fp) {
-    const char* fl = k == SOUL ? "soul_flame" : k == RED ? "redstone" : "flame";
+    const char* fl = k == SOUL ? "soul_flame" : "flame";
+    if (k == RED) {   // a redstone torch: its own red flame is the model's; now and then a speck of red dust, smaller when it's yours
+      const float sz = fp ? 0.4f : 1.f;
+      if (R() < dt * 2.f) {
+        Particle q; q.p = tip + vec3(R2() * 0.03f, 0.02f, R2() * 0.03f); q.v = vec3(R2() * 0.03f, 0.15f, R2() * 0.03f);
+        q.life = q.max = 0.5f; q.size = 0.02f * sz; q.tile = (u16)P.tile("redstone_spark"); q.light = 0xFF; P.add(q);
+      }
+      const vec3 d = tip - was; const float L = glm::length(d);
+      if (L > 0.04f && L < 4) for (int i = 0, n = std::min(6, (int)(L / 0.1f)); i < n; i++) {
+        Particle q; q.p = was + d * ((i + R()) / std::max(1, n)); q.v = vec3(R2() * 0.1f, 0.1f, R2() * 0.1f);
+        q.life = q.max = 0.3f + R() * 0.2f; q.size = 0.016f * sz; q.shrink = true; q.tile = (u16)P.tile("redstone_spark"); q.light = 0xFF; P.add(q);
+      }
+      return;
+    }
     const float sz = fp ? 0.3f : 1.f, up = fp ? 0.35f : 1.f;   // in first person the flame is right in front of you: smaller
     // the flame licking up
     // (a torch's own flame is its model's, the pack's animated flame, as on the wall: render/char_layer.cpp heldInHand. Only
     //  now and then a lick leaps off it)
-    if (R() < dt * (k == RED ? 3.f : fp ? 1.5f : 2.5f))
-      P.spawn(fl, tip + vec3(R2() * 0.03f, 0, R2() * 0.03f), 1, {{"vel", {R2() * 0.05f, (k == RED ? 0.2f : 0.55f + R() * 0.3f) * up, R2() * 0.05f}}, {"life", (0.22f + R() * 0.18f) * (fp ? 0.7f : 1.f)},
+    if (R() < dt * (fp ? 1.5f : 2.5f))
+      P.spawn(fl, tip + vec3(R2() * 0.03f, 0, R2() * 0.03f), 1, {{"vel", {R2() * 0.05f, (0.55f + R() * 0.3f) * up, R2() * 0.05f}}, {"life", (0.22f + R() * 0.18f) * (fp ? 0.7f : 1.f)},
                                                                  {"size", 0.05f * sz}, {"shrink", true}, {"glow", true}, {"grav", 0}});
     // a thread of smoke
     if (k == FIRE && !fp && R() < dt * 2.5f)   // (none in first person: it would be a cloud in your face)

@@ -357,8 +357,9 @@ void ParticleSystem::update(World* w, double dtd, double time) {
     if (p.flutter > 0) { float t = p.life * 2.4f + p.ph; p.p.x += std::sin(t) * p.flutter * dt; p.p.z += std::cos(t * 0.8f) * p.flutter * 0.7f * dt; }
     if (p.fire) {   // a tongue of flame: hot at its root, cooling as it rises; it wavers, stretches and thins to nothing
       const float a = 1.f - clampv(p.life / std::max(1e-4f, p.max), 0.f, 1.f);   // 0 new .. 1 gone
-      static const float HOT[2][3][3] = {{{255, 226, 110}, {255, 128, 24}, {176, 34, 8}}, {{170, 245, 255}, {50, 180, 255}, {20, 60, 190}}};
-      const auto& C = HOT[p.fire == 2 ? 1 : 0];
+      static const float HOT[3][3][3] = {{{255, 226, 110}, {255, 128, 24}, {176, 34, 8}}, {{170, 245, 255}, {50, 180, 255}, {20, 60, 190}},
+                                         {{255, 150, 130}, {235, 34, 22}, {120, 4, 2}}};
+      const auto& C = HOT[p.fire == 2 ? 1 : p.fire == 3 ? 2 : 0];
       const float u = a < 0.4f ? a / 0.4f : (a - 0.4f) / 0.6f; const int s0 = a < 0.4f ? 0 : 1;
       for (int c = 0; c < 3; c++) p.tint[c] = (u8)clampv(C[s0][c] + (C[s0 + 1][c] - C[s0][c]) * u, 0.f, 255.f);
       p.v.x += rs() * 2.4f * dt; p.v.z += rs() * 2.4f * dt;   // (wavering)

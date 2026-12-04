@@ -47,7 +47,7 @@ void fireEmit(const FireSpec& f, float dt) {
     q.life = q.max = (0.3f + R01() * 0.3f) * (0.75f + 0.5f * central) * std::sqrt(std::max(0.05f, f.height) / 0.6f);
     q.v = vec3(R2() * 0.12f, f.height / q.max * (0.75f + R01() * 0.4f) * (0.7f + 0.5f * central), R2() * 0.12f);
     q.size = q.size0 = std::max(0.012f, f.radius * (0.45f + R01() * 0.35f) * (0.7f + 0.4f * central)) * std::min(d > 48.f ? 3.2f : 1.6f, fill);
-    q.tile = white; q.light = 0xFF; q.glow = true; q.soft = true; q.fire = f.kind == 2 ? 2 : 1;   // (blended: flame by day)
+    q.tile = white; q.light = 0xFF; q.glow = true; q.soft = true; q.fire = f.kind == 2 || f.kind == 3 ? f.kind : 1;   // (blended: flame by day)
     q.alpha = 0.8f + 0.15f * central; q.grav = -f.height * 0.6f;   // (buoyant: it hurries upward as it goes)
     q.ph = R01() * 6.f;
     P.add(q);
@@ -57,7 +57,7 @@ void fireEmit(const FireSpec& f, float dt) {
     Particle q; q.p = f.base + vec3(0, f.height * 0.3f, 0); q.life = q.max = 0.22f + R01() * 0.1f;
     q.size = q.size0 = f.radius * 1.5f + 0.04f; q.vert = q.size * 1.4f;
     q.tile = white; q.light = 0xFF; q.glow = true; q.soft = true; q.add = true; q.alpha = 0.28f;
-    if (f.kind == 2) { q.tint[0] = 90; q.tint[1] = 200; q.tint[2] = 255; } else { q.tint[0] = 255; q.tint[1] = 150; q.tint[2] = 50; }
+    if (f.kind == 2) { q.tint[0] = 90; q.tint[1] = 200; q.tint[2] = 255; } else if (f.kind == 3) { q.tint[0] = 255; q.tint[1] = 40; q.tint[2] = 30; } else { q.tint[0] = 255; q.tint[1] = 150; q.tint[2] = 50; }
     P.add(q);
   }
   // embers: now and then a spark drifts up glowing, wandering, and goes out
@@ -66,7 +66,7 @@ void fireEmit(const FireSpec& f, float dt) {
     q.v = vec3(R2() * 0.25f, 0.6f + R01() * 0.9f, R2() * 0.25f); q.grav = -0.15f;
     q.life = q.max = 0.9f + R01() * 1.2f; q.size = q.size0 = 0.012f + R01() * 0.012f; q.shrink = true;
     q.tile = spark; q.light = 0xFF; q.glow = true; q.flutter = 0.35f; q.ph = R01() * 6.f;
-    if (f.kind == 2) { q.tint[0] = 140; q.tint[1] = 220; q.tint[2] = 255; }
+    if (f.kind == 2) { q.tint[0] = 140; q.tint[1] = 220; q.tint[2] = 255; } else if (f.kind == 3) { q.tint[0] = 255; q.tint[1] = 60; q.tint[2] = 40; }
     P.add(q);
   }
   // smoke off the tops of the flames

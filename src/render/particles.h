@@ -33,7 +33,7 @@ struct Particle {
   bool shrink = false, rise = false, pooled = false, flat = false, fell = false, glow = false;
   bool soft = false;            // smoke, breath, mist, poofs: see-through and blended, fading in and out (drawn after the rest)
   float alpha = 1;              // a soft particle's opacity at its thickest
-  u8 fire = 0;                  // a tongue of flame (render/fire_fx.h): 1 fire, 2 soul fire. Its colour runs from white-hot
+  u8 fire = 0;                  // a tongue of flame (render/fire_fx.h): 1 fire, 2 soul fire, 3 a redstone torch's red. Its colour runs from white-hot
                                 // through orange to red (soul: pale to deep blue) as it rises, it flickers, stretches and thins
   bool add = false;             // drawn adding its light (flames): bright where they overlap, after the soft ones
 };

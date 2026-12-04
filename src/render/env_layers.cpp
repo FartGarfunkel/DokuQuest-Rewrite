@@ -505,7 +505,9 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
         if (kind == EM_SAW) { g_saws.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
         if (kind == EM_GRIND) { g_grinds.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
         if (kind == EM_JUKE) { g_jukes.push_back(glm::ivec4((int)x, (int)y, (int)z, meta)); continue; }
-        if (kind == EM_TORCH || kind == EM_SOUL_TORCH) {
+        if (kind == EM_TORCH || kind == EM_SOUL_TORCH || kind == EM_RS_TORCH) {
+          // (a redstone torch: the torch's own flame, red, smaller and dimmer, a speck of red dust now and then)
+          const bool rsT = kind == EM_RS_TORCH;
           // the flame on its tip, burning all the time: it flickers between two shapes and breathes in size
           float tx = x + 0.5f, tz = z + 0.5f, ty = y + 10 / 16.f;
           if (meta >= 1 && meta <= 4) {
@@ -514,16 +516,23 @@ void WeatherFxLayer::emitters(GameSession& s, double dt, double step) {
             ty = y + 3.5f / 16 + L * std::cos(0.4f);
           }
           // up close, a small fire of its own on the tip (render/fire_fx.h); further off its picture of a flame stands in
+          if (rsT && step > 0 && rnd() <= step * 1.2f) {
+            Particle q; q.p = vec3(tx + (rnd() - 0.5f) * 0.08f, ty + 0.05f, tz + (rnd() - 0.5f) * 0.08f); q.v = vec3(0, 0.15f, 0);
+            q.life = q.max = 0.6f; q.size = 0.022f; q.tile = (u16)P.tile("redstone_spark"); q.light = 0xFF; P.add(q);
+          }
           if (P.level > 0 && fireDistance(placed(vec3(tx, ty, tz))) < FIRE_NEAR) {
-            fireEmit({placed(vec3(tx, ty - 0.035f, tz)), 0.032f, 0.15f, 28, (u8)(kind == EM_SOUL_TORCH ? 2 : 1), 0.25f, 0.f}, (float)dt);
-            if (step > 0 && rnd() <= step * 2.4f && rnd() < 0.85f) P.spawn("torch_smoke", placed(vec3(tx, ty + 0.1f, tz)), 1);
+            if (rsT) fireEmit({placed(vec3(tx, ty - 0.035f, tz)), 0.024f, 0.1f, 18, 3, 0.f, 0.f}, (float)dt);
+            else fireEmit({placed(vec3(tx, ty - 0.035f, tz)), 0.032f, 0.15f, 28, (u8)(kind == EM_SOUL_TORCH ? 2 : 1), 0.25f, 0.f}, (float)dt);
+            if (!rsT && step > 0 && rnd() <= step * 2.4f && rnd() < 0.85f) P.spawn("torch_smoke", placed(vec3(tx, ty + 0.1f, tz)), 1);
             continue;
           }
           float ph = t * 6 + e.h; int frame = (int)std::floor(ph + std::sin(ph * 1.9f) * 0.6f) & 1;
           Particle q; q.p = placed(vec3(tx + std::sin(t * 11 + e.h) * 0.006f, ty, tz + std::cos(t * 9 + e.h) * 0.006f));
           q.size = 0.072f + std::sin(t * 23 + e.h * 3) * 0.007f + std::sin(t * 37 + e.h) * 0.005f; q.p.y += q.size * 0.3f;
           q.tile = kind == EM_SOUL_TORCH ? tSoul : frame ? tFlB : tFlA; q.light = 0xFF; q.life = q.max = (float)dt * 1.5f + 1e-3f;
+          if (rsT) { q.size *= 0.7f; q.tint[0] = 255; q.tint[1] = 50; q.tint[2] = 40; }
           P.add(q);
+          if (rsT) continue;
           // now and then a spark flies up, and a wisp of smoke rises, grows and gathers under the ceiling
           if (step > 0 && rnd() <= step * 2.4f) {
             if (rnd() < 0.3f) P.spawn(kind == EM_SOUL_TORCH ? "soul_flame" : "ember", vec3(tx, ty, tz), 1);

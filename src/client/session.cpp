@@ -349,11 +349,15 @@ void GameSession::render() {
   { ProfScope ps("world.cutout"); worldRenderer.drawCutout(frame); }
   if (skyLast) { ProfScope ps("sky"); sky->draw(frame, true); }
   static const char* skipL = std::getenv("DQ_SKIP_LAYERS");   // (debugging: layers left undrawn, by name)
-  for (auto& l : layers) { if (skipL && std::strstr(skipL, l->name())) continue; ProfScope ps(l->name(), ".opaque"); l->drawOpaque(*this, frame); }
+  static const bool glChk = std::getenv("DQ_GL_CHECK") != nullptr;   // (debugging: the layer that left a GL error)
+  auto chk = [&](const char* what, const char* pass) { if (!glChk) return; const GLenum e = glGetError(); if (e) DQ_WARN("gl check: error 0x%x after %s%s", (unsigned)e, what, pass); };
+  chk("before layers", "");
+  for (auto& l : layers) { if (skipL && std::strstr(skipL, l->name())) continue; ProfScope ps(l->name(), ".opaque"); l->drawOpaque(*this, frame); chk(l->name(), ".opaque"); }
   { ProfScope ps("world.fxCopy"); worldFxAfterOpaque(*this, frame); }   // corner shading, then the scene copied for the water
   { ProfScope ps("world.translucent"); worldRenderer.drawTranslucent(frame); }
-  for (auto& l : layers) { ProfScope ps(l->name(), ".translucent"); l->drawTranslucent(*this, frame); }
-  for (auto& l : layers) { ProfScope ps(l->name(), ".overlay"); l->drawOverlay(*this, frame); }
+  chk("world", ".translucent");
+  for (auto& l : layers) { ProfScope ps(l->name(), ".translucent"); l->drawTranslucent(*this, frame); chk(l->name(), ".translucent"); }
+  for (auto& l : layers) { ProfScope ps(l->name(), ".overlay"); l->drawOverlay(*this, frame); chk(l->name(), ".overlay"); }
   worldFxEnd();
   glDisable(GL_DEPTH_TEST);
 }
