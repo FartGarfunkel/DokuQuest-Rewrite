@@ -270,6 +270,15 @@ const mat4& heldMat(const std::string& id) {
   return id == "fishing_rod" || id == "fishing_rod_cast" || id == "fishing_rod_tp" ? ROD : isHandheld(id) ? TOOL : ITEM;
 }
 float st0yaw(const CharPose& ps) { return ps.hasBodyYaw && !ps.fp ? ps.bodyYaw : ps.yaw; }
+// a gun (a tool of type "gun": the handcannon, the rocket launcher, sim/guns.cpp), or that or a multitool, in the main hand:
+// held up aimed (render/char_anim.cpp aimArm), pointed along the look
+static bool isAimedGun(const ItemDef* d) { return d && d->hasTool && d->tool.type == "gun"; }
+static bool heldAimedGun(Player& p) { return !p.held().empty() && isAimedGun(reg().item(p.held().id)); }
+static bool heldAimedTool(Player& p) {
+  if (p.held().empty()) return false;
+  const ItemDef* d = reg().item(p.held().id);
+  return d && (d->has("multitool") || isAimedGun(d));
+}
 // held compasses and clocks in the bodies being drawn: their live dial goes on after the voxel pass (null = nobody is collecting)
 struct Dial { std::string id; mat4 m; vec2 light; };
 // the open books held in the bodies being drawn, the picture of their pages (Player::bookPic) to go on after the voxel pass
@@ -336,6 +345,9 @@ void shieldInHand(const CharRig& R, int part, const std::string& id, float side,
 }
 // skins.js held(): an item in a fist (fore = the forearm's frame, model pixels about the elbow; side -1 = the left hand)
 static const void* g_maceKey = nullptr;   // (whose hands: a mace's chain swung for each holder: drawCharacter sets it)
+// an aimed thing in your own hand, from your own eyes, a little smaller (as the hand view held things: the fist, aimed up
+// before the eye, is nearer it than a hand gun is held, and the tool filled a third of the view)
+constexpr float AIM_FP_K = 0.8f;
 float g_mtLook[2] = {0, 0};   // (the holder's look, yaw and pitch: a multitool points where they look)
 void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, vec4 tint, bool glint = false, u32 rodOwner = 0, double now = 0, glm::dvec3 camPos = glm::dvec3(0), const std::string& modelKey = "", vec3* headOut = nullptr, const float* fpYaw = nullptr) {
   if (id == "fishing_rod") id = "fishing_rod_tp";
@@ -357,8 +369,19 @@ void heldInHand(const mat4& fore, std::string id, float side, VoxelLight light, 
     parseMultitoolModelKey(modelKey, sd, cl, mk);
     static float sc = MT_HOLD_SCALE; static bool sl = false;   // (DQ_DEV_MTSCALE: its size in the hand, for tuning)
     if (!sl) { sl = true; if (const char* v = std::getenv("DQ_DEV_MTSCALE")) sc = (float)std::atof(v); }
-    const mat4 g = multitoolHoldMatrix(vec3(hm[3]), g_mtLook[0], g_mtLook[1], sc);
+    const mat4 g = multitoolHoldMatrix(vec3(hm[3]), g_mtLook[0], g_mtLook[1], sc * (fpYaw ? AIM_FP_K : 1.f));
     if (headOut) *headOut = vec3(g * vec4(multitoolMuzzleModel(sd, cl), 1));
+    voxelRenderer().draw(im.gl, g * im.matrix(), light, tint, glint ? 1.f : 0.f);
+    return;
+  }
+  if (side > 0 && isAimedGun(fd)) {   // a gun (assets/item_lowpoly_tools.cpp gun(), laid in its picture as a multitool is): aimed
+    // the same way, its grip in the fist (the launcher's grip under the tube, the handcannon's stock), along the look
+    static float G[2] = {0.6f, 0.8f}; static bool gl = false;   // (DQ_DEV_GUNSCALE="handcannon,launcher": their size in the hand)
+    if (!gl) { gl = true; if (const char* v = std::getenv("DQ_DEV_GUNSCALE")) std::sscanf(v, "%f,%f", &G[0], &G[1]); }
+    const bool launcher = id == "rocket_launcher";
+    const vec3 grip = launcher ? multitoolModelPoint(0.42f, -0.19f) : multitoolModelPoint(0.24f, -0.06f);
+    const mat4 g = aimHoldMatrix(vec3(hm[3]), g_mtLook[0], g_mtLook[1], (launcher ? G[1] : G[0]) * (fpYaw ? AIM_FP_K : 1.f), grip);
+    if (headOut) *headOut = vec3(g * vec4(multitoolModelPoint(launcher ? 1.23f : 1.19f, 0), 1));
     voxelRenderer().draw(im.gl, g * im.matrix(), light, tint, glint ? 1.f : 0.f);
     return;
   }
@@ -622,7 +645,14 @@ void CharacterLayer::update(GameSession& s, double dt) {
     }
     st.deathT = p->dead ? st.deathT + fdt : 0;
     // the look eased (a remote player's comes in steps), a hit's flinch timed from the hit, a lead leg per jump
-    st.pitch += wrapAngle(p->pitch - st.pitch) * std::min(1.f, fdt * (p == s.player ? 30.f : 14.f));
+    // (the pitch is a bounded look, up or down, never an angle that wraps round: eased as one that wraps, a pitch out of
+    // range for a moment (waking on the pad set 80) left this a whole turn off the look, and for the rest of the session
+    // the head was tipped far back and an aimed tool's arm held at its lowest). Eased the same at any frame rate.
+    {
+      const float want = std::isfinite(p->pitch) ? clampf(p->pitch, -PI / 2, PI / 2) : 0.f;
+      if (!(std::fabs(st.pitch) <= PI / 2)) st.pitch = want;
+      st.pitch += (want - st.pitch) * (1.f - std::exp(-fdt * (p == s.player ? 30.f : 14.f)));
+    }
     if (p->hurtTime > st.lastHurt + 0.01f) {
       st.hurtT = 0.0001f;
       // where it came from: the knock pushes away from the blow (the velocity they've just been given, about their facing)
@@ -772,6 +802,7 @@ void CharacterLayer::update(GameSession& s, double dt) {
     }
     // ---- anim.js: which way the body faces, and the leans ----
     float aim = p->yaw, body = st.bodyYaw, legTurn = 0;
+    const bool aiming = heldAimedTool(*p);   // (a multitool or a gun up: the body squares to the aim, the arm and the tool along it)
     bool busy = p->swimming || p->crawling || e->riding || p->sleeping || p->data.value("sleeping", false) || (bool)p->hang || (bool)p->climb || p->gliding;
     if (busy) body = aim;
     else if (hs > 0.7f) {
@@ -784,8 +815,9 @@ void CharacterLayer::update(GameSession& s, double dt) {
     } else {
       st.stillT += fdt;
       float off = wrapAngle(aim - body);
-      if (std::fabs(off) > 0.9f) body = aim - (off > 0 ? 1 : -1) * 0.9f;
-      if (st.stillT > 0.5f || p->flying) body = turnTo(body, aim, fdt * 3);
+      const float maxOff = aiming ? 0.35f : 0.9f;
+      if (std::fabs(off) > maxOff) body = aim - (off > 0 ? 1 : -1) * maxOff;
+      if (st.stillT > 0.5f || p->flying || aiming) body = turnTo(body, aim, fdt * (aiming ? 6.f : 3.f));
     }
     st.bodyYaw = body;
     st.legTurn += (legTurn - st.legTurn) * std::min(1.f, fdt * 10);
@@ -1035,7 +1067,7 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   // ---- the pose (local.js LocalPlayer.pose) ----
   CharPose ps;
   static const float devTurn = [] { const char* v = std::getenv("DQ_DEV_TURN"); return v ? (float)std::atof(v) : 0.f; }();   // test aid: turn the model (radians) to see it from the side
-  ps.yaw = p.yaw + devTurn; ps.headPitch = st.pitch * 0.8f; ps.walk = st.bob * 1.4f; ps.walkAmt = st.bobAmt; ps.swing = p.swingT; ps.time = (float)time;
+  ps.yaw = p.yaw + devTurn; ps.headPitch = st.pitch * 0.8f; ps.aimPitch = st.pitch; ps.walk = st.bob * 1.4f; ps.walkAmt = st.bobAmt; ps.swing = p.swingT; ps.time = (float)time;
   ps.sneak = p.sneaking && !p.swimming; ps.sit = p.riding != 0; ps.sleep = sleeping; ps.swim = p.swimming;
   ps.crawl = p.crawling && !p.swimming;   // on the belly (it was the swim on dry land)
   ps.swimPitch = p.swimming ? p.pitch : 0;
@@ -1061,6 +1093,7 @@ void CharacterLayer::drawPlayer(GameSession& s, const FrameCtx& f, Player& p, An
   ps.air = !p.onGround && !p.flying && !p.inWater && !p.riding && !ps.ladder && !ps.hang && ps.climb <= 0; ps.vy = st.vel.y; ps.sprint = p.sprinting; ps.land = std::max(0.f, st.landT); ps.landAmt = st.landAmt;
   ps.bow = p.bowPull; ps.eat = p.eatT; ps.scope = p.scoping;
   if (const ItemDef* hd = p.held().empty() ? nullptr : reg().item(p.held().id); hd && hd->has("multitool") && !p.riding && !p.sleeping && !p.swimming) ps.mtool = (p.mtBeam || p.mtFlash > 0 || p.mtLock > 0) ? 2 : 1;   // (held ready, or at work)
+  ps.gun = heldAimedGun(p) && !p.riding && !p.sleeping && !p.swimming;   // (a gun: aimed as the multitool is)
   ps.gui = (p.activity & (Player::ACT_SCREEN | Player::ACT_TYPING)) && !p.riding && !p.sleeping; ps.doze = (p.activity & Player::ACT_DOZE) && !ps.gui && !p.sleeping;   // render/activity_layer.cpp
   ps.hurt = st.hurtT; ps.airLeft = st.airLeft; ps.backward = st.backward && !p.sneaking;
   if (p.data.is_object() && p.data.value("hurtLimbT", 0.f) > 0) {
