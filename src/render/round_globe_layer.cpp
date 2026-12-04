@@ -7,6 +7,10 @@
 #include "client/session.h"
 #include "render/frame.h"
 #include "render/gl.h"
+#include "render/distant.h"
+#include "render/mesher.h"
+#include "client/app.h"
+#include "core/registry.h"
 #include "sim/ship_fly.h"
 #include "sim/level.h"
 #include "gen/generator.h"
@@ -14,6 +18,8 @@
 #include "world/cube_sphere.h"
 #include "world/world.h"
 #include "world/dims.h"
+#include "common/fs.h"
+#include <cstring>
 #include <future>
 #include <memory>
 #include <cmath>
@@ -22,7 +28,7 @@ namespace dq {
 
 namespace {
 
-constexpr int GN = 144;   // a face's grid (points per side)
+constexpr int GN = 96;   // a face's grid (points per side)
 
 struct GlobeVert { float x, y, z; u32 rgba; };
 struct GlobeMesh { std::vector<GlobeVert> v; std::vector<u32> idx; };
@@ -30,33 +36,57 @@ struct GlobeMesh { std::vector<GlobeVert> v; std::vector<u32> idx; };
 vec3 mixc(vec3 a, vec3 b, float t) { return a + (b - a) * std::clamp(t, 0.f, 1.f); }
 u32 pack(vec3 c) { c = glm::clamp(c, vec3(0), vec3(1)); return (u32)(c.r * 255) | ((u32)(c.g * 255) << 8) | ((u32)(c.b * 255) << 16) | 0xFF000000u; }
 
-// the planet's ground on its grid: every face's points, their height over the sea and their colour
-GlobeMesh buildGlobe(const CubeSphere S, const TerrainQuery* tq, const DimGenerator* g) {
-  GlobeMesh M;
-  M.v.reserve((size_t)6 * GN * GN);
-  for (int f = 0; f < 6; f++) for (int b = 0; b < GN; b++) for (int a = 0; a < GN; a++) {
+// the planet's ground on its grid: every face's points, their height over the sea and the colour of what's on top there
+// (the land's own blocks as the far land paints them: their average colour, the grass and the leaves in the climate's tint,
+// the sea deepening with its depth)
+vec3 rgbOf(u32 c) { return vec3((c & 255) / 255.f, ((c >> 8) & 255) / 255.f, ((c >> 16) & 255) / 255.f); }
+void buildFace(const CubeSphere& S, const DimGenerator* g, const lod::ColorTable* ct, int f, GlobeVert* out) {
+  for (int b = 0; b < GN; b++) for (int a = 0; a < GN; a++) {
     const double fa = a / (double)(GN - 1), fb = b / (double)(GN - 1);
     const glm::dvec3 d = CubeSphere::dirOf(f, fa * 2 - 1, fb * 2 - 1);
     const int i = std::clamp((int)(fa * S.side()), 0, S.side() - 1), j = std::clamp((int)(fb * S.side()), 0, S.side() - 1);
-    int y = SEA_LEVEL; double temp = 0.5, humid = 0.5;
-    if (tq) { const TerrainColumn c = tq->terrainColumn(CubeSphere::faceX0(f) + i, j); y = c.y; temp = c.temp; humid = c.humid; }
-    else if (g) { ColumnSample cs; g->sample(CubeSphere::faceX0(f) + i, j, cs); y = cs.height; }
-    const double h = y - SEA_LEVEL;
-    vec3 col;
-    if (h < 0) col = mixc(vec3(0.16f, 0.42f, 0.62f), vec3(0.04f, 0.14f, 0.34f), (float)(-h / 30.0));   // shallows to the deep
-    else {
-      const float t = (float)std::clamp(temp, -1.0, 1.0), w = (float)std::clamp(humid, -1.0, 1.0);
-      col = t > 0.45f && w < -0.1f ? vec3(0.78f, 0.7f, 0.46f)               // the deserts
-          : t < -0.35f ? vec3(0.86f, 0.9f, 0.94f)                            // the snows
-          : mixc(vec3(0.42f, 0.56f, 0.24f), vec3(0.18f, 0.38f, 0.16f), (w + 1) * 0.5f);   // grass to forest
-      if (h < 2) col = vec3(0.8f, 0.76f, 0.56f);                             // the beaches
-      col = mixc(col, vec3(0.52f, 0.5f, 0.48f), (float)((h - 40) / 40.0));   // bare rock high up
-      col = mixc(col, vec3(0.95f, 0.96f, 0.98f), (float)((h - 85) / 20.0));  // snow on the peaks
+    // (the land's plan, not its whole column: a few seconds for the planet where the full sample took forty)
+    ColumnSample cs;
+    if (const TerrainQuery* tq = g ? g->terrain() : nullptr) {
+      const TerrainColumn tc = tq->terrainColumn(CubeSphere::faceX0(f) + i, j);
+      cs.height = (i16)tc.y; cs.water = (i16)tc.water;
+      cs.temp = (u8)std::clamp((int)std::lround(tc.temp * 127 + 128), 0, 255); cs.humid = (u8)std::clamp((int)std::lround(tc.humid * 127 + 128), 0, 255);
+      const Registry& R = reg();
+      static const BlockId grass = R.blockId("grass"), sand = R.blockId("sand"), snow = R.blockId("snow_block"), stone = R.blockId("stone"), water = R.blockId("water");
+      const int h = tc.y - SEA_LEVEL;
+      cs.top = h <= 0 && tc.water < 0 ? sand : tc.temp < -0.5 || h > 110 ? snow : h > 75 ? stone : tc.temp > 0.65 && tc.humid < -0.35 ? sand : grass;
+      if (tc.water >= 0) { cs.fluid = water; if (tc.y >= tc.water - 1) cs.top = sand; }
+    } else if (g) g->sample(CubeSphere::faceX0(f) + i, j, cs);
+    if (cs.height < 0) cs.height = 0;
+    const int land = cs.height;
+    vec3 col(0.5f);
+    auto blockCol = [&](BlockId id, bool top) {
+      if (!ct || id >= (BlockId)ct->top.size()) return vec3(0.5f);
+      vec3 c = rgbOf(top ? ct->top[id] : ct->side[id]);
+      const u8 t = ct->tint[id];
+      if (t == 1 || t == 2) c *= cs.tint != 0xFFFFFFFF ? rgbOf(cs.tint) : rgbOf(climateTint(t == 2 ? "foliage" : "grass", cs.temp, cs.humid));
+      return c;
+    };
+    if (cs.tree && cs.leaves) col = blockCol(cs.leaves, true) * 0.85f;
+    else col = blockCol(cs.top ? cs.top : (ct ? ct->dirt : (BlockId)0), true);
+    double top = land;
+    if (cs.water >= 0 && cs.water > land) {   // a sea over it: its colour, darker the deeper
+      const bool lava = ct && cs.fluid == ct->lava;
+      const vec3 wc = lava ? vec3(1.0f, 0.42f, 0.08f) : rgbOf(climateTint("water", cs.temp, cs.humid)) * 0.75f;
+      col = lava ? wc : glm::mix(wc, wc * 0.35f, std::clamp((cs.water - land) / 30.f, 0.f, 1.f));
+      top = cs.water;
     }
-    const double r = S.radius + std::max(0.0, h);   // (the land as tall as it is: seen from orbit a planet's hills are small)
+    const double r = S.radius + (top - (S.datumY - dimBase(DIM_OVERWORLD)));
     const glm::dvec3 p = d * r;
-    M.v.push_back({(float)p.x, (float)p.y, (float)p.z, pack(col)});
+    out[b * GN + a] = {(float)p.x, (float)p.y, (float)p.z, pack(col)};
   }
+}
+GlobeMesh buildGlobe(const CubeSphere S, const DimGenerator* g, std::shared_ptr<lod::ColorTable> ct) {
+  GlobeMesh M;
+  M.v.resize((size_t)6 * GN * GN);
+  std::vector<std::future<void>> parts;   // (a face each, side by side: the generator's sampling is the cost)
+  for (int f = 0; f < 6; f++) parts.push_back(std::async(std::launch::async, [&, f] { buildFace(S, g, ct.get(), f, M.v.data() + (size_t)f * GN * GN); }));
+  for (auto& p : parts) p.get();
   for (int f = 0; f < 6; f++) for (int b = 0; b + 1 < GN; b++) for (int a = 0; a + 1 < GN; a++) {
     const u32 o = (u32)(f * GN * GN), i00 = o + b * GN + a, i10 = i00 + 1, i01 = i00 + GN, i11 = i01 + 1;
     // (wound so the outside faces out: U x V = N for every face)
@@ -69,13 +99,14 @@ class RoundGlobeLayer : public RenderLayer {
 public:
   const char* name() const override { return "round_globe"; }
   int order() const override { return -90; }   // (after the sky's far bodies: in front of them)
-  void update(GameSession& s, double) override {   // (built ahead: a few seconds on a thread, before the ship ever leaves)
-    if (s.level && s.level->world(REALM_MAIN).sphere.chunks > 0) ensureMesh(s, s.level->world(REALM_MAIN).sphere);
+  void update(GameSession& s, double) override {   // (the home world's built ahead: a few seconds on a thread, before the ship ever leaves)
+    if (builtFor == -999 && !job.valid() && s.level && s.level->world(REALM_MAIN).sphere.chunks > 0) ensureMesh(s, REALM_MAIN, s.level->world(REALM_MAIN).sphere);
   }
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     glm::dmat3 T; glm::dvec3 off; const CubeSphere* S = nullptr;
-    if (!s.level || !shipRoundPlanetFrame(*s.level, nowSeconds(), T, off, S) || !S) return;
-    if (!ensureMesh(s, *S)) return;
+    int realm = -1;
+    if (!s.level || !shipRoundPlanetFrame(*s.level, nowSeconds(), T, off, S, &realm) || !S) return;
+    if (!ensureMesh(s, realm, *S)) return;
     if (!prog && !failed) {
       prog = std::make_unique<Shader>();
       if (!prog->load("round_globe.glsl", "round_globe.glsl")) { prog.reset(); failed = true; DQ_WARN("round planet: its globe's shader failed"); }
@@ -106,13 +137,32 @@ public:
   }
 
 private:
-  bool ensureMesh(GameSession& s, const CubeSphere& S) {
-    if (vao && builtFor == S.radius) return true;
+  bool ensureMesh(GameSession& s, int realm, const CubeSphere& S) {
+    if (vao && builtFor == realm) return true;
+    if (job.valid() && jobFor != realm) return false;   // (another world's still being built)
     if (!job.valid()) {
-      const DimGenerator* g = s.level->gen ? s.level->gen->forDim(DIM_OVERWORLD) : nullptr;
-      const TerrainQuery* tq = g ? g->terrain() : nullptr;
-      const CubeSphere SS = S;
-      job = std::async(std::launch::async, [SS, tq, g] { return buildGlobe(SS, tq, g); });
+      const World& w = s.level->world(realm);
+      const DimGenerator* g = w.gen ? w.gen->forDim(DIM_OVERWORLD) : nullptr;
+      jobFor = realm; jobAt = nowSeconds();
+      if (!colours) colours = lod::makeColorTable(s.app.tiles);
+      const CubeSphere SS = S; auto ct = colours;
+      // (kept in the save once made: the planet's land never changes its plan)
+      const fs::path cache = s.level->folder / ("globe_" + std::to_string(realm) + "_" + std::to_string((int)S.radius) + ".bin");
+      job = std::async(std::launch::async, [SS, g, ct, cache] {
+        GlobeMesh m;
+        const auto raw = readFile(cache);
+        if (raw && raw->size() == (size_t)6 * GN * GN * sizeof(GlobeVert)) {
+          m.v.resize((size_t)6 * GN * GN); std::memcpy(m.v.data(), raw->data(), raw->size());
+          for (int f = 0; f < 6; f++) for (int b = 0; b + 1 < GN; b++) for (int a = 0; a + 1 < GN; a++) {
+            const u32 o = (u32)(f * GN * GN), i00 = o + b * GN + a, i10 = i00 + 1, i01 = i00 + GN, i11 = i01 + 1;
+            m.idx.insert(m.idx.end(), {i00, i01, i10, i10, i01, i11});
+          }
+          return m;
+        }
+        m = buildGlobe(SS, g, ct);
+        writeFileAtomic(cache, m.v.data(), m.v.size() * sizeof(GlobeVert));
+        return m;
+      });
       return false;
     }
     if (job.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return false;
@@ -126,13 +176,14 @@ private:
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ibo);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)(m.idx.size() * 4), m.idx.data(), GL_STATIC_DRAW);
     glBindVertexArray(0);
-    nIdx = m.idx.size(); builtFor = S.radius;
-    DQ_LOG("round planet: its globe seen from space built (%zu points)", m.v.size());
+    nIdx = m.idx.size(); builtFor = jobFor;
+    DQ_LOG("round planet: its globe seen from space built (%zu points, %.1f s)", m.v.size(), nowSeconds() - jobAt);
     return true;
   }
   std::future<GlobeMesh> job;
-  GLuint vao = 0, vbo = 0, ibo = 0; size_t nIdx = 0; double builtFor = -1;
+  GLuint vao = 0, vbo = 0, ibo = 0; size_t nIdx = 0; int builtFor = -999, jobFor = -999; double jobAt = 0;
   std::unique_ptr<Shader> prog; bool failed = false;
+  std::shared_ptr<lod::ColorTable> colours;
 };
 
 }  // namespace

@@ -257,10 +257,12 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     }
     // a round home world (world/cube_sphere.h): the planet itself is drawn from its own land (render/round_globe_layer.cpp),
     // not its painted picture
-    if (lv.world(REALM_MAIN).sphere.chunks > 0) {
-      const bool homeBelow = V.here >= 0 && V.sys->bodies[V.here].key == "home";
-      if (homeBelow) { e.belowLook = nullptr; e.globeDist = 0; e.globeDir = vec3(0); }
-      e.globes.erase(std::remove_if(e.globes.begin(), e.globes.end(), [](const SkyGlobe& g) { return g.look && g.look->key == "home"; }), e.globes.end());
+    if (lv.world(REALM_MAIN).sphere.chunks > 0) {   // (the world the ship is at: drawn from its own land, render/round_globe_layer.cpp)
+      const std::string hereKey = V.here >= 0 ? V.sys->bodies[V.here].key : std::string();
+      const ShipPose sp = shipPoseDrawn(lv, nowSeconds());
+      const std::string atKey = sp.mode == FlyMode::Space ? sp.body : std::string();
+      if (V.here >= 0) { e.belowLook = nullptr; e.globeDist = 0; e.globeDir = vec3(0); }
+      e.globes.erase(std::remove_if(e.globes.begin(), e.globes.end(), [&](const SkyGlobe& g) { return g.look && (g.look->key == hereKey || g.look->key == atKey); }), e.globes.end());
     }
     if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel") && !turned) tripSky(lv.info, e);
     return e;

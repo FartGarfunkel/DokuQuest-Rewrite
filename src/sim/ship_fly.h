@@ -121,7 +121,7 @@ bool shipPlaceFrame(Level& lv, const SpacePlace& P, glm::dmat3& T, glm::dvec3& o
 // flying free in space round a round planet (world/cube_sphere.h): its own space (the planet's centre at 0, blocks) into
 // the ship realm's as the ship is drawn (realm point = off + T x), and its layout; false: not over a round planet
 struct CubeSphere;
-bool shipRoundPlanetFrame(Level& lv, double now, glm::dmat3& T, glm::dvec3& off, const CubeSphere*& S);
+bool shipRoundPlanetFrame(Level& lv, double now, glm::dmat3& T, glm::dvec3& off, const CubeSphere*& S, int* realm = nullptr);
 // flying free: how far the ship is from a station's middle, a place in space or a body's centre (blocks); < 0: not known
 double shipDistanceTo(Level& lv, const std::string& key);
 

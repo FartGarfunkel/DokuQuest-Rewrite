@@ -1,4 +1,6 @@
 // sim/ship_fly.cpp — see ship_fly.h
+#include "gen/sphere_gen.h"
+#include <map>
 #include "sim/ship_fly.h"
 #include "sim/ship.h"
 #include "sim/ship_builder.h"
@@ -47,9 +49,17 @@ int realmOfBody(const std::string& key);
 // a round planet's layout when the body's realm is one (world/cube_sphere.h), else null
 const CubeSphere* roundOf(Level& lv, int realm) {
   if (realm < 0 || realm == REALM_SHIP) return nullptr;
-  const World* w = lv.worldIfOpen(realm);
-  if (!w && realm == REALM_MAIN) w = &lv.world(REALM_MAIN);
-  return w && w->sphere.chunks > 0 ? &w->sphere : nullptr;
+  const World& home = lv.world(REALM_MAIN);
+  if (home.sphere.chunks <= 0) return nullptr;   // (a flat home world: its system's worlds are their painted globes)
+  if (realm == REALM_MAIN) return &home.sphere;
+  if (const World* w = lv.worldIfOpen(realm)) return w->sphere.chunks > 0 ? &w->sphere : nullptr;
+  // (not opened yet: its layout as it will be: gen/sphere_gen.h roundBodyLayout)
+  static std::map<std::string, CubeSphere> known;
+  const BodyCard* b = bodyOfRealm(realm);
+  if (!b) return nullptr;
+  auto it = known.find(b->key);
+  if (it == known.end()) it = known.emplace(b->key, roundBodyLayout(*b)).first;
+  return &it->second;
 }
 double bodyRadiusBlocks(Level& lv, const std::string& key) {
   if (const CubeSphere* S = roundOf(lv, realmOfBody(key))) return S->radius;   // (a round planet: its real size)
@@ -1019,10 +1029,12 @@ double shipDistanceTo(Level& lv, const std::string& key) {
 }
 
 const CombatState& shipCombatOf(Level& lv) { static const CombatState none; ShipFly* f = flyOf(lv); return f ? f->combat : none; }
-bool shipRoundPlanetFrame(Level& lv, double now, dmat3& T, dvec3& off, const CubeSphere*& S) {
+bool shipRoundPlanetFrame(Level& lv, double now, dmat3& T, dvec3& off, const CubeSphere*& S, int* realmOut) {
   const ShipPose pose = shipPoseDrawn(lv, now);
   if (pose.mode != FlyMode::Space || pose.body.empty()) return false;
-  S = roundOf(lv, realmOfBody(pose.body));
+  const int realm = realmOfBody(pose.body);
+  if (realmOut) *realmOut = realm;
+  S = roundOf(lv, realm);
   if (!S) return false;
   const dmat3 LF = landToFlight(lv.info, pose.body);
   off = shipFrameToRealm(lv, dvec3(0), pose);

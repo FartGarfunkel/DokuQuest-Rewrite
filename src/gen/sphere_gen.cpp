@@ -8,6 +8,7 @@
 #include "gen/generator.h"
 #include "gen/gendefs.h"
 #include "gen/sphere_gen.h"
+#include "gen/space_bodies.h"
 #include "world/chunk.h"
 #include "world/cube_sphere.h"
 #include "world/dims.h"
@@ -28,6 +29,13 @@ CubeSphere roundPlanetLayout(u32 seed) {
   // (the column's floor, the End's core, must stay well out from the centre: a face's cells there no smaller than a fifth)
   r = std::max(r, datum * 1.25);
   return cubeSphereFor(r, datum);
+}
+
+CubeSphere roundBodyLayout(const BodyCard& b) {
+  unsigned long long h = 1469598103934665603ull; for (char c : b.key) h = (h ^ (u8)c) * 1099511628211ull;
+  const bool moon = !b.parent.empty() || b.key == "moon" || b.kind == "moon";
+  const int datum = dimBase(DIM_OVERWORLD) + SEA_LEVEL;
+  return cubeSphereFor(std::max(planetRadiusFor(h, moon), datum * 1.25), datum);
 }
 
 namespace {

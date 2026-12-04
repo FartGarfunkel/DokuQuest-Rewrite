@@ -194,8 +194,15 @@ World& Level::world(int realm) {
     o.worldType = "derelict"; o.extra = json{{"seed", std::to_string(dp->seed)}, {"layout", dp->layout}};
   }
   if (const BodyCard* body = bodyOfRealm(realm)) { o.worldType = "planet"; o.extra = json{{"body", body->key}}; o.smooth = smoothWorld(*this); }   // (another world: gen/planet_gen.cpp, smooth land if the world's is)
+  if (o.worldType == "round") o.worldType = "default";   // (only the home world's realm is the round home world itself)
   auto g = std::make_shared<WorldGen>(o);
   auto w = std::make_unique<World>(realm, g, folder / ("realm" + std::to_string(realm)), pool);
+  // a world of a round home world's system is round too (world/cube_sphere.h): its size from its own key, a moon smaller
+  if (const BodyCard* body = bodyOfRealm(realm); body && info.worldType == "round") {
+    const CubeSphere S = roundBodyLayout(*body);
+    w->sphere = S;
+    if (DimGenerator* dg = g->forDim(DIM_OVERWORLD)) { dg->sphere = S; dg->seamBlend = true; }
+  }
   World& ref = *w;
   realms[realm] = std::move(w);
   return ref;

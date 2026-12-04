@@ -713,11 +713,14 @@ public:
     return true;
   }
   void findPad() const {
-    double best = 1e18; int bx = 0, bz = 0; bool good = false;
-    auto consider = [&](int x, int z) {
+    // (a round world: out from the middle of an equator face, not a face's corner: world/cube_sphere.h)
+    const int ox = sphere.chunks > 0 ? CubeSphere::faceX0(4) + sphere.side() / 2 : 0, oz = sphere.chunks > 0 ? sphere.side() / 2 : 0;
+    double best = 1e18; int bx = ox, bz = oz; bool good = false;
+    auto consider = [&](int x0, int z0) {
+      const int x = x0 + ox, z = z0 + oz;
       double slope, sky;
       if (!padLook(x, z, slope, sky)) return;
-      const double r = std::sqrt((double)x * x + (double)z * z);
+      const double r = std::sqrt((double)x0 * x0 + (double)z0 * z0);
       const double score = slope + 120 * std::max(0.0, 0.85 - sky) + (slope >= 19 ? 200 : 0) + (sky < 0.62 ? 400 : 0) + 0.04 * r;
       if (score < best) { best = score; bx = x; bz = z; good = slope < 19 && sky >= 0.62; }
     };
@@ -726,7 +729,7 @@ public:
     for (int i = 0; i < 64; i++) { const double r = i == 0 ? 0 : 6 + 2.2 * i, a = i * 2.39996; consider((int)std::lround(std::cos(a) * r), (int)std::lround(std::sin(a) * r)); }
     for (int i = 64; i < 192 && !good; i++) { const double r = 6 + 2.2 * i, a = i * 2.39996; consider((int)std::lround(std::cos(a) * r), (int)std::lround(std::sin(a) * r)); }
     for (int pass = 0; pass < 3 && !good; pass++) {
-      const int cx = bx, cz = bz;
+      const int cx = bx - ox, cz = bz - oz;
       for (int dz = -6; dz <= 6; dz += 2) for (int dx = -6; dx <= 6; dx += 2) if (dx || dz) consider(cx + dx, cz + dz);
     }
     padX = bx; padZ = bz;
