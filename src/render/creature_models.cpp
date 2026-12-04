@@ -799,8 +799,13 @@ bool creaturePartPics(const std::string& key, std::vector<std::array<std::vector
 
 const RigModel* creatureDrawRig(const std::string& key, int look) {
   const std::string base = key.substr(0, key.find('#'));
+  // (the low-poly look of an imported creature is its own cubed model, rounded, in its own skin (assets/
+  // creature_lowpoly_import.cpp): the body of ours that stood in for it wore none of its skin, a bison a plain brown cow
+  // with a beard hung loose under its chin)
+  const RigModel* I = rigModel(base);
+  if (I && (I->rig == "beast" || I->rig == "geo")) return I;
   if ((look < 0 ? charLook() : look) == 1) if (const RigModel* O = ownRigModel(base)) return O;
-  return rigModel(base);
+  return I;
 }
 
 const CreatureModelGL* creatureModel(const std::string& key) {

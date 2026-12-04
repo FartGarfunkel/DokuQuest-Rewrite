@@ -499,10 +499,10 @@ static void checkImported() {
     const RigModel* I = rigModel(k);
     if (!I || I->rig != "beast") { bad += std::string(" ") + k + "(no import here)"; continue; }
     imports++;
-    if (!lowPolySpeciesOf(*I).empty()) bad += std::string(" ") + k + "(the import reshaped)";
+    if (lowPolySpeciesOf(*I).empty()) bad += std::string(" ") + k + "(the import not shaped)";
     const RigModel* O = ownRigModel(k);
     if (!O || !O->own || O->rig == "beast") { bad += std::string(" ") + k + "(no own body)"; continue; }
-    if (creatureDrawRig(k, 0) == I && creatureDrawRig(k, 1) == O) drawn++; else bad += std::string(" ") + k + "(drawn on the wrong rig)";
+    if (creatureDrawRig(k, 0) == I && creatureDrawRig(k, 1) == I) drawn++; else bad += std::string(" ") + k + "(drawn on the wrong rig)";   // (both looks: its own cubed model, rounded in the low-poly look)
     LowPolyCreature C;
     if (lowPolySpeciesOf(*O).empty() || !buildLowPolyCreature(*O, synthPics(*O), std::vector<u8>(O->parts.size(), 0), C)) { bad += std::string(" ") + k + "(own body not shaped)"; continue; }
     bool all = true;
