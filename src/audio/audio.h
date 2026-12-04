@@ -84,6 +84,9 @@ public:
   void note(const std::string& instrument, int pitch, vec3 pos);                 // note blocks: instrument = the block below's sound
   void voice(const std::string& creature, const std::string& kind, vec3 pos, float pitch = 1);   // say | hurt | death | angry | step
   void stop(int handle);
+  // a held sound (a tool's beam): the take made seamless and played round and round until stop(handle); every one stops
+  // by itself out of the world
+  int playLoop(const std::string& name, float volume = 1);
   void setCategoryVolume(const std::string& cat, float v);   // master | sfx | mobs | music | ambience
   void setScene(const AudioScene& s);
   // the Music Studio (launcher): notes straight onto the music bus, timed on the audio clock

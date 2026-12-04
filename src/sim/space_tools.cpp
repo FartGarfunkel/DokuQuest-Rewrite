@@ -50,7 +50,7 @@ void scanOresAround(Level& lv, Player& p, int R) {
     auto it = best.find(b);
     if (it == best.end() || dist < it->second.d) best[b] = Find{d.name, dist, ivec3(dx, dy, dz), d.tier * 10 + (int)d.num("xp", 0)};
   }
-  if (best.empty()) { lv.fx->message(p.id, "The scanner finds nothing of worth within " + std::to_string(R) + " blocks"); lv.fx->sound("click", p.pos, 8, 0.4f, 0.8f); return; }
+  if (best.empty()) { lv.fx->message(p.id, "The scanner finds nothing of worth within " + std::to_string(R) + " blocks"); lv.fx->sound("scan_none", p.pos, 8, 0.5f, 1.f); return; }
   std::vector<Find> v; for (auto& [b, f] : best) v.push_back(f);
   std::sort(v.begin(), v.end(), [](const Find& a, const Find& b) { return a.worth != b.worth ? a.worth > b.worth : a.d < b.d; });
   for (size_t i = 0; i < v.size() && i < 4; i++) {
@@ -59,7 +59,7 @@ void scanOresAround(Level& lv, Player& p, int R) {
     const std::string dir = std::abs(f.at.x) + std::abs(f.at.z) <= 1 ? "straight" + std::string(f.at.y < 0 ? " down" : " up") : compass((float)f.at.x, (float)f.at.z) + vert;
     lv.fx->message(p.id, f.name + ": " + std::to_string((int)std::lround(f.d)) + " blocks, " + dir, i == 0 ? "good" : "");
   }
-  lv.fx->sound("levelup", p.pos, 8, 0.3f, 2.f);
+  lv.fx->sound("scan_found", p.pos, 8, 0.5f, 1.f);
   lv.fx->particles("end_mote", p.pos + vec3(0, 1.2f, 0), 12);
 }
 
@@ -97,7 +97,7 @@ bool spaceToolUse(UseCtx& u) {
     if (!mtWeld) { p.held().d++; if (p.held().d >= (int)held->num("durability", 200)) p.held().clear(); }
     const vec3 c = vec3(at) + vec3(0.5f);
     lv.fx->particles("crit", c, 18); lv.fx->particles("smoke", c, 4);
-    lv.fx->sound("fizz", c, 12, 0.6f, 1.6f); lv.fx->sound("anvil_use", c, 10, 0.3f, 1.8f);
+    lv.fx->sound("fizz", c, 12, 0.6f, 1.6f); lv.fx->sound("weld", c, 10, 0.5f, 1.f);
     return true;
   }
   return false;

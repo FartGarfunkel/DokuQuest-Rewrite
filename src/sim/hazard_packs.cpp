@@ -29,7 +29,7 @@ bool hazardPackUse(UseCtx& u) {
   if (filter > 0) { p.filterT = std::max(p.filterT, filter); said = "The filter clicks into your helmet: poison air breathes as thin air for " + std::to_string((int)filter) + " seconds"; }
   if (heal > 0 && hurt) { p.hp = std::min((float)p.maxHp, p.hp + heal); if (said.empty()) said = "The patch takes hold and the pain eases"; if (lv.fx) lv.fx->particles("heart", p.pos + vec3(0, 1.8f, 0), 2); }
   if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
-  if (lv.fx) { lv.fx->message(p.id, said, "good"); lv.fx->sound("hiss", p.pos, 8, 0.5f, 1.4f); }
+  if (lv.fx) { lv.fx->message(p.id, said, "good"); lv.fx->sound("hazard_recharge", p.pos, 8, 0.6f, 1.f); }
   return true;
 }
 

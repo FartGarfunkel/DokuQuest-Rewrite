@@ -95,7 +95,7 @@ bool fabStart(Level& lv, Player& p, ivec3 at, int ri) {
   json* e = w.blockEntity(at.x, at.y, at.z, true);
   (*e)["fab"] = json{{"r", ri}, {"out", r.out}, {"n", r.n}, {"at", fabClock(lv)}, {"dur", fabSeconds(r)}};
   w.blockEntityChanged(at.x, at.y, at.z);
-  lv.fx->sound("click", vec3(at) + vec3(0.5f), 10, 0.6f, 0.8f);
+  lv.fx->sound("fab_start", vec3(at) + vec3(0.5f), 10, 0.6f, 1.f);
   return true;
 }
 
@@ -106,7 +106,7 @@ bool fabTake(Level& lv, Player& p, ivec3 at) {
   p.give(ItemStack(s.out, std::max(1, s.n)));
   json* e = w.blockEntity(at.x, at.y, at.z);
   if (e && e->is_object()) { e->erase("fab"); w.blockEntityChanged(at.x, at.y, at.z); }
-  lv.fx->sound("pop", vec3(at) + vec3(0.5f, 0.6f, 0.5f), 10, 0.6f, 1.2f);
+  lv.fx->sound("item_take", vec3(at) + vec3(0.5f, 0.6f, 0.5f), 10, 0.6f, 1.f);
   const ItemDef* d = reg().item(s.out);
   lv.fx->message(p.id, "You take the " + (d ? d->name : s.out) + " off the fabricator's bed");
   return true;

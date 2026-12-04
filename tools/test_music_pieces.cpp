@@ -67,13 +67,34 @@ int main(int argc, char** argv) {
 
   // ---- the effects ----------------------------------------------------------------------------------------------------
   for (const char* n : {"anvil_use", "bite", "break", "breeze_shoot", "click_on", "dig_stone", "fire_ignite", "page", "piston", "swing_light",
-                        "ship_airlock_open", "ship_airlock_close", "ship_beam_out", "ship_beam_in", "ship_ui_deny", "ship_no_fuel", "jet_burn"}) {
+                        "ship_airlock_open", "ship_airlock_close", "ship_beam_out", "ship_beam_in", "ship_ui_deny", "ship_no_fuel", "jet_burn",
+                        "ship_door_open", "ship_door_close", "ship_ui_confirm", "ship_jump", "ship_jump_out", "ship_repair_done",
+                        "mt_mode", "mt_battery", "mt_empty", "mt_overheat", "mt_cooled", "mt_bolt", "mt_scan", "mt_beam_start", "mt_beam_loop", "mt_beam_stop",
+                        "scan_pulse", "scan_found", "scan_none", "weld", "fab_start", "item_take", "item_lay", "module_remove", "jet_refuel",
+                        "suit_air_refill", "hazard_recharge", "swing_heavy", "dye_use", "door_locked", "amethyst_chime",
+                        "wool_place", "wood_place", "chain_place", "ghast_moan", "ghast_fireball"}) {
     SoundRef r = lib.resolve(n);
     float pv = 1, vol = 1;
     std::vector<float> d = r ? lib.render(r, 0, 1, &pv, &vol) : std::vector<float>{};
     float pk = 0; for (float x : d) pk = std::max(pk, std::fabs(x) * vol);   // (as played: the take's own volume)
     check(r.kind == SoundRef::Pack && d.size() > SR / 50 && pk > 0.05f, std::string(n) + ": made from its recording's profile (" + r.key + ", " +
           std::to_string(d.size()) + " samples, peak " + std::to_string(pk) + ")");
+  }
+
+  // ---- a held sound (the multitool's beam) loops seamlessly until stopped ------------------------------------------
+  {
+    AudioScene w; w.inWorld = true; eng.setScene(w);
+    const int h = eng.playLoop("mt_beam_loop", 0.8f);
+    auto run = [&](double secs) { double e2 = 0; int n = 0; for (int i = 0; i < (int)(secs * 60); i++) { eng.update(1.0 / 60);
+      std::vector<float> mix(800 * 2); eng.mixOffline(mix.data(), 800); for (float x : mix) e2 += (double)x * x; n += 1600;
+      std::this_thread::sleep_for(std::chrono::milliseconds(2)); } return 10 * std::log10(e2 / std::max(1, n) + 1e-12); };
+    run(1.0);   // (its take rendered)
+    const double heldA = run(2.0), heldB = run(2.0);   // past the 3 s take: still going
+    eng.stop(h); run(0.3);
+    const double after = run(1.0);
+    char buf[160]; snprintf(buf, sizeof buf, "the beam's hum loops (%.0f / %.0f dB over 4 s of a 3 s take) and stops (%.0f dB)", heldA, heldB, after);
+    check(h != 0 && heldA > -50 && heldB > -50 && std::fabs(heldA - heldB) < 6 && after < -90, buf);
+    eng.setScene(AudioScene());
   }
 
   // ---- the title screen: its piece on the music bus -----------------------------------------------------------------

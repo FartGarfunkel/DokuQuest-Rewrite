@@ -136,8 +136,11 @@ int main(int argc, char** argv) {
   // the jump: a deep boom and a long whoosh (the references' jump: 46-70 Hz under, seconds long)
   check(bandShare(S["ship_jump"], 0, 250) > 0.3 && S["ship_jump"].size() > 3 * SR, "the jump: a deep boom (a third of it under 250 Hz), over 3 s");
   check(peakHz(S["ship_jump_charge"], 0.1, 0.45, 150, 1100) < peakHz(S["ship_jump_charge"], 2.0, 2.45, 150, 1100), "the jump coil's whine climbs as it charges (between the countdown's pips)");
-  // the screens: confirm two clean beeps near 1 kHz and 1.33 kHz; a blip at 2 kHz; no fuel: two buzzes falling from 1.75 kHz
-  check(std::fabs(peakHz(S["ship_ui_confirm"], 0, 0.14) - 1000) < 40 && std::fabs(peakHz(S["ship_ui_confirm"], 0.18, 0.38) - 1330) < 50, "confirm: a 1 kHz beep, then 1.33 kHz");
+  // the screens: confirm a short bright beep; a blip at 2 kHz; no fuel: two buzzes falling from 1.75 kHz
+  {   // (the reference's own confirm now, resynthesised: data/sounds_more.*, tools/port/sound_import.py)
+    const double f = peakHz(S["ship_ui_confirm"], 0, 0.14);
+    check(S["ship_ui_confirm"].size() < 0.7 * SR && f > 600 && f < 5000, "confirm: a short bright beep (" + std::to_string((int)f) + " Hz)");
+  }
   check(std::fabs(peakHz(S["ship_ui_blip"], 0, 0.08) - 2040) < 60, "a touch's blip at 2 kHz");
   { const double a = peakHz(S["ship_no_fuel"], 0, 0.2, 1000, 2500), b = peakHz(S["ship_no_fuel"], 0.3, 0.48, 1000, 2500);
     check(a > 1450 && a < 1850 && b < a && bursts(S["ship_no_fuel"]) == 2, "no fuel: two buzzes falling (" + std::to_string((int)a) + " then " + std::to_string((int)b) + " Hz)"); }

@@ -47,7 +47,7 @@ void multitoolCycleMode(Level& lv, Player& p) {
   setMultitoolSpec(h, m);
   const MtMode& M = multitoolModes()[(size_t)m.mode];
   say(lv, p, M.name + ": " + M.does);
-  sfx(lv, "click", eyeOf(p), 0.5f, 1.4f);
+  sfx(lv, "mt_mode", eyeOf(p), 0.6f, 1.f);
 }
 
 float batteryChargeOf(const std::string& item) {
@@ -77,12 +77,12 @@ bool multitoolSpend(Level& lv, Player& p, float amount) {
       bat->n--; if (bat->n <= 0) bat->clear();
       have = multitoolCharge(static_cast<const ItemStack&>(h));
       say(lv, p, "A fresh battery clicks into the multitool", "good");
-      sfx(lv, "click", eyeOf(p), 0.7f, 0.8f);
+      sfx(lv, "mt_battery", eyeOf(p), 0.7f, 1.f);
     }
   }
   if (have < amount) {
     static double hintAt = -10;
-    if (lv.info.time - hintAt > 4 || lv.info.time < hintAt) { hintAt = lv.info.time; say(lv, p, "The multitool is out of charge: make a battery (copper, redstone and iron at a crafting table)", "warn"); }
+    if (lv.info.time - hintAt > 4 || lv.info.time < hintAt) { hintAt = lv.info.time; say(lv, p, "The multitool is out of charge: make a battery (copper, redstone and iron at a crafting table)", "warn"); sfx(lv, "mt_empty", eyeOf(p), 0.6f, 1.f); }
     return false;
   }
   setMultitoolCharge(h, have - amount);
@@ -117,13 +117,13 @@ void multitoolTick(Level& lv, Player& p, float dt, bool beamOn, vec3 beamAt) {
   if (p.mtHeat >= 1.f && p.mtLock <= 0) {   // overheated: locked till it has cooled
     p.mtLock = std::max(0.3f, S.coolTime); p.mtHeat = 1; p.mtBeam = false;
     say(lv, p, "Overheated! The multitool locks while it cools", "warn");
-    sfx(lv, "fizz", eyeOf(p), 0.8f, 0.7f);
+    sfx(lv, "mt_overheat", eyeOf(p), 0.8f, 1.f);
     if (lv.fx) lv.fx->particles("smoke", eyeOf(p) + lookVector(p.yaw, p.pitch) * 0.8f, 6);
   }
   if (p.mtLock > 0) {
     p.mtLock = std::max(0.f, p.mtLock - dt);
     p.mtHeat = std::max(0.f, p.mtLock / std::max(0.3f, S.coolTime));
-    if (p.mtLock <= 0) { p.mtHeat = 0; sfx(lv, "click", eyeOf(p), 0.5f, 1.6f); }
+    if (p.mtLock <= 0) { p.mtHeat = 0; sfx(lv, "mt_cooled", eyeOf(p), 0.5f, 1.f); }
   } else if (p.mtIdle > COOL_DELAY) p.mtHeat = std::max(0.f, p.mtHeat - dt / std::max(0.3f, S.coolTime * 0.8f));
 }
 
@@ -176,7 +176,7 @@ bool multitoolBolt(Level& lv, Player& p) {
     if (tt >= 0 && tt < best) { best = tt; hitE = e.get(); }
   }
   p.mtEnd = o + d * (float)best; p.mtFlash = 0.12f;
-  sfx(lv, "pop", o, 0.6f, 1.8f);
+  sfx(lv, "mt_bolt", o, 0.6f, 1.f);
   if (lv.fx) for (float s = 1.5f; s < (float)best; s += 2.5f) lv.fx->particles("end_mote", o + d * s, 1);
   if (hitE && lv.isRemote()) contentAction(lv, p, "mtHit", json{{"e", hitE->id}, {"burn", false}});   // (a guest's bolt: the host lands it)
   else if (hitE) {
@@ -201,7 +201,7 @@ bool multitoolUse(UseCtx& u) {
     if (!multitoolInsertBattery(*tool, batteryChargeOf(h.id))) { say(lv, p, "That multitool is fully charged"); return true; }
     if (!p.creative()) { p.held().n--; if (p.held().n <= 0) p.held().clear(); }
     say(lv, p, "The battery goes in: " + std::to_string((int)std::lround(multitoolCharge(static_cast<const ItemStack&>(*tool)))) + " charge", "good");
-    sfx(lv, "click", eyeOf(p), 0.7f, 0.8f);
+    sfx(lv, "mt_battery", eyeOf(p), 0.7f, 1.f);
     return true;
   }
   if (!isMultitool(h)) return false;
@@ -213,6 +213,7 @@ bool multitoolUse(UseCtx& u) {
     if (p.mtShot > 0) { say(lv, p, "The scanner is still charging its pulse"); return true; }
     if (!multitoolSpend(lv, p, SCAN_COST * drainMul(S))) return true;
     p.mtShot = 2.f;
+    sfx(lv, "mt_scan", eyeOf(p), 0.7f, 1.f);
     scanOresAround(lv, p, (int)std::lround(S.scan));
     // the creatures near: how many within its reach
     int n = 0; for (auto& e : lv.entities()) if (e && !e->removed && e->realm == p.realm && isMob(*e) && e->hp > 0 && glm::distance(e->pos, p.pos) < S.scan) n++;
