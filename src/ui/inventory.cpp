@@ -626,12 +626,15 @@ public:
     if (hasFocus && focus.k == H_SLOT && (focus.g == Grp::Main || focus.g == Grp::Bp || focus.g == Grp::Qv)) pendingBagFocus = true;
   }
   bool pendingBagFocus = false;
-  // the slots the bag's pages hold, in order: the hotbar, the rest of the bag, the backpack, the quiver's arrows
+  // the slots the bag shows, in order: the bag's three rows, the backpack's, the quiver's arrows, the hotbar last (its own
+  // row at the foot, as the hotbar sits at the screen's foot)
   std::vector<std::pair<Grp, int>> bagSlots() {
     std::vector<std::pair<Grp, int>> v;
-    for (int i = 0; i < 36; i++) v.push_back({Grp::Main, i});
+    for (int i = 9; i < 36; i++) v.push_back({Grp::Main, i});
     for (int i = 0; i < sess->groupSize(Grp::Bp); i++) v.push_back({Grp::Bp, i});
     for (int i = 0; i < sess->groupSize(Grp::Qv); i++) v.push_back({Grp::Qv, i});
+    while (v.size() % 9) v.push_back({Grp::Main, -1});   // (a short backpack row filled out: the hotbar starts a row of its own)
+    for (int i = 0; i < 9; i++) v.push_back({Grp::Main, i});
     return v;
   }
   // the left page: your bag in big glass tiles, six across, a page at a time (LT / RT, the dots, the wheel), then the small
@@ -639,19 +642,27 @@ public:
   void bookPageBagCraft(App& a, ImDrawList* dl, ImVec2 p, float w, float h, bool craftToo = true) {   // craftToo: the 2x2 grid under it (not beside a block's own screen)
     (void)a; (void)h;
     const float z = Z(), keep = is;
-    constexpr int COLS = 6, ROWS = 4, PER = COLS * ROWS;
-    const float ts = std::floor(w / (COLS + 0.12f));
+    // nine across, the whole bag on one page (the hotbar's row and the three over it, a backpack's rows between); pages only
+    // when a big backpack's rows won't fit the page's height
+    constexpr int COLS = 9;
+    const auto slots = bagSlots();
+    const int rowsAll = ((int)slots.size() + COLS - 1) / COLS;
+    // (the tiles as wide as the page lets them, smaller with a backpack's rows so they all fit: the head, the rows, the
+    // crafting grid under them)
+    const float ts = std::floor(std::min(w / (COLS + 0.12f), h / ((float)rowsAll + (craftToo ? 4.6f : 1.6f))));
     float y = p.y;
     y += glassHead(dl, ImVec2(p.x, y), "Inventory") + ts * 0.12f;
-    const auto slots = bagSlots();
+    const int ROWS = std::max(1, rowsAll), PER = COLS * ROWS;
     bagPages = std::max(1, ((int)slots.size() + PER - 1) / PER);
     bagPage = std::clamp(bagPage, 0, bagPages - 1);
     is = ts;
     const ImVec2 g0(p.x, y);
+    const int hotRow = rowsAll - 1;   // (the hotbar: a little gap over it)
     for (int k = 0; k < PER; k++) {
       const int n = bagPage * PER + k;
-      const ImVec2 q(g0.x + (k % COLS) * ts, g0.y + (k / COLS) * ts);
-      if (n >= (int)slots.size()) { SlotLook lk; lk.dimmed = true; lk.bg = IM_COL32(150, 205, 240, 12); drawSlot(dl, q, ts, lk); continue; }
+      const int row = n / COLS;
+      const ImVec2 q(g0.x + (k % COLS) * ts, g0.y + (k / COLS) * ts + (row == hotRow ? ts * 0.2f : 0.f));
+      if (n >= (int)slots.size() || slots[(size_t)n].second < 0) { if (n < (int)slots.size() || bagPages > 1) { SlotLook lk; lk.dimmed = true; lk.bg = IM_COL32(150, 205, 240, 12); drawSlot(dl, q, ts, lk); } continue; }
       const auto [g, i] = slots[(size_t)n];
       slot(dl, g, i, q, ts);
       if (g == Grp::Main && i < 9) {   // the hotbar's tiles: their number in the corner
@@ -661,12 +672,13 @@ public:
       } else if (g == Grp::Bp && i == 0) text(dl, F_SMALL, ImVec2(q.x + ts * 0.1f, q.y + ts * 0.04f), IM_COL32(255, 210, 130, 190), "pack", 0, ts * 0.18f / z / fontPx(F_SMALL));
       else if (g == Grp::Qv && i == 0) text(dl, F_SMALL, ImVec2(q.x + ts * 0.1f, q.y + ts * 0.04f), IM_COL32(255, 210, 130, 190), "quiver", 0, ts * 0.18f / z / fontPx(F_SMALL));
     }
-    const ImVec2 g1(g0.x + COLS * ts, g0.y + ROWS * ts);
+    const int shown = std::min(ROWS, rowsAll - bagPage * ROWS);
+    const ImVec2 g1(g0.x + COLS * ts, g0.y + shown * ts + ts * 0.2f);
     // the wheel over the bag turns its pages
     { const ImVec2 m = ImGui::GetIO().MousePos; const float wh = ImGui::GetIO().MouseWheel;
       if (wh != 0 && m.x >= g0.x && m.x < g1.x && m.y >= g0.y && m.y < g1.y) turnBag(wh < 0 ? 1 : -1); }
     y = g1.y + ts * 0.1f;
-    {   // the pages: a dot each (the one shown lit), the triggers named beside them
+    if (bagPages > 1) {   // the pages: a dot each (the one shown lit), the triggers named beside them
       const float dr = ts * 0.11f, gap = ts * 0.42f, cx = p.x + w * 0.5f - (bagPages - 1) * gap * 0.5f, cy = y + ts * 0.2f;
       for (int k2 = 0; k2 < bagPages; k2++) {
         const ImVec2 c(cx + k2 * gap, cy);
@@ -687,7 +699,7 @@ public:
     if (pendingBagFocus) {   // (the page turned: the pad's highlight onto its first slot)
       pendingBagFocus = false;
       const int n = bagPage * PER;
-      if (n < (int)slots.size()) focus = Hit{H_SLOT, slots[(size_t)n].first, slots[(size_t)n].second};
+      if (n < (int)slots.size() && slots[(size_t)n].second >= 0) focus = Hit{H_SLOT, slots[(size_t)n].first, slots[(size_t)n].second};
     }
     if (craftToo) {
       y += inkLbl(dl, ImVec2(p.x, y), "Crafting") + 2 * z;
