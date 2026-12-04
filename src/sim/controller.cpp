@@ -202,7 +202,7 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   }
   if (in.pick && target.hit && p.carrying.is_null()) pickBlock(target);
   if (p.sleeping) {
-    if (in.jump || in.sneak || in.attackPressed) { const bool pad = p.data.value("padWake", false); riseFromBed(p); p.sleeping = false; p.data.erase("padWake"); if (pad) p.pitch = 0; toastMsg(pad ? "You get up off the teleporter pad" : "You got out of bed"); }
+    if (in.jump || in.sneak || in.attackPressed) { const bool pad = p.data.value("padWake", false); jumpFromBed = in.jump; riseFromBed(p); p.sleeping = false; p.data.erase("padWake"); if (pad) p.pitch = 0; toastMsg(pad ? "You get up off the teleporter pad" : "You got out of bed"); }
     else { p.vel.x = p.vel.z = 0; updateTarget(); return; }
   }
   // creative: double-tap jump to fly
@@ -267,7 +267,8 @@ void PlayerController::update(float dt, const PlayerInput& in) {
   }
   ropeTick(lv, p, (float)dt);   // (jumped into a free rope: holding it; held to where it hangs: sim/rope_swing.h)
   const bool wasRope = (bool)p.ropeHold;
-  const PlayerInput mi = floatInput(mo, in);   // (floating: sneak tapped twice or the Dampers key switch the pack's dampening)
+  PlayerInput mi = floatInput(mo, in);   // (floating: sneak tapped twice or the Dampers key switch the pack's dampening)
+  if (jumpFromBed) { if (in.jump) mi.jump = false; else jumpFromBed = false; }   // (getting up isn't a leap)
   MoveInfo mv = shipLiftRide(lv, p, mi, (float)dt) ? MoveInfo{} : p.move(w, mi, dt, mo);   // (riding the ship's lift: sim/ship_lift.h)
   visitorCrossing(lv, p, (float)dt);   // (a traveller's own ship landed in this world: sim/visitor_ships.h)
   shipCrossing(lv, p, (float)dt);   // (the ship landed: its ramp underfoot, its hull solid from outside, walking between it and the world: sim/ship_fly.h)
