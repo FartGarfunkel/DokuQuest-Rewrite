@@ -384,6 +384,7 @@ static const char* tabKeyOfScreen(const std::string& id) {
   if (id == "guide") return "guide";
   if (id == "stats") return "stats";
   if (id == "tech") return "tech";
+  if (id == "galaxy") return "galaxy";   // (the galaxy map had none: its tablet showed no row of tabs)
   if (id == "spellbook") return "spells";
   if (id == "stable") return "stable";
   if (id == "achievements") return "achievements";

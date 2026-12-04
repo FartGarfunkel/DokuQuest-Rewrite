@@ -3,6 +3,8 @@
 #include "ui/ui.h"
 #include "ui/book.h"
 #include "client/app.h"
+#include "core/tech_modules.h"
+#include <string>
 #include <imgui.h>
 
 namespace dq {
@@ -14,8 +16,21 @@ enum K { H, P, KEY, NUM, BUL, SUB };   // heading, paragraph, key row, numbered 
 struct L { K k; const char* a; const char* b = ""; };
 struct Section { const char* name; const char* icon; std::vector<L> lines; };
 
+std::vector<Section> helpTextBase();
 const std::vector<Section>& helpText() {
-  static const std::vector<Section> S = {
+  static const std::vector<Section> S = [] {
+    std::vector<Section> s = helpTextBase();
+    static std::vector<std::string> keep;   // (the lines point at these)
+    const auto& M = multitoolModes();
+    keep.reserve(M.size() * 2);
+    for (Section& sec : s) if (std::string(sec.name) == "Your ship, suit and multitool")
+      for (const MtMode& m : M) { keep.push_back(m.name); keep.push_back(m.does); sec.lines.push_back({KEY, keep[keep.size() - 2].c_str(), keep.back().c_str()}); }
+    return s;
+  }();
+  return S;
+}
+std::vector<Section> helpTextBase() {
+  return {
   {"Welcome", "book", {
     {H, "Welcome to DokuQuest"},
     {P, "Every world here is one tall column: the Skylands float at the top, the Overworld is in the middle, the Nether lies under it and the End is at the very bottom. There are no loading screens between them \xE2\x80\x94 a portal is a window you walk straight through."},
@@ -153,6 +168,24 @@ const std::vector<Section>& helpText() {
     {SUB, "Not sure what to do?"},
     {P, "The Journal (J, or LB / RB from any menu) has a What next page: a few goals picked from where you are, the most pressing first. On a controller, pick one with the d-pad and press A: a tech to fit opens your Tech tab, gear about to level your Stats."},
   }},
+  {"Your ship, suit and multitool", "ship_beacon", {
+    {H, "Waking aboard"},
+    {P, "A new world can start you on your ship in orbit, its power out. Reboot the ship's mind at the wall terminal beside the teleporter pad: it brings the main power back, the lights and the screens, and tells you what to mend first. Use it again any time for the ship's state and what to do next."},
+    {SUB, "The teleporter pad"},
+    {P, "Stand on the pad, look down and use it: its menu beams you down to the world below (and, once the ship can reach them, to the other places it lists). The Ship's Beacon brings you back up from anywhere under open sky."},
+    {SUB, "Landing and the ramp"},
+    {P, "Landed, press the ramp button on the airlock's wall to let the ramp down; press it again to fold it up. It shuts by itself when you lift off."},
+    {SUB, "Mending the ship"},
+    {P, "The burnt panels round the ship each say what they need; the objective at the top right shows the next. Mended, they bring back the ship's thrusters, its cargo hold and in the end its jump coil to the other stars (the tablet's Galaxy tab)."},
+    {H, "The space suit"},
+    {P, "The kit locker aboard holds the suit: helmet, suit, boots and a jetpack for the cape slot. Aboard the ship the air is good and warm everywhere; outside it, the helmet's tank keeps you breathing and the suit keeps out the cold. Watch its air readout."},
+    {SUB, "Floating"},
+    {KEY, "Move", "Fly where you look"}, {KEY, "Space \xC2\xB7 Shift", "Up \xC2\xB7 down"}, {KEY, "Sprint", "Boost"},
+    {KEY, "Shift twice \xC2\xB7 I", "Dampening off and on: off, you drift"},
+    {H, "The multitool"},
+    {P, "Its charge runs down as you use it; a battery puts it back (one in your bag goes in by itself). Too much work at once overheats it and it locks till it cools."},
+    {KEY, "R", "Step through its modes (the one in use shows over its charge)"},
+  }},
   {"Farming without the work", "wheat", {
     {H, "Farms that look after themselves"},
     {P, "Hoe the ground beside water and plant: crops grow on their own, quicker in the light, and a watering can brings them on. Bone meal ripens them at once. Rice wants water right beside its farmland."},
@@ -220,7 +253,6 @@ const std::vector<Section>& helpText() {
     {P, "The game saves every few seconds. Worlds keep working through updates, and you can make a backup from the pause menu at any time."},
   }},
   };
-  return S;
 }
 
 class HelpBook : public Screen {
