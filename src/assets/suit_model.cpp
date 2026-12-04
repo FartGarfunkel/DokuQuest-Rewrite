@@ -16,7 +16,7 @@ struct Look {
   const char* shell[2]; const char* accent[2]; const char* dark[2];   // the pictures (a name, else another)
   u32 shellC, accentC, darkC, glass, light;                          // their colours where there's no picture
 };
-constexpr u32 RGB(int r, int g, int b) { return voxRGBA(r, g, b); }
+u32 RGB(int r, int g, int b) { return voxRGBA(r, g, b); }
 const Look LOOKS[] = {
   {"patchwork", {"hull_plate_white", "white_concrete"}, {"hull_plate_orange", "orange_concrete"}, {"hull_plate_gray", "gray_concrete"},
    RGB(222, 218, 206), RGB(222, 118, 40), RGB(84, 88, 96), RGB(150, 205, 225), RGB(120, 255, 150)},
