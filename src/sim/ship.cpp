@@ -12,6 +12,7 @@
 #include "sim/combat.h"
 #include "sim/creature.h"
 #include "sim/world_spawn.h"
+#include "sim/physics.h"
 #include "gen/ship_realm.h"
 #include "gen/space_bodies.h"
 #include "gen/galaxy.h"
@@ -664,10 +665,12 @@ std::vector<BeamTarget> beamTargets(Level& lv, Player& p) {
   std::vector<BeamTarget> T;
   const int realm = orbitRealm(lv);
   T.push_back({(isDerelictRealm(realm) ? "the hangar of " : "the landing site on ") + placeName(orbitKey(lv)), realm == REALM_MAIN, realm == REALM_MAIN ? vec3(0) : landingSite(lv, realm)});
-  if (shipLevel(lv) < 2) return T;
+  // where you last beamed up from on this world (the reference's return warp: the world and your place on it, kept as you
+  // leave): there from the first beam, not a repair's; the menu's first pick (shipReturnChoice)
   const json d = !p.data.contains("ship") ? json() : realm == REALM_MAIN ? p.data["ship"].value("down", json())
                : p.data["ship"].contains("downs") ? p.data["ship"]["downs"].value(std::to_string(realm), json()) : json();
   if (d.is_object()) T.push_back({"where you last beamed up from", false, vec3(d.value("x", 0.f), d.value("y", 0.f), d.value("z", 0.f))});
+  if (shipLevel(lv) < 2) return T;
   if (vec3 ar; realm != REALM_MAIN && trailBeamSpot(lv, realm, ar)) T.push_back({"the rift's mark, by the arena", false, ar});   // (sim/trail.h)
   if (shipRec(lv).contains("pads") && shipRec(lv)["pads"].is_array())
     for (const json& q : shipRec(lv)["pads"]) if (q.value("r", 0) == realm)
@@ -676,6 +679,8 @@ std::vector<BeamTarget> beamTargets(Level& lv, Player& p) {
     T.push_back({"beside " + static_cast<Player*>(e.get())->name, false, e->pos + vec3(0.6f, 0, 0)});
   return T;
 }
+// the menu opens on where you last beamed up from, when there is one (else the landing site): back down where you were
+int returnChoice(Level& lv, Player& p) { const auto T = beamTargets(lv, p); return T.size() > 1 && !T[1].spawn && T[1].name == "where you last beamed up from" ? 1 : 0; }
 int beamChoice(Level& lv, Player& p) { const int n = (int)beamTargets(lv, p).size(); return n ? std::clamp(p.data["ship"].value("target", 0), 0, n - 1) : 0; }
 
 void beamDown(Level& lv, Player& p) {
@@ -689,6 +694,7 @@ void beamDown(Level& lv, Player& p) {
     World& w = lv.world(realm);
     for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) w.requestChunk(dimOfY(std::clamp(ifloor(at.y), 0, WORLD_H - 1)), (ifloor(at.x) >> 4) + dx, (ifloor(at.z) >> 4) + dz, 1000);
     arrive(lv, p, realm, at, p.yaw);
+    p.data["ship"]["landAt"] = {{"x", at.x}, {"y", at.y}, {"z", at.z}, {"t", 20.0}};   // (held there till its ground is in: the tick)
   } else {
     placeAtSpawn(lv, p, false);   // (the first time: the world's own start)
     p.invuln = std::max(p.invuln, BEAM_IN);
@@ -868,6 +874,22 @@ struct ShipSystem : LevelSystem {
           else if (dir == "up" && p.realm == orbitRealm(lv)) { beamUp(lv, p); lv.fx->message(p.id, "Beamed aboard", "rare"); }
         }
         continue;
+      }
+      // just beamed down to a spot of your own (where you beamed up from, a pad, beside a crewmate): held there till its
+      // ground is in, then stood in the first room above if something was built over it since
+      if (p.data["ship"].contains("landAt")) {
+        json& A = p.data["ship"]["landAt"];
+        const vec3 at(A.value("x", 0.f), A.value("y", 0.f), A.value("z", 0.f));
+        const double t = A.value("t", 0.0) - dt; A["t"] = t;
+        World& w = lv.world(p.realm);
+        const int bx = ifloor(at.x), by = std::clamp(ifloor(at.y), 0, WORLD_H - 1), bz = ifloor(at.z);
+        if (p.realm != orbitRealm(lv) || p.dead || t <= 0 || glm::distance(vec2(p.pos.x, p.pos.z), vec2(at.x, at.z)) > 0.5f) p.data["ship"].erase("landAt");
+        else if (!w.isLoaded(bx, by, bz) || !w.isLoaded(bx, std::max(by - 1, 0), bz)) { p.pos = at; p.vel = vec3(0); p.hasFallStart = false; p.fallDist = 0; }
+        else {
+          auto room = [&](float y) { return !collides(w, at.x - 0.3, y + 0.01, at.z - 0.3, at.x + 0.3, y + 1.8, at.z + 0.3); };
+          if (!room(p.pos.y)) for (int y = by + 1; y < std::min(by + 64, WORLD_H - 2); y++) if (room((float)y)) { p.pos.y = (float)y; p.vel = vec3(0); break; }
+          p.data["ship"].erase("landAt");
+        }
       }
       // just beamed aboard: held at the pad until the ship's deck is there under you
       if (p.realm == REALM_SHIP && p.data["ship"].value("arriving", false)) {
@@ -1063,7 +1085,7 @@ bool shipUse(UseCtx& u) {
       json names = json::array();
       for (const BeamTarget& t : beamTargets(lv, p)) names.push_back(t.name);
       p.data["ship"]["padAt"] = {u.hit.x, u.hit.y, u.hit.z};
-      openScreen(lv, p, "teleporter", json{{"pos", {u.hit.x, u.hit.y, u.hit.z}}, {"targets", names}, {"sel", beamChoice(lv, p)}, {"world", placeName(orbitKey(lv))}});
+      openScreen(lv, p, "teleporter", json{{"pos", {u.hit.x, u.hit.y, u.hit.z}}, {"targets", names}, {"sel", returnChoice(lv, p)}, {"world", placeName(orbitKey(lv))}});
       shipSound(lv, "ship_ui_open", p.pos, 8, 0.8f);
     }
     return true;

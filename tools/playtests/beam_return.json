@@ -1,0 +1,148 @@
+{
+ "_comment": "Back down where you were: beam down (the first time, the landing site), walk off, beacon back up, then the pad's menu opens on where you last beamed up from and sets you down there (sim/ship.cpp beamTargets/returnChoice). Run with --rule shipDesign=corvette --rule shipStart=true.",
+ "steps": [
+  {
+   "wait": 120,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "Space",
+   "hold": 3
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "rel": true,
+   "x": 2.05,
+   "y": 1.1,
+   "z": 0.0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 200,
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 0,
+   "z": 0
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -89
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "key",
+   "key": "Return"
+  },
+  {
+   "wait": 4000,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "wait": 60,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 5,
+   "do": "anchor"
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 20,
+   "y": 40,
+   "z": 14
+  },
+  {
+   "wait": 1200,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "do": "anchor"
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 10
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 4000,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "wait": 60,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -89
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 30,
+   "do": "shot",
+   "path": "beam_return_menu.png"
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "Return"
+  },
+  {
+   "wait": 4000,
+   "do": "expect",
+   "realm": 0
+  },
+  {
+   "wait": 120,
+   "do": "expect",
+   "pos": [
+    0,
+    0,
+    0
+   ],
+   "rel": true,
+   "within": 1.5
+  },
+  {
+   "wait": 1,
+   "do": "shot",
+   "path": "beam_return_down.png"
+  },
+  {
+   "wait": 3,
+   "do": "quit"
+  }
+ ]
+}
