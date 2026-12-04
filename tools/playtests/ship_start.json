@@ -36,8 +36,8 @@
    "do": "lookAt",
    "rel": true,
    "x": 2.05,
-   "y": 1.2,
-   "z": -1.0
+   "y": 1.1,
+   "z": 0.0
   },
   {
    "wait": 5,
@@ -68,13 +68,43 @@
    "path": "ship_powered.png"
   },
   {
-   "wait": 3,
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 0,
+   "z": 1.3
+  },
+  {
+   "wait": 5,
    "do": "lookAt",
    "rel": true,
    "x": 0,
    "y": 0,
-   "z": -1,
-   "fy": 0.25
+   "z": 0,
+   "fy": 0.1
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 200,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "do": "tp",
+   "rel": true,
+   "x": 0,
+   "y": 0,
+   "z": 0
+  },
+  {
+   "wait": 5,
+   "do": "look",
+   "yaw": 0,
+   "pitch": -89
   },
   {
    "wait": 5,

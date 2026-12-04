@@ -4,6 +4,7 @@
 #include "sim/suit.h"
 #include "sim/jetpack.h"
 #include "sim/rooms.h"
+#include "sim/visitor_ships.h"
 #include "world/dims.h"
 #include "sim/content.h"
 #include "sim/level.h"
@@ -31,6 +32,13 @@ bool suitModuleUse(UseCtx& u) {
   // a life support unit: is its room sealed? (and where the air gets out, if not)
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("lifeSupport")) {
     if (lv.isRemote()) return true;
+    // aboard a ship (yours, a station, a visitor's): the hull keeps the air in every room whatever their doorways (the
+    // reference's rule: sim/suit.cpp), so it tells you that, not a base room's seal (the owner, 2026-12-03: "the room isn't
+    // sealed" aboard, where you breathe fine)
+    if (p.realm == REALM_SHIP || isStationRealm(p.realm) || isVisitorRealm(p.realm)) {
+      lv.fx->message(p.id, "Life support running: the hull keeps the air in every room aboard good, warm and shielded", "good");
+      return true;
+    }
     static const ivec3 N[6] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
     ivec3 best(0); float bd = 1e9f;   // (the side that faces you)
     for (const ivec3& n : N) { const ivec3 c = u.hit + n; if (sealsAir(u.world(), c.x, c.y, c.z)) continue; const float d = glm::distance(vec3(c) + vec3(0.5f), p.pos + vec3(0, p.eye, 0)); if (d < bd) { bd = d; best = c; } }
