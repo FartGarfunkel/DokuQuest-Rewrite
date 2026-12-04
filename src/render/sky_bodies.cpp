@@ -269,7 +269,7 @@ struct GalaxyPoints {
     glUniformMatrix3fv(shader.loc("uToSky"), 1, GL_FALSE, &toSky[0][0]);
     shader.set("uPx", vec2(2.f / std::max(1, vp[2]), 2.f / std::max(1, vp[3])));
     shader.set("uBelow", e.space && glm::length(e.globeDir) > 1e-4f ? vec4(glm::normalize(e.globeDir), e.globeDist) : vec4(0));   // (none behind the world below)
-    shader.set("uK", std::min(1.f, e.stars) * (e.space || e.spaceGrad ? 1.f : 0.8f) * (1.f - std::clamp(e.mist, 0.f, 1.f)));
+    shader.set("uK", std::min(1.f, e.stars) * (e.space || e.spaceGrad ? 1.4f : 1.3f) * (1.f - std::clamp(e.mist, 0.f, 1.f)));
     mesh.draw();
   }
 };

@@ -9,13 +9,19 @@ uniform vec3 uCentre;
 out vec3 vCol;
 out vec3 vN;
 out vec3 vW;
+uniform float uShell;
+uniform float uRad;
 void main() {
-  vec4 w = uModel * vec4(aPos, 1.0);
+  // (its air: a true sphere, not the land's bumps blown up; it shimmered where the peaks poked through)
+  vec3 ap = uShell > 0.5 ? normalize(aPos) * uRad : aPos;
+  vec4 w = uModel * vec4(ap, 1.0);
   vN = normalize(w.xyz - uCentre);
   vW = w.xyz;
   vCol = aCol.rgb;
   gl_Position = uViewProj * vec4(w.xyz, 1.0);
-  gl_Position.z = gl_Position.w * 0.99995;   // (behind every piece of the land, in front of the sky)
+  // (behind every piece of the land, in front of the sky; near to far within that, so its own hills hide each other
+  // steadily instead of flickering at one shared depth)
+  gl_Position.z = gl_Position.w * (0.99990 + 0.0000999 * clamp(length(w.xyz) / 1600.0, 0.0, 1.0));
 }
 #endif
 #ifdef FRAGMENT
@@ -29,8 +35,10 @@ void main() {
   vec3 n = normalize(vN), v = normalize(-vW), sd = normalize(uSun);
   float l = dot(n, sd);
   if (uShell < 0.5) {
-    float day = smoothstep(-0.12, 0.25, l);
-    float lit = 0.035 + day * clamp(l * 0.9 + 0.25, 0.0, 1.0);
+    // (lit as the land itself is near by: the day's skylight over all of the day side, the sun's slant a little on top,
+    // so the drawn land and the globe round it are one brightness)
+    float day = smoothstep(-0.15, 0.15, l);
+    float lit = 0.06 + day * (0.72 + 0.28 * clamp(l, 0.0, 1.0));
     // (a little haze over the ground toward the limb: the air seen slant)
     float slant = pow(1.0 - clamp(dot(n, v), 0.0, 1.0), 3.0);
     vec3 c = vCol * lit + vec3(0.35, 0.55, 0.95) * slant * 0.35 * day;

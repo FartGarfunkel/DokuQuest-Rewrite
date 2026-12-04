@@ -104,6 +104,7 @@ void addGroundGlobe(SkyEnv& e, const SystemSkyView& V) {
   g.angRadius = (float)std::asin(std::clamp(r / (r + alt), 0.0, 0.99995));
   e.globes.push_back(g);
 }
+float roundAirK(float alt) { return smoothstepf(120.f, 450.f, alt); }   // (how far out of a round world's air: 0 in it, 1 in space)
 void fillBodies(SkyEnv& e, const SystemSkyView& V, bool homeLand) {
   e.globes.clear(); e.nPlanets = 0;
   for (const SkyBody& b : V.bodies) {
@@ -266,6 +267,26 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.globes.erase(std::remove_if(e.globes.begin(), e.globes.end(), [&](const SkyGlobe& g) { return g.look && (g.look->key == hereKey || g.look->key == atKey); }), e.globes.end());
     }
     if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel") && !turned) tripSky(lv.info, e);
+    if (realm == REALM_SHIP && lv.world(REALM_MAIN).sphere.chunks > 0 && !(sr.is_object() && sr.contains("travel"))) {
+      // over the round home world, still in its upper air (parked, or climbing out from the hand-over at the air's edge):
+      // the sky's blue fades as it would for someone flying up there on foot, not black the moment the ship's in space
+      ShipPose sp = shipPoseDrawn(lv, nowSeconds());
+      const CubeSphere& HS = lv.world(REALM_MAIN).sphere;
+      if (sp.mode == FlyMode::Orbit && sp.body == "home") { sp.p = glm::normalize(glm::dvec3(-0.104, 0.966, -0.19)) * (1.16 * HS.radius); sp.q = glm::dquat(1, 0, 0, 0); sp.mode = FlyMode::Space; }
+      if (sp.mode == FlyMode::Space && sp.body == "home") {
+        const double alt = glm::length(sp.p) - HS.radius;
+        const float k = roundAirK((float)alt), kh = smoothstepf(200.f, 600.f, (float)alt);
+        if (k < 1) {
+          const vec3 up = vec3(glm::normalize(glm::transpose(glm::dmat3(glm::mat3_cast(sp.q))) * glm::normalize(sp.p)));
+          const float sh = glm::dot(glm::normalize(e.sunDir), up), dayF = smoothstepf(-0.2f, 0.25f, sh);
+          e.zenith = mixc(mixc(rgb(0x03060f), rgb(0x4f8ee8), dayF), e.zenith, k);
+          e.horizon = mixc(mixc(rgb(0x0b1222), rgb(0xb9d6f5), dayF), e.horizon, kh);
+          e.fog = mixc(mixc(rgb(0x0a101c), rgb(0xb3d0ee), dayF), e.fog, kh);
+          e.stars = std::max(e.stars * k, 1 - dayF); e.backK *= std::max(k, 1 - dayF);
+          e.spaceGrad = k > 0.5f; e.gradK *= k;
+        }
+      }
+    }
     return e;
   }
   if (const BodyCard* body = bodyOfRealm(realm)) {   // another world of the home system (gen/space_bodies.h): its own sky
@@ -355,7 +376,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       // a round planet (world/cube_sphere.h): the sun stays put in space and the planet turns under it, so it's day on
       // one side of the world and night on the other; here, the sun as it stands over this spot
       const CubeSphere& PS = lv.world(REALM_MAIN).sphere;
-      vec3 roundSun(0);
+      vec3 roundSun(0); float altK = 0;
       SystemSkyView RV;   // (a round home world: the system's sky turned to the spot you stand on)
       if (PS.chunks > 0 && realm == REALM_MAIN) {
         // the system model (sim/system_model.h) gives the sky over the landing ground, whose axes are the planet's own space
@@ -385,10 +406,13 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.sunDir = roundSun != vec3(0) ? roundSun : glm::normalize(vec3(std::cos(ang), sh, 0.25f));
       if (roundSun != vec3(0)) {   // (rising out of a round planet's air: the sky goes to space's black and its stars)
         const float alt = (float)(g_cam.y - (dimBase(DIM_OVERWORLD) + SEA_LEVEL));
-        const float k = smoothstepf(300.f, 1100.f, alt);   // (the air ends about a kilometre up: the open-space reference's 600..1276 for its planets)
+        // (the air thins over 120..450 overhead and 200..600 along the horizon, so the blue sinks to a band low round the
+        // planet's rim before it's gone: the open-space reference's 600..1276, scaled to our smaller worlds)
+        const float k = roundAirK(alt), kh = smoothstepf(200.f, 600.f, alt);
+        altK = k;
         if (k > 0) {
-          e.zenith = mixc(e.zenith, rgb(0x000003), k); e.horizon = mixc(e.horizon, rgb(0x02030b), k);
-          e.fog = mixc(e.fog, rgb(0x000000), k); e.stars = std::max(e.stars, k); e.sunGlow *= 1 - k;
+          e.zenith = mixc(e.zenith, rgb(0x000003), k); e.horizon = mixc(e.horizon, rgb(0x02030b), kh);
+          e.fog = mixc(e.fog, rgb(0x000000), kh); e.stars = std::max(e.stars, k); e.sunGlow *= 1 - kh;
           e.cloud = 0; e.mist = 0;
           if (k > 0.9f) { e.globeDist = 0; e.globeDir = vec3(0); e.belowLook = nullptr; e.space = true; e.spaceGrad = true; e.gradK = 0.75f * k; e.backK = k; }   // (out of the air: space's own sky, no fog over the planet)
         }
@@ -412,7 +436,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
         const float st = e.stars, bk = e.backK;
         fillBodies(e, RV, false);
         e.sunDir = roundSun; e.sunDisc = RV.sunAngRadius;
-        e.bodyDay = dayF; e.bodyThick = 0.32f; e.bodyHaze = e.horizon;
+        e.bodyDay = dayF * (1 - altK); e.bodyThick = 0.32f * (1 - altK); e.bodyHaze = e.horizon;   // (out of the air: solid, unwashed)
         e.stars = st; e.backK = std::max(bk, 0.2f * e.stars);
       }
       if (realm == REALM_MAIN && riftStability(lv) < 15) {   // riftarc.js: the Overworld's sky going wrong near the end
@@ -838,7 +862,7 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
   f.apply(shader);
   shader.set("uInvViewProj", glm::inverse(f.cam.proj * mat4(mat3(f.cam.view))));
   shader.set("uZenith", e.zenith); shader.set("uHorizon", e.horizon);
-  shader.set("uSunGlow", e.sunGlow); shader.set("uStars", e.stars); shader.set("uVoid", e.voidBelow ? 1.f : 0.f);
+  shader.set("uSunGlow", e.sunGlow); shader.set("uStars", e.stars); shader.set("uFakeStars", e.spaceSys && e.galaxySeed ? 0.f : 1.f); shader.set("uVoid", e.voidBelow ? 1.f : 0.f);
   shader.set("uStorm", e.hasStorm ? e.storm : vec4(0, 1, 1000, 0)); shader.set("uStormCol", e.stormCol);
   shader.set("uAurora", e.aurora); shader.set("uRainbow", e.rainbow); shader.set("uSkyT", (float)std::fmod(skyT, 10000.0));
   shader.set("uShowSun", e.showSun && !e.underwater ? 1.f : 0.f); shader.set("uSunFade", 1.f - e.cloud);

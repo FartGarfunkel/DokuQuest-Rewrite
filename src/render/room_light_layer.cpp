@@ -31,7 +31,10 @@ public:
     const bool want = s.player && s.level && gfx.maxTexUnits >= 20 &&
                       !(s.app.settings.extra.contains("roomLight") && s.app.settings.extra["roomLight"] == false) &&
                       f.cam.pos.y < WORLD_H - 40;   // (over the world's column: no rooms, nothing to light from; its cells read dark)
-    if (!want) { f.roomVol = dummy; f.roomOn = false; return; }
+    // (high in the open air, over the loaded column: no chunk round the eye to bake, its cells would read as a dark room
+    // and black out the player)
+    const bool loadedHere = want && s.level->world(s.player->realm).chunk(dimOfY(std::clamp((int)std::floor(f.cam.pos.y), 0, WORLD_H - 1)), (int)std::floor(f.cam.pos.x) >> 4, (int)std::floor(f.cam.pos.z) >> 4) != nullptr;
+    if (!want || !loadedHere) { f.roomVol = dummy; f.roomOn = false; return; }
     RoomState& S = *st;
     if (S.ready.load()) {
       std::lock_guard<std::mutex> lk(S.mu);

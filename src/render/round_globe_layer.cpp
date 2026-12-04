@@ -88,6 +88,24 @@ GlobeMesh buildGlobe(const CubeSphere S, const DimGenerator* g, std::shared_ptr<
   std::vector<std::future<void>> parts;   // (a face each, side by side: the generator's sampling is the cost)
   for (int f = 0; f < 6; f++) parts.push_back(std::async(std::launch::async, [&, f] { buildFace(S, g, ct.get(), f, M.v.data() + (size_t)f * GN * GN); }));
   for (auto& p : parts) p.get();
+  // smoothed: each point's height and colour the mean of the 3x3 round it (one sample a point ~40 blocks apart read as
+  // spikes and blotches from orbit), the relief eased to 0.6 over the sea (a land's peaks seen from a thousand up)
+  {
+    const double seaR = S.radius + (SEA_LEVEL - (S.datumY - dimBase(DIM_OVERWORLD)));
+    std::vector<GlobeVert> out = M.v;
+    for (int f = 0; f < 6; f++) for (int b = 0; b < GN; b++) for (int a = 0; a < GN; a++) {
+      double rs = 0; vec3 cs(0); int n = 0;
+      for (int db = -1; db <= 1; db++) for (int da = -1; da <= 1; da++) {
+        const GlobeVert& q = M.v[(size_t)f * GN * GN + std::clamp(b + db, 0, GN - 1) * GN + std::clamp(a + da, 0, GN - 1)];
+        rs += glm::length(glm::dvec3(q.x, q.y, q.z)); cs += rgbOf(q.rgba); n++;
+      }
+      GlobeVert& o = out[(size_t)f * GN * GN + b * GN + a];
+      const glm::dvec3 d = glm::normalize(glm::dvec3(o.x, o.y, o.z));
+      const double r = seaR + std::max(0.0, rs / n - seaR) * 0.6;
+      o.x = (float)(d.x * r); o.y = (float)(d.y * r); o.z = (float)(d.z * r); o.rgba = pack(cs / (float)n);
+    }
+    M.v.swap(out);
+  }
   for (int f = 0; f < 6; f++) for (int b = 0; b + 1 < GN; b++) for (int a = 0; a + 1 < GN; a++) {
     const u32 o = (u32)(f * GN * GN), i00 = o + b * GN + a, i10 = i00 + 1, i01 = i00 + GN, i11 = i01 + 1;
     // (wound so the outside faces out: U x V = N for every face)
@@ -138,6 +156,7 @@ public:
     prog->set("uModel", mat4(M));
     prog->set("uCentre", vec3(c * k));
     prog->set("uSun", f.sunDir);
+    prog->set("uRad", (float)S->radius);
     GLboolean cull = glIsEnabled(GL_CULL_FACE), blend = glIsEnabled(GL_BLEND);
     glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE);
@@ -172,7 +191,7 @@ private:
       if (!colours) colours = lod::makeColorTable(s.app.tiles);
       const CubeSphere SS = S; auto ct = colours;
       // (kept in the save once made: the planet's land never changes its plan)
-      const fs::path cache = s.level->folder / ("globe_" + std::to_string(realm) + "_" + std::to_string((int)S.radius) + ".bin");
+      const fs::path cache = s.level->folder / ("globe2_" + std::to_string(realm) + "_" + std::to_string((int)S.radius) + ".bin");
       job = std::async(std::launch::async, [SS, g, ct, cache] {
         GlobeMesh m;
         const auto raw = readFile(cache);

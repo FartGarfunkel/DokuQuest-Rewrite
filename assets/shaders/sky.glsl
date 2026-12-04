@@ -15,6 +15,7 @@ void main() {
 #ifdef FRAGMENT
 uniform mat4 uInvViewProj;
 uniform vec3 uZenith, uHorizon, uSunGlow, uStormCol;
+uniform float uFakeStars;   // 0: every point of light is a real system of the galaxy (render/sky_bodies.cpp GalaxyPoints), none painted
 uniform float uStars, uVoid, uAurora, uRainbow, uSkyT, uShowSun, uSunFade;
 uniform vec4 uStorm;
 uniform int uMoonPhase;
@@ -191,7 +192,7 @@ void main() {
   }
   if (uStars > 0.0 && (d.y > 0.0 || uSpace > 0.5)) {
     // (they twinkle through air; in space and over airless land they hold still)
-    c += starField(d, starK, uSpaceGrad > 0.5 ? 0.0 : 1.0) * uStars * (uSpace > 0.5 ? 1.0 : clamp(d.y * 3.0, 0.0, 1.0));
+    c += starField(d, starK, uSpaceGrad > 0.5 ? 0.0 : 1.0) * uStars * uFakeStars * (uSpace > 0.5 ? 1.0 : clamp(d.y * 3.0, 0.0, 1.0));
   }
   // the northern lights: curtains of green, purple at the top, folding and drifting across the north
   if (uAurora > 0.001 && d.y > 0.0) {
