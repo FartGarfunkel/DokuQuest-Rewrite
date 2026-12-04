@@ -29,7 +29,8 @@ public:
     FrameCtx& f = s.frame;
     if (!dummy) { glGenTextures(1, &dummy); glBindTexture(GL_TEXTURE_3D, dummy); const u8 z[4] = {0, 0, 0, 0}; glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA8, 1, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, z); }
     const bool want = s.player && s.level && gfx.maxTexUnits >= 20 &&
-                      !(s.app.settings.extra.contains("roomLight") && s.app.settings.extra["roomLight"] == false);
+                      !(s.app.settings.extra.contains("roomLight") && s.app.settings.extra["roomLight"] == false) &&
+                      f.cam.pos.y < WORLD_H - 40;   // (over the world's column: no rooms, nothing to light from; its cells read dark)
     if (!want) { f.roomVol = dummy; f.roomOn = false; return; }
     RoomState& S = *st;
     if (S.ready.load()) {

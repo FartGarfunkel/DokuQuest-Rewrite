@@ -3,6 +3,7 @@
 // are ready), what to make next (distWork, on the thread pool instead of a few ms a frame), summaries
 // of real chunks (loaded, or out of the save) and drawing (drawDistant: cut away chunk by chunk where
 // the real chunks are drawn, the storm's shadow and rain over it, fog at the far edge).
+#include "render/planet_bend.h"
 #include "render/distant.h"
 #include <cstring>
 #include "render/sky.h"
@@ -537,6 +538,8 @@ void DistantTerrain::update(Level& lv, World& w, const FrameCtx& f, ThreadPool& 
 void DistantTerrain::draw(const FrameCtx& f, const SkyEnv& env, const TileTextures& tex) {
   if (f.portalDepth > 0 && (f.cam.realm != REALM_MAIN || f.land < 0 || f.land >= DIM_COUNT || !bands[f.land]->active)) return;   // a portal's view: only into a land drawn here
   if (f.portalDepth == 0) drawn = 0;
+  // (high over a round planet the whole globe is in view: the planet itself stands for the far land, render/round_globe_layer.cpp)
+  if (f.planet.chunks > 0 && f.cam.pos.y - f.planet.datumY > ROUND_LAND_TOP) return;
   bool any = false;
   for (auto& b : bands) if (b->active && !b->draw.empty()) any = true;
   if (!any) return;

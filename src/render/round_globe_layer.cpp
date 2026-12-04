@@ -7,6 +7,7 @@
 #include "client/session.h"
 #include "render/frame.h"
 #include "render/gl.h"
+#include "render/planet_bend.h"
 #include "render/distant.h"
 #include "render/mesher.h"
 #include "client/app.h"
@@ -105,7 +106,19 @@ public:
   void drawOpaque(GameSession& s, const FrameCtx& f) override {
     glm::dmat3 T; glm::dvec3 off; const CubeSphere* S = nullptr;
     int realm = -1;
-    if (!s.level || !shipRoundPlanetFrame(*s.level, nowSeconds(), T, off, S, &realm) || !S) return;
+    if (!s.level) return;
+    bool fromShip = shipRoundPlanetFrame(*s.level, nowSeconds(), T, off, S, &realm) && S;
+    if (!fromShip) {   // (high over a round planet, anyway you got there: its whole globe under you, past the land drawn)
+      if (!s.player || f.cam.realm != REALM_MAIN) return;
+      const CubeSphere& HS = s.level->world(REALM_MAIN).sphere;
+      if (HS.chunks <= 0) return;
+      const double alt = f.cam.pos.y - HS.datumY;
+      if (alt < 150) return;
+      S = &HS; realm = REALM_MAIN;
+      const PlanetView V = planetView(f);   // (render/planet_bend.h: the sphere's space to the camera's cells)
+      T = V.invJ;
+      off = V.invJ * (-V.C) + glm::dvec3(f.cam.origin);   // (the planet's centre, in world terms so the code below works the same)
+    }
     if (!ensureMesh(s, realm, *S)) return;
     if (!prog && !failed) {
       prog = std::make_unique<Shader>();
@@ -129,7 +142,19 @@ public:
     glEnable(GL_CULL_FACE); glCullFace(GL_BACK); glDisable(GL_BLEND);
     glEnable(GL_DEPTH_TEST); glDepthFunc(GL_LEQUAL); glDepthMask(GL_TRUE);
     glBindVertexArray(vao);
+    prog->set("uShell", 0.f);
     glDrawElements(GL_TRIANGLES, (GLsizei)nIdx, GL_UNSIGNED_INT, nullptr);
+    {   // its air: a shell a little out from the ground, glowing at the rim where you look through the most of it, lit on
+      // the day side (the open-space reference's blue ring round a world with air)
+      glm::dmat4 MA = M; const double sk = 1.0 + std::max(0.02, 120.0 / S->radius);
+      for (int a = 0; a < 3; a++) MA[a] = M[a] * sk;
+      MA[3] = M[3];
+      prog->set("uModel", mat4(MA)); prog->set("uShell", 1.f);
+      glEnable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE); glDepthMask(GL_FALSE);
+      glCullFace(GL_FRONT);   // (its far inside: the glow behind the limb as well as over the ground)
+      glDrawElements(GL_TRIANGLES, (GLsizei)nIdx, GL_UNSIGNED_INT, nullptr);
+      glCullFace(GL_BACK); glDisable(GL_BLEND); glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+    }
     glBindVertexArray(0);
     glDepthMask(GL_TRUE);
     if (!cull) glDisable(GL_CULL_FACE);

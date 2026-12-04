@@ -625,7 +625,9 @@ void WorldRenderer::drawPass(const FrameCtx& f, int pass) {
     const bool cull = !clip && !noCull && band >= 0 && band < DIM_COUNT;
     if (cull) caveWalk(f, band);
     const PlanetView pv = round ? planetView(f) : PlanetView();
+    const bool overLand = round && f.cam.pos.y - f.planet.datumY > ROUND_LAND_TOP;   // (the whole planet in view: its globe, not its blocks)
     for (auto& [k, m] : meshes) {
+      if (overLand) break;
       vec3 rel = round ? planetBendCPU(f, glm::dvec3(m->origin), &pv) : vec3(glm::dvec3(m->origin) - f.cam.origin);
       // the land next door: only near its edge. But the Overworld and the Underworld under it are one rock, its caves running
       // on into the other's: drawn as far as the view goes up or down (from a deep cave, the ceiling over 56 blocks up, in

@@ -369,6 +369,16 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.fog = mixc(mixc(rgb(0x0a101c), rgb(0xb3d0ee), dayF), rgb(0xe88a5a), sunset * 0.4f);
       e.stars = 1 - dayF; e.showSun = true;
       e.sunDir = roundSun != vec3(0) ? roundSun : glm::normalize(vec3(std::cos(ang), sh, 0.25f));
+      if (roundSun != vec3(0)) {   // (rising out of a round planet's air: the sky goes to space's black and its stars)
+        const float alt = (float)(g_cam.y - (dimBase(DIM_OVERWORLD) + SEA_LEVEL));
+        const float k = smoothstepf(700.f, 2600.f, alt);
+        if (k > 0) {
+          e.zenith = mixc(e.zenith, rgb(0x000003), k); e.horizon = mixc(e.horizon, rgb(0x02030b), k);
+          e.fog = mixc(e.fog, rgb(0x000000), k); e.stars = std::max(e.stars, k); e.sunGlow *= 1 - k;
+          e.cloud = 0; e.mist = 0;
+          if (k > 0.9f) { e.globeDist = 0; e.globeDir = vec3(0); e.belowLook = nullptr; e.space = true; e.spaceGrad = true; e.gradK = 0.75f * k; e.backK = k; }   // (out of the air: space's own sky, no fog over the planet)
+        }
+      }
       e.sunGlow = vec3(sunset * 0.9f, sunset * 0.45f, sunset * 0.15f);
       if (real) {
         e.realSky = true; e.moonPhase = sv.moonPhase; e.sunDir = sv.sunDir; e.moonDir = sv.moonDir; e.moonSize = sv.moonSize; e.eclipse = sv.eclipse; e.lunarEclipse = sv.lunarEclipse;
@@ -378,7 +388,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
         // by day the sky's light lies over them, low down the haze thickens
         const SystemSkyView V = systemSkyView(lv.info, "home", false);
         fillBodies(e, V, true);
-        addGroundGlobe(e, V);
+        if (g_roundRadius <= 0) addGroundGlobe(e, V);   // (a round home world: the planet itself is drawn, render/round_globe_layer.cpp)
         e.starRot = sv.starRot;
         e.bodyDay = dayF; e.bodyThick = 0.32f; e.bodyHaze = e.horizon;
         e.backK = 0.2f * e.stars;   // (the galaxy's band and the nebulae faint over a clear night)
@@ -650,6 +660,12 @@ void SkyRenderer::computeFrame(const Level& clv, FrameCtx& f, int rd, bool prima
   float far = std::max(48.f, rd * 16.f);
   float viewFar = g_farRange > 0 ? std::max(far, g_farRange) : far;
   vec2 fr = e.underwater ? (e.emberFog ? (eyeLiq == 1 ? vec2(0, 30) : vec2(0, 2.5f)) : vec2(0, 22)) : vec2(viewFar * e.fogStart, viewFar - 6);
+  // (a round planet seen from high over it: the fog is the air's, thinning as you rise, not a wall at a distance from the
+  // eye: the land straight under you stays in view, and from orbit there's none)
+  if (g_roundRadius > 0 && !e.underwater && realm == REALM_MAIN) {
+    const float alt = std::max(0.f, (float)(f.cam.pos.y - (dimBase(DIM_OVERWORLD) + SEA_LEVEL)) - 60.f);
+    fr += vec2(alt * 1.4f, alt * 3.2f);
+  }
   const float dtSky = primary && skyT > 0 ? (float)std::clamp(f.time - skyT, 0.0, 0.25) : 0.f;
   if (e.emberFog && !e.underwater) {   // linear from the camera to the render distance (512 at most); the Old World closer
     // the Old World's fog eases in and out rather than snapping at the land's edge
@@ -809,7 +825,7 @@ void SkyRenderer::draw(const FrameCtx& f, bool behind) {
   shader.set("uSunDir", e.sunDir);
   shader.set("uRealSky", e.realSky ? 1.f : 0.f);
   shader.set("uSpace", e.space ? 1.f : 0.f); shader.set("uSpin", e.spin);
-  shader.set("uGlobeKind", (float)e.globeKind); shader.set("uGlobeDir", glm::normalize(e.globeDir)); shader.set("uGlobeDist", std::max(1.01f, e.globeDist));
+  shader.set("uGlobeKind", (float)e.globeKind); shader.set("uGlobeDir", glm::normalize(e.globeDir)); shader.set("uGlobeDist", e.globeDist <= 0.f && g_roundRadius > 0 ? 0.f : std::max(1.01f, e.globeDist));
   // the Sky Kit: space's three bands, the sun's disc and glow, a land's own air, the world under the ship's paint
   shader.set("uSpaceGrad", e.spaceGrad ? 1.f : 0.f); shader.set("uGradK", e.gradK);
   shader.set("uPalTop", e.palTop); shader.set("uPalMid", e.palMid); shader.set("uPalBottom", e.palBottom); shader.set("uSysUp", e.sysUp);

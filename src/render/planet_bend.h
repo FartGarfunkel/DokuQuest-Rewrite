@@ -11,14 +11,22 @@
 
 namespace dq {
 
+// over this height (blocks over the sea datum) a round planet is drawn as its globe alone (its land and far land left out)
+constexpr double ROUND_LAND_TOP = 1800;
 struct PlanetView { glm::dvec3 C{0}; glm::dmat3 invJ{1}; };
 inline int planetFaceOf(const CubeSphere& S, double x, double& i) { return S.laneFace(x, i); }
 inline PlanetView planetView(const FrameCtx& fc) {
   const CubeSphere& S = fc.planet; PlanetView V;
   const glm::dvec3 o = fc.cam.origin; double i; const int f = planetFaceOf(S, o.x, i); const double j = o.z;
   V.C = S.spherePoint(f, i, j, o.y);
-  const glm::dvec3 Ji = S.spherePoint(f, i + 1, j, o.y) - V.C, Jy = S.spherePoint(f, i, j, o.y + 1) - V.C, Jj = S.spherePoint(f, i, j + 1, o.y) - V.C;
-  V.invJ = glm::inverse(glm::dmat3(Ji, Jy, Jj));
+  // (the camera's own frame on the sphere, square and true to size: east along its cells' x, up out of the planet, south
+  // along z. Its cells' own steps would stretch everything by their width at the camera's height: from high over the
+  // planet the land and the globe came out squashed)
+  const glm::dvec3 Ji = S.spherePoint(f, i + 1, j, o.y) - V.C;
+  const glm::dvec3 up = glm::normalize(V.C);
+  const glm::dvec3 east = glm::normalize(Ji - up * glm::dot(Ji, up));
+  const glm::dvec3 south = glm::cross(east, up);
+  V.invJ = glm::transpose(glm::dmat3(east, up, south));
   return V;
 }
 // a world point (its flat coordinates) to where it's drawn relative to the camera's block

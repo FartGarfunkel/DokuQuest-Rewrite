@@ -327,7 +327,7 @@ void main() {
   if (uDeck > 0.0) { vec4 dk = cloudDeck(d); c = mix(c, dk.rgb, dk.a); }
   // in orbit: the home world filling the sky below, lit by the sun, turning once a day: seas, land, ice at the poles,
   // cloud drifting over it, its night side dark, a thin blue rim of air at its edge (in front of anything behind it)
-  if (uSpace > 0.5) {
+  if (uSpace > 0.5 && uGlobeDist > 0.5) {   // (none: a round planet's own globe is drawn from its land, render/round_globe_layer.cpp)
     vec3 pc = normalize(uGlobeDir);
     vec3 C = pc * uGlobeDist;
     float bq = dot(d, C), disc = bq * bq - (dot(C, C) - 1.0);

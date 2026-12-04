@@ -117,6 +117,7 @@ void CreatureDraw::end() { glBindVertexArray(0); }
 // brightest open cell round it lights it, sky and block each. (It had been drawn solid black: the owner's pigs set down
 // by a fence or under a roof. In a dark cave the cells round it are as dark: still dark)
 VoxelLight lightAt(const World& w, vec3 p) {
+  if (p.y >= WORLD_H - 1) return {1.f, 0.f};   // (over the world's column, high over a round planet: the open sun)
   const ivec3 c = lightCellOf(w, p);
   const Registry& R = reg();
   const u8 l0 = w.getLight(c.x, c.y, c.z);

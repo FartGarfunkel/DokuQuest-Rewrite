@@ -348,7 +348,8 @@ void GameSession::render() {
   { ProfScope ps("world.opaque"); worldRenderer.drawOpaque(frame); }
   { ProfScope ps("world.cutout"); worldRenderer.drawCutout(frame); }
   if (skyLast) { ProfScope ps("sky"); sky->draw(frame, true); }
-  for (auto& l : layers) { ProfScope ps(l->name(), ".opaque"); l->drawOpaque(*this, frame); }
+  static const char* skipL = std::getenv("DQ_SKIP_LAYERS");   // (debugging: layers left undrawn, by name)
+  for (auto& l : layers) { if (skipL && std::strstr(skipL, l->name())) continue; ProfScope ps(l->name(), ".opaque"); l->drawOpaque(*this, frame); }
   { ProfScope ps("world.fxCopy"); worldFxAfterOpaque(*this, frame); }   // corner shading, then the scene copied for the water
   { ProfScope ps("world.translucent"); worldRenderer.drawTranslucent(frame); }
   for (auto& l : layers) { ProfScope ps(l->name(), ".translucent"); l->drawTranslucent(*this, frame); }
