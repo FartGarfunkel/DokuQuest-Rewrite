@@ -302,11 +302,17 @@ void WorldRenderer::addFree(u32 base, u32 n) {
 }
 
 // ---------------------------------------------------------------- meshing
+// how far a point is from the camera (a round planet: through space, the faces' lanes are far apart in the flat numbers)
+static float secDistance(const World* w, const vec3& c, const vec3& cam) {
+  if (w && w->sphere.chunks > 0) return (float)glm::length(w->sphere.spaceOf(glm::dvec3(c)) - w->sphere.spaceOf(glm::dvec3(cam)));
+  return glm::distance(c, cam);
+}
 bool WorldRenderer::wantDetail(const SectionKey& k, const vec3& cam) const {
   if (plantDetail == 0) return false;
   // (All: two and a half times as far as Near, not the whole view: past that a plant is a few pixels, and full 3D plants
   // out to a far view were gigabytes of terrain memory and a meshing backlog that held the game up: seagrass alone 19M quads)
   const float R = plantDetail == 2 ? PLANT_DETAIL_R * 2.5f : PLANT_DETAIL_R;
+  if (w && w->sphere.chunks > 0) return secDistance(w, vec3(k.cx * 16 + 8, cam.y, k.cz * 16 + 8), cam) < R + 12;
   float dx = k.cx * 16 + 8 - cam.x, dz = k.cz * 16 + 8 - cam.z;
   return std::sqrt(dx * dx + dz * dz) < R + 12;
 }
@@ -499,7 +505,7 @@ void WorldRenderer::update(const Camera& cam, ThreadPool& pool, double budgetMs)
     for (auto it = dirtyQ.begin(); it != dirtyQ.end();) {
       if (!wanted(*it)) { parked.insert(*it); it = dirtyQ.erase(it); continue; }
       vec3 c(it->cx * 16 + 8, dimBase(it->dim) + it->sy * 16 + 8, it->cz * 16 + 8);
-      order.push_back({glm::distance(c, camPos), *it}); ++it;
+      order.push_back({secDistance(w, c, camPos), *it}); ++it;
     }
     std::sort(order.begin(), order.end(), [](auto& a, auto& b) { return a.first < b.first; });
     const double ts = nowSeconds();
@@ -531,7 +537,7 @@ void WorldRenderer::update(const Camera& cam, ThreadPool& pool, double budgetMs)
       if (!w->chunk(it->dim, it->cx, it->cz)) { it = parked.erase(it); continue; }
       if (wanted(*it)) {
         vec3 c(it->cx * 16 + 8, dimBase(it->dim) + it->sy * 16 + 8, it->cz * 16 + 8);
-        submit(*it, pool, glm::distance(c, camPos) - 10000, wantDetail(*it, camPos)); it = parked.erase(it);
+        submit(*it, pool, secDistance(w, c, camPos) - 10000, wantDetail(*it, camPos)); it = parked.erase(it);
       } else ++it;
     }
     for (auto it = meshes.begin(); it != meshes.end();) {

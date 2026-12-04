@@ -266,17 +266,26 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
   const Registry& R = reg();
   int baseY = dimBase(k.dim) + k.sy * 16;
   for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-    Chunk* c = w.chunk(k.dim, k.cx + dx, k.cz + dz);
+    // a round planet (world/cube_sphere.h): the neighbour past a face's edge is the next face's, cell by cell
+    const bool across = w.sphere.chunks > 0 && !w.sphere.inFace((k.cx + dx) * 16 + 8, (k.cz + dz) * 16 + 8);
+    Chunk* c0 = across ? nullptr : w.chunk(k.dim, k.cx + dx, k.cz + dz);
     // a Smooth world: a neighbour not here yet stands in as the centre's edge (the land runs on to it, not down into a
     // wall; meshed again when it arrives)
-    const bool standIn = !c && in.smooth;
-    if (standIn) c = center;
-    Chunk* other[DIM_COUNT] = {};
-    bool otherDone[DIM_COUNT] = {};
+    const bool standIn0 = !c0 && !across && in.smooth;
+    if (standIn0) c0 = center;
     int x0 = dx < 0 ? 15 : 0, x1 = dx > 0 ? 0 : 15, z0 = dz < 0 ? 15 : 0, z1 = dz > 0 ? 0 : 15;
     for (int zz = z0; zz <= z1; zz++) for (int xx = x0; xx <= x1; xx++) {
       int ox = xx + dx * 16, oz = zz + dz * 16;   // -1..16
-      const int x = standIn ? std::clamp(ox, 0, 15) : xx, z = standIn ? std::clamp(oz, 0, 15) : zz;   // (the cell read)
+      Chunk* c = c0; bool standIn = standIn0; int ax = xx, az = zz, acx = k.cx + dx, acz = k.cz + dz;
+      Chunk* other[DIM_COUNT] = {};
+      bool otherDone[DIM_COUNT] = {};
+      if (across) {
+        int gx = (k.cx + dx) * 16 + xx, gz = (k.cz + dz) * 16 + zz; w.sphereFix(gx, gz);
+        acx = gx >> 4; acz = gz >> 4; ax = gx & 15; az = gz & 15;
+        c = w.chunk(k.dim, acx, acz);
+        if (!c && in.smooth) { c = center; standIn = true; }
+      }
+      const int x = standIn ? std::clamp(ox, 0, 15) : ax, z = standIn ? std::clamp(oz, 0, 15) : az;   // (the cell read)
       if (c) { in.climate[((oz + 1) * N + (ox + 1)) * 2] = c->climate[(z * 16 + x) * 2]; in.climate[((oz + 1) * N + (ox + 1)) * 2 + 1] = c->climate[(z * 16 + x) * 2 + 1]; }
       for (int y = MeshInput::Y0; y <= 16; y++) {
         int gy = baseY + y, i = MeshInput::idx(ox, y, oz);
@@ -287,7 +296,7 @@ bool gatherMeshInput(const World& w, const SectionKey& k, MeshInput& in) {
         if (!inWorldY(gy)) { in.ids[i] = AIR; in.light[i] = gy < 0 ? 0 : 0xF0; in.rgb[i] = gy < 0 ? LightRgb{} : fullSunRgb(); continue; }
         int d = dimOfY(gy);
         const Chunk* vc = c;
-        if (d != k.dim) { if (!otherDone[d]) { other[d] = w.chunk(d, k.cx + dx, k.cz + dz); otherDone[d] = true; } vc = other[d]; }
+        if (d != k.dim) { if (!otherDone[d]) { other[d] = w.chunk(d, acx, acz); otherDone[d] = true; } vc = other[d]; }
         int ly = gy & 255;
         // (a Smooth world: the band over or under not here yet stands in as this band's edge row, so its rock runs on into
         // it; read as air, the rock at the band's edge was given a lid of land across it, a crease along every cave there.

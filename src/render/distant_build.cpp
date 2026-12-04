@@ -230,7 +230,7 @@ void buildTile(const TileInput& in, TileOutput& out) {
   };
   auto fromGenerator = [&](int wx, int wz, Col& c, ColumnSample& s, int k) {
     c.fill(AIR);
-    gen->sample(wx, wz, s);
+    gen->sampleRound(wx, wz, s);   // (a round planet: the face it's really on, gen/generator.h)
     if (s.height >= DIM_H) s.height = DIM_H - 1;
     if (s.height >= 0) {
       const int bottom = s.floatBottom >= 0 && s.floatBottom <= s.height ? s.floatBottom : 0;

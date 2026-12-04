@@ -131,7 +131,7 @@ void registerDefaultWorldGen() {
       case DIM_END: g = std::make_unique<EndGen>(o); break;
       default: g = std::make_unique<VoidGen>(); break;   // (no Skylands on a round planet)
     }
-    g->sphere = roundPlanetLayout((u32)o.seed);
+    g->sphere = roundPlanetLayout((u32)o.seed); g->seamBlend = d == DIM_OVERWORLD;
     return g;
   });
   WorldGen::registerType("pocket", [](int d, const WorldGenOptions& o) -> std::unique_ptr<DimGenerator> {

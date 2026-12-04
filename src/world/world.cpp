@@ -358,7 +358,12 @@ std::vector<ChunkKey> World::drainLoaded() { auto v = std::move(loadedQ); loaded
 std::vector<ChunkKey> World::drainUnloaded() { auto v = std::move(unloadedQ); unloadedQ.clear(); return v; }
 
 bool World::hasNeighbours(const Chunk& c) const {
-  for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) if ((dx || dz) && !chunk(c.dim, c.cx + dx, c.cz + dz)) return false;
+  for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+    if (!dx && !dz) continue;
+    int ncx = c.cx + dx, ncz = c.cz + dz;
+    if (sphere.chunks > 0 && !sphere.inFace(ncx * 16 + 8, ncz * 16 + 8)) { int x = ncx * 16 + 8, z = ncz * 16 + 8; sphereFix(x, z); ncx = x >> 4; ncz = z >> 4; }   // (past a seam: the next face's)
+    if (!chunk(c.dim, ncx, ncz)) return false;
+  }
   return true;
 }
 
@@ -397,6 +402,10 @@ void World::insertChunk(std::unique_ptr<Chunk> c) {
   ChunkKey k = c->key();
   inFlight.erase(k);
   if (map.count(k)) return;
+  if (sphere.chunks > 0 && !sphere.inFace(k.cx * 16 + 8, k.cz * 16 + 8)) {   // (a round planet: nothing lives past a face's edge)
+    static int said = 0; if (said++ < 5) DQ_WARN("round planet: a chunk past a face's edge (%d, %d) dropped", k.cx, k.cz);
+    return;
+  }
   bool wasLoaded = c->extra.is_object() && c->extra.contains("_loaded");
   if (wasLoaded) c->extra.erase("_loaded");
   Chunk* raw = c.get();

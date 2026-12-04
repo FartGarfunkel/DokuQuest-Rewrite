@@ -58,6 +58,10 @@ public:
   // a round planet's layout (world/cube_sphere.h; chunks 0: flat): its faces' land drawn together where they meet
   // (gen/sphere_seam.cpp, after generate)
   CubeSphere sphere{0, 0, 0};
+  bool seamBlend = false;    // (its land's seams drawn together: the Overworld's)
+  // sample() on a round planet: past a face's edge the next face's column, raised or lowered as its seam's blend has it
+  // (the far land reads this)
+  void sampleRound(int wx, int wz, ColumnSample& out) const;
 };
 
 struct WorldGenOptions {
