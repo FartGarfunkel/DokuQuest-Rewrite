@@ -331,7 +331,7 @@ PlayerInput PlayerController::floatInput(const MoveOpts& mo, const PlayerInput& 
     } else toastMsg("No pack on your back to fly with: a jetpack or thruster pack goes in the cape slot");
   }
   mi.crawl = false;
-  if (mo.flight && !adriftTip) { adriftTip = true; toastMsg("Floating \xE2\x80\x94 move to fly where you look, jump up, sneak down, sprint to boost \xC2\xB7 tap sneak twice for drift"); }
+  (void)adriftTip;   // (floating's keys are in How to Play now, not a pop-up: the owner, 2026-12-03)
   return mi;
 }
 

@@ -52,7 +52,9 @@ std::vector<ShipAlert> shipAlerts(Level& lv, const Player* p) {
     const ShipLayout& L = shipLayout(shipDesignOf(lv));
     const int b = dimBase(DIM_OVERWORLD);
     const ivec3 head(ifloor(p->pos.x), ifloor(p->pos.y + p->eye), ifloor(p->pos.z));
-    const bool sealed = inSealedRoom(w, head);
+    // (the ship's air is its hull's, every room aboard, not a sealed room's: the same test the suit reads, sim/suit.h placeAir;
+    // the old room-seal test said HULL BREACH in a whole cockpit or cabin)
+    const bool sealed = inSealedRoom(w, head) || placeAir(lv, *p) == PlaceAir::Breathable;
     // a breach: no air in a room under the hull's own roof, away from the airlocks (an airlock open to space is no breach)
     if (!sealed && !p->creative()) {
       const bool inHull = head.x >= L.lo.x && head.x <= L.hi.x && head.z >= L.lo.z && head.z <= L.hi.z && head.y >= b + L.lo.y && head.y <= b + L.hi.y;
