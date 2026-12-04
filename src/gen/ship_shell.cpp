@@ -159,6 +159,7 @@ const ShipMount* shipMountOf(const std::string& key) {
     {"sk_wall_lamp", M::WALL, -0.5f, -0.09f, 0.09f, 0.06f, 0.34f, false, 12},           // (its back plate)
     {"sk_emergency_beacon", M::WALL, -0.5f, -0.13f, 0.13f, -0.08f, 0.28f, false, 12},
     {"sk_emergency_beacon_off", M::WALL, -0.5f, -0.13f, 0.13f, -0.08f, 0.28f, false, 12},
+    {"sk_ramp_button", M::WALL, -0.5f, -0.17f, 0.17f, -0.18f, 0.28f, false, 12},
     {"sk_tool_rack", M::WALL, -0.495f, -0.45f, 0.45f, -0.25f, 0.35f, false, 8},
     {"sk_mission_radar", M::WALL, -0.5f, -0.38f, 0.38f, -0.26f, 0.46f, false, 8},
     {"breaker_panel", M::WALL, -0.495f, -0.495f, 0.495f, -0.495f, 0.495f, false, 8},   // (its box on the wall)

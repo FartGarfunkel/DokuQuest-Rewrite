@@ -330,7 +330,10 @@ struct ShipFly : LevelSystem {
       if (ev.launch > 0) lift = std::max(0.f, lift - ev.launch * shipTechStat(lv, "launchCost", 1.f));   // (efficient thrusters: less a take-off)
       if (ev.tookOff) { say("Lifting off", "rare"); sound("ship_liftoff", 60); sound("ship_gear_up", 30, 0.8f); }
       if (ev.landingStarted) { say("Coming in to land", ""); sound("ship_gear_down", 30, 0.8f); }
-      if (ev.landed) { say("Touchdown on " + shipOrbitName(lv) + ". The ramp is down.", "rare"); sound("ship_touchdown", 60); sound("ship_ramp_down", 30, 0.8f); }
+      if (ev.landed) {   // (a hatch's ramp waits for its button on the airlock's wall: sim/ship_cross.cpp)
+        if (shipRampHatch(lv)) { say("Touchdown on " + shipOrbitName(lv) + ". The ramp button is on the airlock's wall.", "rare"); sound("ship_touchdown", 60); }
+        else { say("Touchdown on " + shipOrbitName(lv) + ". The ramp is down.", "rare"); sound("ship_touchdown", 60); sound("ship_ramp_down", 30, 0.8f); }
+      }
       if (ev.exited) leave();
     }
     if (ev.cells > 0) shipDebugFuel(lv, std::max(0, shipFuel(lv) - ev.cells));

@@ -3,7 +3,7 @@
 // stern airlock with its floor hatch and ramp: their cells are the ship realm's, gen/ship_designs.cpp), and every part
 // bolted onto them is picked from the measured parts that kind's faces take: a wing pair on the hab's flanks, side
 // boosters or thruster stacks on the engine room, a reactor (on the engine room's roof, or the airlock's under a cowl),
-// a gun on the hab's roof, a sensor on the cockpit now and then, a rear engine on the stern, a paint scheme. Each pick is
+// a gun on the hab's roof, a sensor on the airlock's or engine room's roof now and then, a rear engine on the stern, a paint scheme. Each pick is
 // kept only while the assembly holds together (shipAssemblyProblem: the same rules the workshop builds by), so the ship
 // always has its cockpit, hab, gear, thrusters, reactor, accessway and weapon.
 #include "sim/ship_modules.h"
@@ -89,8 +89,9 @@ bool corvetteAssembly(i32 seed, ShipAssembly& out, const json& cuts) {
   // ---- the gun on the hab's roof (the starter's turret)
   if (!fit(R.pick({"gun_a", "gun_b", "gun_c", "gun_d", "gun_e", "gun_f", "gun_h", "turret_cannon", "turret_twin", "turret_rotary"}), HAB, "top"))
     fit("turret_cannon", HAB, "top");
-  // ---- a sensor on the cockpit's roof, now and then
-  if (R.f() < 0.45f) fit(R.pick({"scanner_dish", "scanner_array", "scanner_radome"}), COCKPIT, "top");
+  // ---- a sensor now and then: on the airlock's roof, else the engine room's (never the cockpit's: nothing bolts onto a
+  // cockpit's roof, the reference's rule, the owner 2026-12-03)
+  if (R.f() < 0.45f) { const std::string s = R.pick({"scanner_dish", "scanner_array", "scanner_radome"}); if (!fit(s, AIRLOCK, "top")) fit(s, ENGINE, "top"); }
   // ---- a rear engine on the stern
   if (R.f() < 0.75f) fit(R.pick({"engine_a", "engine_b", "engine_c", "engine_d", "engine_e", "engine_f", "engine_g", "engine_h", "engine_j", "drive_twin", "drive_ring"}), AIRLOCK, "aft");
   // ---- its paint: bare plates now and then, else one of the paint rack's schemes

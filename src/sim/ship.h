@@ -90,6 +90,8 @@ void shipDebugBoard(Level& lv, Player& p);
 void shipTravelOrSend(Level& lv, Player& p, const std::string& to);
 // main power back up (the ship's mind rebooted, sim/ship_mind.cpp): the lamps, the emergency lights out, the debris sites
 void shipPowerUp(Level& lv, Player& p);
+// standing on the teleporter pad at cell c (global y): your feet on its plate (its use and its beam ask for it)
+bool standingOnPad(const Player& p, ivec3 c);
 // the teleporter pad's menu (ui/teleport_screen.cpp): beam down to its choice (beamTargets' order, the world below first)
 void shipPadBeam(Level& lv, Player& p, int choice);
 void shipPadBeamOrSend(Level& lv, Player& p, int choice);   // a guest's goes to the host   // a guest's course goes to the host (sim/content.cpp)

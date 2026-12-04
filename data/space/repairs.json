@@ -29,7 +29,7 @@
     "ender_pearl": 1
    },
    "fixed": "sk_mended_panel",
-   "unlocks": "The teleporter reaches further: where you last beamed up from, your beam pads, beside your crewmates (sneak and use the pad to choose). The fabricator makes beam pads.",
+   "unlocks": "The teleporter reaches further: where you last beamed up from, your beam pads, beside your crewmates (the pad's menu lists them). The fabricator makes beam pads.",
    "where": "home"
   },
   {
@@ -59,7 +59,7 @@
     "diamond": 1
    },
    "fixed": "sk_mended_panel",
-   "unlocks": "The cargo beam: what you carry in your arms goes up and down with you. And the ship can cruise again on its reserve tank: the navigation table plots the near places, the Moon and the waystation.",
+   "unlocks": "The cargo beam: what you carry in your arms goes up and down with you. And the ship can cruise again on its reserve tank: the helm plots the near places, the Moon and the waystation.",
    "where": "home"
   },
   {
@@ -105,7 +105,7 @@
     "diamond": 1
    },
    "fixed": "nav_table",
-   "unlocks": "The star charts: set a course at the navigation table for the far worlds, the giant Thane and its moon Brimstone.",
+   "unlocks": "The star charts: set a course from the helm for the far worlds, the giant Thane and its moon Brimstone.",
    "where": "rust"
   },
   {
@@ -121,7 +121,7 @@
     "star_chart": 1
    },
    "fixed": "sk_mended_panel",
-   "unlocks": "The jump coil: wound with cloudgold, tuned with storm glass, its heart an ignium cell. Jumps to the stars past the home system (the navigation table lists them).",
+   "unlocks": "The jump coil: wound with cloudgold, tuned with storm glass, its heart an ignium cell. Jumps to the stars past the home system (the helm's charts list them).",
    "where": "thane+brimstone"
   }
  ]

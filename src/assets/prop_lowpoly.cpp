@@ -98,6 +98,7 @@ const std::map<std::string, Builder>& builders() {
       {"wall_terminal", {prop::wallTerminalP, 1200, vec3(-0.5f), vec3(0.5f, 1.5f, 0.5f)}},
       {"emergency_beacon", {prop::beaconOnP, 600, vec3(-0.5f), vec3(0.5f), true}},
       {"emergency_beacon_off", {prop::beaconOffP, 600, vec3(-0.5f), vec3(0.5f), true}},
+      {"ramp_button", {prop::rampButtonP, 700, vec3(-0.5f), vec3(0.5f), true}},
       {"hanging_lantern", {prop::hangingLanternP, 600, vec3(-0.5f), vec3(0.5f), true}},
       {"mugs", {prop::mugsP, 600}},
       {"datapad", {prop::datapadP, 600}},

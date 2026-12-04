@@ -47,6 +47,51 @@
    "key": "F1"
   },
   {
+   "do": "expect",
+   "block": [
+    0,
+    1663,
+    13
+   ],
+   "is": "sk_hull_cell"
+  },
+  {
+   "do": "tp",
+   "x": 2.4,
+   "y": 1664,
+   "z": 11.5
+  },
+  {
+   "wait": 10,
+   "do": "lookAt",
+   "x": 2,
+   "y": 1665,
+   "z": 11,
+   "fx": 0.95,
+   "fy": 0.6,
+   "fz": 0.5
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 60,
+   "do": "expect",
+   "block": [
+    0,
+    1663,
+    13
+   ],
+   "is": "sk_air_curtain"
+  },
+  {
+   "wait": 150,
+   "do": "shot",
+   "path": "corv_00_button.png"
+  },
+  {
    "do": "tpRamp"
   },
   {

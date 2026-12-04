@@ -24289,6 +24289,46 @@
     "side": "spruce_planks",
     "end": "spruce_planks"
    }
+  ],
+  "sk_teleporter_pad": [
+   {
+    "b": [
+     0,
+     0,
+     0,
+     16,
+     2,
+     16
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_pad_top"
+   }
+  ],
+  "sk_ramp_button": [
+   {
+    "b": [
+     5,
+     5,
+     0,
+     11,
+     12,
+     1.5
+    ],
+    "side": "sk_metal_dark",
+    "end": "sk_metal_dark"
+   },
+   {
+    "b": [
+     6.5,
+     8,
+     1.5,
+     9.5,
+     11,
+     3
+    ],
+    "side": "sk_metal_light",
+    "end": "sk_metal_light"
+   }
   ]
  }
 }

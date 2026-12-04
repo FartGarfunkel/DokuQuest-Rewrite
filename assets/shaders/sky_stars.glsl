@@ -8,10 +8,17 @@ layout(location = 2) in vec4 aLook;     // rgb its colour (brightness in), a its
 uniform mat4 uViewProj;                 // the camera's turn only
 uniform mat3 uToSky;                    // the system's frame -> this sky
 uniform vec2 uPx;                       // the screen's pixel in clip units (2 / size)
+uniform vec4 uBelow;                    // in orbit: the world under the ship (its way, how far in its radii; w 0 none)
 out vec2 vCorner;
 out vec3 vCol;
 void main() {
-  vec4 c = uViewProj * vec4(uToSky * aDir * 100.0, 1.0);
+  vec3 d = normalize(uToSky * aDir);
+  if (uBelow.w > 0.5) {   // behind the world under the ship: none (it's solid, nothing shows through it)
+    vec3 C = uBelow.xyz * uBelow.w;
+    float bq = dot(d, C), disc = bq * bq - (dot(C, C) - 1.0);
+    if (disc > 0.0 && bq > 0.0) { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); vCorner = vec2(9.0); vCol = vec3(0.0); return; }
+  }
+  vec4 c = uViewProj * vec4(d * 100.0, 1.0);
   c.xy += aCorner * aLook.a * uPx * c.w;
   gl_Position = vec4(c.xy, c.w * 0.99995, c.w);
   vCorner = aCorner; vCol = aLook.rgb;
