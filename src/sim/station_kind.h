@@ -51,6 +51,7 @@ struct StationKind {
   // solar, 1 radiator), antenna masts with dishes, clusters of tanks and pods at its stern, bands of lit windows round it
   int arms = 0, arrays = 0, arrayKind = 0, masts = 0, tanks = 0, bands = 1;
   int economy = EC_TRADING, wealth = 1, conflict = 0;
+  double alt = STATION_ALT;           // how far out it hangs from that world, in its radii (seeded: out in the system, the open-space reference's way)
   vec3 skyDir{0.45f, 0.62f, -0.64f};  // where it hangs in its world's sky over the landing ground (unit, x east, y up, z south)
   std::string variantName() const;    // e.g. "a ringed octahedron with a dome and a wheel"
 };

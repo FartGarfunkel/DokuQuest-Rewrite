@@ -230,7 +230,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     else if (isDerelictRealm(realm)) place = derelictKey(derelictSystemOfRealm(realm));   // (aboard a derelict: from where it drifts, sim/space_places.h)
     else if (realm != REALM_SHIP) { const std::string k = stationKeyOfRealm(realm); place = k.empty() ? std::string("home") : k; }
     if (realm != REALM_SHIP) if (const StationKind* sk = stationKind(stationKeyOfRealm(realm), (i32)lv.info.seed)) {   // (a station: from where it hangs, sim/station_kind.h)
-      const vec3 up = vec3(0, 1, 0) + sk->skyDir * (float)STATION_ALT;   // (its world's centre is down this way, so far in its radii)
+      const vec3 up = vec3(0, 1, 0) + sk->skyDir * (float)sk->alt;   // (its world's centre is down this way, so far in its radii)
       e.globeDir = -glm::normalize(up); e.globeDist = glm::length(up);
     }
     // the ship keeps station over the landing ground below: the world under it stays put while the sun and the sky go round

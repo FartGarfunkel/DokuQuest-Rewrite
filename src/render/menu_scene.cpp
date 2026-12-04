@@ -223,7 +223,7 @@ struct MenuScene::Impl {
     if (p.kind == MenuPlace::STATION) {
       station = stationKind(p.station, (i32)p.info.seed);
       if (station) {
-        const dvec3 sl = dvec3(0, 1, 0) + dvec3(station->skyDir) * STATION_ALT;   // (sim/station_kind.cpp stationPosition)
+        const dvec3 sl = dvec3(0, 1, 0) + dvec3(station->skyDir) * station->alt;   // (sim/station_kind.cpp stationPosition)
         at = -glm::normalize(sl); dist = glm::length(sl);
         hullModel = hull::stationHull(*station);
         const hull::StationShape S = hull::stationShape(*station);

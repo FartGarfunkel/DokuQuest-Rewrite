@@ -48,6 +48,12 @@ StationKind make(const std::string& key, i32 seed) {
   else if (const StarSystem* st = systemOfStation(key)) { k.name = st->stationName(); k.systemKey = st->key; k.world = st->worlds.empty() ? std::string() : st->worlds[0]; }
   u32 h = hash32(seed, 0x57A7, (int)std::hash<std::string>()(key) & 0x7fffffff, 11);
   k.seed = h | 1;
+  {   // where in its system it hangs: off any of the system's worlds (not always the first), and well out from it, 1.5 to 6
+      // of its radii (the open-space reference's stations sit out in the system, not over a world's ground)
+    const u32 w = hash32(seed, 0x57A8, (int)std::hash<std::string>()(key) & 0x7fffffff, 12);
+    if (key != "waystation") if (const StarSystem* st = systemOfStation(key)) if (!st->worlds.empty()) k.world = st->worlds[w % st->worlds.size()];
+    k.alt = 1.5 + 4.5 * ((w >> 8) & 1023) / 1023.0;
+  }
   auto roll = [&](int n) { h = h * 1664525u + 1013904223u; return (int)((h >> 9) % (u32)n); };
   k.body = (StationBody)roll(SB_COUNT);
   k.scale = 1.f + roll(6) * 0.05f;
@@ -105,7 +111,7 @@ bool stationPosition(const StationKind& k, const LevelInfo& info, glm::dvec3& po
   glm::dvec3 c; glm::dmat3 M; double r = 0;
   if (!placeSkyFrame(info, k.world.empty() ? std::string("home") : k.world, c, M, r, ahead)) return false;
   const glm::dmat3 Mt = glm::transpose(M);   // (the sky over the land -> the system's frame)
-  pos = c + Mt * (glm::dvec3(0, 1, 0) + glm::dvec3(k.skyDir) * STATION_ALT) * r;   // (the landing ground, then up its sky)
+  pos = c + Mt * (glm::dvec3(0, 1, 0) + glm::dvec3(k.skyDir) * k.alt) * r;   // (the landing ground, then up its sky)
   if (frame) *frame = Mt;                    // (its x, y, z: the land's east, up and south)
   return true;
 }
