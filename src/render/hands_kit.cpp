@@ -39,6 +39,7 @@ void handsItem(const ItemStack& s, const mat4& pose, VoxelLight L, vec4 tint) {
 }
 
 void handsPartDraw(App& app, ContentDraw& cd, const PackModel& M, const mat4& pose, vec2 light) {
+  cd.faceShade(true);   // (its faces shaded as the block's own: render/content_draw.h)
   for (const PackModelBox& b : M.boxes) {
     const vec3 a = b.from, z = b.to;
     auto rot = [&](vec3 p) { return packBoxTurned(b) ? packBoxTurn(b, p) : p; };
@@ -63,6 +64,7 @@ void handsPartDraw(App& app, ContentDraw& cd, const PackModel& M, const mat4& po
       cd.picture(tex, pose * q, uv, vec4(1), light, true);
     }
   }
+  cd.faceShade(false);
 }
 
 void handsText(ContentDraw& cd, const TPose& pose, float cx, float y, float cz, const std::string& text, float scale, float maxW, vec4 color, vec2 light) {

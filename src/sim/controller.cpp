@@ -127,7 +127,8 @@ void runGuestUse(Level& lv, Player& p, const json& a) {
     hit.id = lv.world(p.realm).getBlock(hit.block.x, hit.block.y, hit.block.z); hit.point = vec3(hit.block) + vec3(0.5f);
     if (a.contains("pt") && a["pt"].is_array() && a["pt"].size() == 3 && a["pt"][0].is_number() && a["pt"][1].is_number() && a["pt"][2].is_number()) {   // where on the block they aimed (kept to it)
       const vec3 pt(a["pt"][0].get<float>(), a["pt"][1].get<float>(), a["pt"][2].get<float>());
-      if (glm::all(glm::greaterThanEqual(pt, vec3(hit.block) - 0.01f)) && glm::all(glm::lessThanEqual(pt, vec3(hit.block) + 1.01f))) hit.point = pt;
+      // (up to half a block over it: a bench's top and an open lid stand up out of their cells)
+      if (glm::all(glm::greaterThanEqual(pt, vec3(hit.block) - 0.01f)) && glm::all(glm::lessThanEqual(pt, vec3(hit.block) + vec3(1.01f, 1.51f, 1.01f)))) hit.point = pt;
     }
     if (glm::distance(vec3(hit.block) + vec3(0.5f), p.pos) < 8) {
       pc.target = hit;
@@ -587,6 +588,8 @@ void PlayerController::updateTarget() {
       if (!landInside(w.getDens(c.x, c.y, c.z)) && (b == AIR || reg().tReplaceable[b])) hit.normal = side;
     }
   }
+  // a bench's top drawn over its cell (sim/worktable.h): aimed at where it's drawn, so a drawn square is the square aimed at
+  worktopAim(w, o, d, reach, hit);
   // an open hands-on chest's lid and buttons stand up out of its block: aimed at, they're the chest
   if (handsStations) {
     const double lim = hit.hit ? hit.dist : reach;

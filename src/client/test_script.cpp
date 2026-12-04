@@ -16,10 +16,12 @@
 //     hurt{entity,amount,tool,type,at} (strike the nearest creature of that type as the player, e.g. tool "axe")
 //     kill (the player / "local" dies)  drop{path} (a file dropped on the window) screen{name} (open a screen; "close" pops) data{key,value} wear{item,slot?}
 //     expect{screen | block:[x,y,z],is | entity,near | held | inv:slot,item,n | count:item,n | cursor:item |
-//            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
+//            container:[x,y,z],slot,item,n | blockEntity:[x,y,z],has:text | worktable:[x,y,z],cell,item,filled | bedEye:[lo,hi] (lying in bed, your eyes' height; rel: over the anchor) | typing (the text box being edited holds it; null: none) | tooltipNear (true: a tooltip beside the pad's highlight; false: none) | nav (the highlight is on an item with this text in its label)} navlog{tag} setting{key,value} lookAt{entity,job?,dist?: aim at (and stand dist south of) the nearest creature of a type} report{near?,ents?: a type, to list where each stands} shot{path} save leave open{world} quit
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/ship_fly.h"
+#include "sim/worktable.h"
+#include "world/shapes.h"
 #include "sim/ship_lift.h"
 #include "sim/ship_combat.h"
 #include "sim/space_places.h"
@@ -396,6 +398,22 @@ void runStep(App& a, const json& st1) {
     }
     vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
     p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+  } else if (op == "aimWorktop" && p && s) {   // aimWorktop{x,y,z, cell, dx, dz}: from your eyes at the middle of a bench's drawn square
+    // (0..8, row-major in its model; dx, dz: that far off the middle, in squares) where its model is drawn
+    // (assets/prop_lowpoly.h propCellMatrix, as render/prop_layer.cpp places it), not where the sim reads its squares
+    World& w = s->world();
+    const ivec3 b = at(st);
+    const BlockId id = w.getBlock(b.x, b.y, b.z);
+    const WorkTop* T = worktopAt(w, b);
+    if (!T) { result(false, "aimWorktop: no bench with its own top at " + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z)); return; }
+    const int c = std::clamp(st.value("cell", 4), 0, 8);
+    const float cw = (T->x1 - T->x0) / 3, cd = (T->z1 - T->z0) / 3;
+    const vec3 mp(T->x0 + (c % 3 + 0.5f + st.value("dx", 0.f)) * cw, T->y, T->z0 + (c / 3 + 0.5f + st.value("dz", 0.f)) * cd);
+    const WorldShapeNb nb(w, b.x, b.y, b.z);
+    const vec3 t = vec3(b) + vec3(propCellMatrix(w.placeRec(b.x, b.y, b.z), sinkOffset(id, nb), propMeta(reg().block(id).has("facing6"), w.getMeta(b.x, b.y, b.z))) * vec4(mp, 1));
+    const vec3 d = glm::normalize(t - (p->pos + vec3(0, p->eye, 0)));
+    p->pitch = std::asin(std::clamp(d.y, -1.f, 1.f)); p->yaw = std::atan2(-d.x, -d.z);
+    DQ_LOG("test: aimWorktop cell %d: its drawn middle %.3f %.3f %.3f", c, t.x, t.y, t.z);
   } else if (op == "lookSky" && p && s && st.value("what", std::string()) == "body") {   // lookSky{what: body, key, dx, dy}: aim at a body of the
     // star system from where you are (sim/system_model.h: the ship's orbit, a world's land, home), dx/dy degrees aside
     const BodyCard* here = bodyOfRealm(p->realm);
@@ -1080,6 +1098,15 @@ void runStep(App& a, const json& st1) {
       json* e = s->world().blockEntity(b.x, b.y, b.z);
       ItemStack got = e && e->contains("items") && (*e)["items"].is_array() && i < (int)(*e)["items"].size() ? ItemStack::fromJson((*e)["items"][i]) : ItemStack();
       stackOk(got, "container " + st["container"].dump() + " slot " + std::to_string(i));
+    }
+    if (st.contains("worktable") && s) {   // worktable:[x,y,z], cell, item, filled: what lies on a crafting table's square (sim/worktable.h)
+      const ivec3 b = at(st, "worktable");
+      const json* e = s->world().blockEntity(b.x, b.y, b.z);
+      const std::vector<ItemStack> g = worktableGrid(e ? *e : json());
+      std::string got; int n = 0;
+      for (int k = 0; k < 9; k++) { got += g[k].empty() ? "." : g[k].id.substr(0, 1); n += !g[k].empty(); }
+      if (st.contains("cell")) { const int k = std::clamp(st.value("cell", 0), 0, 8); result(g[k].id == st.value("item", std::string()), "the table's square " + std::to_string(k) + " holds " + st.value("item", std::string()) + " (squares " + got + ")"); }
+      if (st.contains("filled")) result(n == st.value("filled", 0), "the table has " + std::to_string(st.value("filled", 0)) + " squares filled (squares " + got + ")");
     }
     if (st.contains("blockEntity") && s) {
       ivec3 b = at(st, "blockEntity");

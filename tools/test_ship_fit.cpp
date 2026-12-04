@@ -19,6 +19,7 @@
 #include "gen/ship_shell.h"
 #include "sim/ship_modules.h"
 #include "sim/worktable.h"
+#include "sim/physics.h"
 #include "sim/level.h"
 #include "sim/player.h"
 #include "sim/events.h"
@@ -360,6 +361,48 @@ int main(int argc, char** argv) {
         }
       }
       check(bad == 0, "each of the bench's squares on its inlaid mat at every facing, set down square or turned (worst " + f2(worst) + " off)");
+      // and pointed at as you'd point at it (the owner, 2026-12-03: "the crafting grid on the bench still doesn't line up to the
+      // physical grid"): from a standing body's eyes in front of it, near and back, left and right, a look at each drawn
+      // mat's middle and at points near its corners — the controller's own aim (raycastBlocks, then worktopAim) — lands
+      // on that square. The box it's picked by ends 0.18 under the drawn top: without worktopAim the look went on to it
+      {
+        static const vec3 FRONT[4] = {{0, 0, 1}, {-1, 0, 0}, {0, 0, -1}, {1, 0, 0}};   // (its front at meta 0..3: its back toward -z, +x, +z, -x)
+        int looks = 0, wrong = 0, wrongBefore = 0; std::string firstWrong;
+        const BlockId hull = R.blockId("sk_hull_cell");
+        for (int meta = 0; meta < 4; meta++) for (int placed = 0; placed < 3; placed++) {
+          // (placed 2: as the ship's own, moved half a block back flush against its room's wall, its back half and the far
+          //  squares over it in the wall's invisible hull cells)
+          const ivec3 back = -ivec3(FRONT[meta]);
+          w.setBlock(at.x, at.y, at.z, bench, (u8)meta);
+          if (placed == 1) w.setPlaceRec(at.x, at.y, at.z, moved);
+          if (placed == 2) {
+            PlaceRec flush; flush.dx = (i8)(8 * back.x); flush.dz = (i8)(8 * back.z);
+            w.setPlaceRec(at.x, at.y, at.z, flush);
+            for (int dy = 0; dy <= 1; dy++) w.setBlock(at.x + back.x, at.y + dy, at.z + back.z, hull);
+          }
+          const mat4 M = glm::translate(mat4(1), vec3(at)) * propCellMatrix(w.placeRec(at.x, at.y, at.z), 0, (u8)meta);
+          const vec3 front = FRONT[meta], side(front.z, 0, -front.x), mid = vec3(at) + vec3(0.5f, 0, 0.5f);
+          for (float back : {0.75f, 1.1f, 1.5f}) for (float aside : {-0.5f, 0.f, 0.5f}) for (float eyeH : {1.45f, 1.62f, 1.8f}) {
+            const glm::dvec3 eye(mid + front * back + side * aside + vec3(0, eyeH, 0));
+            for (int c = 0; c < 9; c++) for (int k = 0; k < 5; k++) {   // (its middle, and a third of the way to each corner)
+              static const float OFF[5][2] = {{0, 0}, {-0.3f, -0.3f}, {0.3f, -0.3f}, {-0.3f, 0.3f}, {0.3f, 0.3f}};
+              const float cw = (T->x1 - T->x0) / 3, cd = (T->z1 - T->z0) / 3;
+              const vec3 mp(T->x0 + (c % 3 + 0.5f + OFF[k][0]) * cw, T->y, T->z0 + (c / 3 + 0.5f + OFF[k][1]) * cd);
+              const vec3 aim = vec3(M * vec4(mp, 1)), dir = glm::normalize(aim - vec3(eye));
+              RayHit h = raycastBlocks(w, eye, dir, 5);
+              const int before = h.hit && h.block == at ? worktableCell(w, h) : -1;
+              worktopAim(w, eye, dir, 5, h);
+              const int got = h.hit && h.block == at ? worktableCell(w, h) : -1;
+              looks++;
+              if (before != c) wrongBefore++;
+              if (got != c) { if (!wrong) firstWrong = "meta " + std::to_string(meta) + (placed == 2 ? " flush" : "") + " square " + std::to_string(c) + " read as " + std::to_string(got); wrong++; }
+            }
+          }
+          if (placed == 2) for (int dy = 0; dy <= 1; dy++) w.setBlock(at.x + back.x, at.y + dy, at.z + back.z, 0);
+        }
+        printf("  (bench looks: %d, %d off their square by the box's top alone)\n", looks, wrongBefore);
+        check(wrong == 0, "every look at a drawn square of the bench lands on that square (" + std::to_string(looks - wrong) + " of " + std::to_string(looks) + (wrong ? "; " + firstWrong : "") + ")");
+      }
       w.setBlock(at.x, at.y, at.z, bench, 1);
       check(std::fabs(worktableTopY(w, at) - (T->y + 0.5f)) < 1e-4f && worktableTopY(w, at) > 1.1f, "the bench's grid on its own top, at a standing hand's height (" + f2(worktableTopY(w, at)) + " up its cell)");
       // the scout's bench is that bench

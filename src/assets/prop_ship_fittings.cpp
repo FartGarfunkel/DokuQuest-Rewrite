@@ -124,7 +124,7 @@ void maintBench(Kit& K) {
   const WorkTop& T = *worktopOfProp("maint_bench");
   const float top = T.y - 0.006f;   // (the steel top's face; the mats a hair over it, the frame proud of them)
   const int board = tilePaint(K, "sk_pegboard", FULL, voxRGBA(64, 70, 78)), mat = tilePaint(K, "sk_skin_twill", vec4(0, 0, 6, 6), voxRGBA(30, 33, 37));
-  upright(K, vec3(0, top - 0.04f, 0.0f), vec3(0.48f, 0.04f, 0.4f), 0.02f, M.light);                  // the bench top
+  upright(K, vec3(0, top - 0.04f, 0.0f), vec3(T.hx, 0.04f, T.hz), 0.02f, M.light);                  // the bench top (aimed at as it's drawn: sim/worktable.h worktopAim)
   for (float x : {-0.42f, 0.42f}) for (float z : {-0.34f, 0.34f}) upright(K, vec3(x, (top - 0.08f - 0.5f) * 0.5f, z), vec3(0.035f, (top - 0.08f + 0.5f) * 0.5f, 0.035f), 0.f, M.dark);   // its legs
   upright(K, vec3(0, -0.3f, 0.0f), vec3(0.44f, 0.02f, 0.36f), 0.01f, M.dark);                       // the shelf under it
   upright(K, vec3(-0.2f, -0.23f, 0.05f), vec3(0.12f, 0.05f, 0.1f), 0.015f, M.redc);                 // a toolbox on it

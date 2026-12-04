@@ -41,9 +41,16 @@ bool worktableOffGrid(const World& w, const RayHit& hit);   // on the top, but o
 // its model's space (one block across, the floor at y -0.5, its back toward -z), the cells' surface at y, the squares over
 // x0..x1 and z0..z1. The grid turns with the bench (its block's facing) and sits where the bench sits (world/placement.h).
 // Any other table: its picture's squares (setWorktableGrid) on its block's top.
-struct WorkTop { float y, x0, z0, x1, z1; };
+struct WorkTop { float y, x0, z0, x1, z1; float hx = 0.48f, hz = 0.4f; };   // hx, hz: its whole top's half size (the rim round the squares)
 const WorkTop* worktopOfProp(const std::string& prop);
 const WorkTop* worktopAt(const World& w, ivec3 at);   // the bench's there (null: a plain table's top)
+// a bench's top stands over its cell (the owner, 2026-12-03: "the crafting grid on the bench still doesn't line up to the
+// physical grid"): the box it's picked by ends at its cell's top, 0.18 under the drawn squares, so a look at a drawn square
+// went on down to that box and met it further along, a square or more beyond the one aimed at. A look from eye along dir
+// (unit) that meets a bench's drawn top before what it hit (hit: raycastBlocks's, out to reach) aims at the bench's top
+// there: the hit becomes the bench, its top's face, at the point on its drawn top (a cell drawn by nothing, a ship's hull
+// cell its far squares stand in, doesn't hide it). true: the hit was changed
+bool worktopAim(const World& w, glm::dvec3 eye, vec3 dir, float reach, RayHit& hit);
 // the same squares for any table at `at`, in its cell's own frame (0..1 over the cell, before it was set down where it sits):
 // a square's middle on its top, the square a point on its top falls in (-1: off the grid), its top's height (the cells'
 // surface), and a square's four corners (the crafting scene lights the one aimed at)

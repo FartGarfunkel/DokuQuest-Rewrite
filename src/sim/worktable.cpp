@@ -6,9 +6,11 @@
 #include "sim/events.h"
 #include "core/registry.h"
 #include "world/placement.h"
+#include "world/shapes.h"
 #include <cmath>
 #include <algorithm>
 #include <array>
+#include <climits>
 
 namespace dq {
 
@@ -34,7 +36,11 @@ const WorkTop* worktopOfProp(const std::string& prop) {
 }
 const WorkTop* worktopAt(const World& w, ivec3 at) {
   const BlockId id = w.getBlock(at.x, at.y, at.z);
-  return id ? worktopOfProp(reg().block(id).str("lowpoly")) : nullptr;
+  if (!id) return nullptr;
+  thread_local std::vector<const WorkTop*> byId; thread_local size_t made = 0;   // (asked of every cell along a look each frame)
+  const Registry& R = reg();
+  if (made != R.blocks.size()) { byId.assign(R.blocks.size(), nullptr); for (size_t i = 1; i < R.blocks.size(); i++) byId[i] = worktopOfProp(R.blocks[i].str("lowpoly")); made = R.blocks.size(); }
+  return id < byId.size() ? byId[id] : nullptr;
 }
 namespace {
 // a bench's model point in its cell's own frame (0..1), and back: turned as its block is (its back toward -z at meta 0, +x at
@@ -51,9 +57,20 @@ vec3 cellToBench(const World& w, ivec3 at, vec3 l) {
   return vec3(x * c - z * s, l.y - 0.5f, x * s + z * c);
 }
 }  // namespace
+namespace {
+// a plain table's top (its cell's own frame): its boxes' top, as it's picked and drawn — a crafting table's is its cell's, a
+// low table's (a station's, a village's: "table" too) lower; its pieces lay a block up, floating over it
+float plainTopY(const World& w, ivec3 at) {
+  thread_local std::vector<PixBox> bx;
+  const BlockId id = w.getBlock(at.x, at.y, at.z);
+  if (!id || !worldBoxes(w, at.x, at.y, at.z, id, SHAPE_SELECT | SHAPE_UNPLACED, bx) || bx.empty()) return 1.f;
+  float top = 0; for (const PixBox& b : bx) top = std::max(top, b.y1 / 16.f);
+  return top > 0.2f ? std::min(top, 1.5f) : 1.f;
+}
+}  // namespace
 vec3 worktableCellSpot(const World& w, ivec3 at, int cell) {
   const WorkTop* t = worktopAt(w, at);
-  if (!t) return worktableCellSpot(cell);
+  if (!t) { vec3 c = worktableCellSpot(cell); c.y = plainTopY(w, at); return c; }
   const float cw = (t->x1 - t->x0) / 3, cd = (t->z1 - t->z0) / 3;
   return benchToCell(w, at, vec3(t->x0 + (cell % 3 + 0.5f) * cw, t->y, t->z0 + (cell / 3 + 0.5f) * cd));
 }
@@ -66,13 +83,47 @@ int worktableCellAt(const World& w, ivec3 at, vec3 l) {
   const int cx = std::clamp((int)std::floor((m.x - t->x0) / (t->x1 - t->x0) * 3), 0, 2), cz = std::clamp((int)std::floor((m.z - t->z0) / (t->z1 - t->z0) * 3), 0, 2);
   return cz * 3 + cx;
 }
-float worktableTopY(const World& w, ivec3 at) { const WorkTop* t = worktopAt(w, at); return t ? t->y + 0.5f : 1.f; }
+float worktableTopY(const World& w, ivec3 at) { const WorkTop* t = worktopAt(w, at); return t ? t->y + 0.5f : plainTopY(w, at); }
+bool worktopAim(const World& w, glm::dvec3 eye, vec3 dir, float reach, RayHit& hit) {
+  float lim = hit.hit ? hit.dist : reach;
+  // (a cell drawn by nothing met first hides nothing: the ship's hull cells, their room's wall drawn further back by the
+  //  hull's own mesh. The bench stands flush against that wall, partly in such a cell, its far squares inside its box)
+  if (hit.hit && hit.id && (Render)reg().tRender[hit.id] == Render::None) lim = std::min(reach, hit.dist + 1.5f);
+  float bestT = 1e9f; ivec3 best(0); bool found = false;
+  auto tryAt = [&](ivec3 q) {
+    const WorkTop* T = worktopAt(w, q);
+    if (!T) return;
+    // the look in the bench's cell's own frame (before it was set down: world/placement.h), down onto its top's plane
+    const vec3 l0 = placeLocal(w, q, vec3(eye)), l1 = placeLocal(w, q, vec3(eye) + dir), dl = l1 - l0;
+    const float topY = T->y + 0.5f;
+    if (dl.y > -1e-4f) return;   // (from under it or along it: not its top)
+    const float t = (topY - l0.y) / dl.y;   // (the record turns and moves, never scales: t is the look's own distance)
+    if (t < 0 || t > lim + 1e-3f || t >= bestT) return;
+    const vec3 m = cellToBench(w, q, l0 + dl * t);
+    if (std::fabs(m.x) > T->hx || std::fabs(m.z) > T->hz) return;   // (past its top's edges)
+    bestT = t; best = q; found = true;
+  };
+  // the cells the look goes through to what it hit, and each one's under it (the top stands up into the cell over its own)
+  ivec3 last(INT_MIN);
+  for (float s = 0; s <= lim + 0.05f; s += 0.05f) {
+    const glm::dvec3 pnt = eye + glm::dvec3(dir) * (double)std::min(s, lim);
+    const ivec3 c((int)std::floor(pnt.x), (int)std::floor(pnt.y), (int)std::floor(pnt.z));
+    if (c == last) continue;
+    last = c;
+    tryAt(c); tryAt(c - ivec3(0, 1, 0));
+  }
+  if (hit.hit) tryAt(hit.block);
+  if (!found) return false;
+  hit.hit = true; hit.block = best; hit.id = w.getBlock(best.x, best.y, best.z); hit.normal = ivec3(0, 1, 0);
+  hit.dist = bestT; hit.point = vec3(eye + glm::dvec3(dir) * (double)bestT); hit.part = -1; hit.surfNormal = vec3(0);
+  return true;
+}
 void worktableCellCorners(const World& w, ivec3 at, int cell, vec3 out[4]) {
   const WorkTop* t = worktopAt(w, at);
   if (!t) {
-    const vec4 gr = g_grid; const float cw = (gr.z - gr.x) / 3, cd = (gr.w - gr.y) / 3;
+    const vec4 gr = g_grid; const float cw = (gr.z - gr.x) / 3, cd = (gr.w - gr.y) / 3, y = plainTopY(w, at);
     const float x0 = gr.x + (cell % 3) * cw, z0 = gr.y + (cell / 3) * cd;
-    out[0] = vec3(x0, 1, z0); out[1] = vec3(x0 + cw, 1, z0); out[2] = vec3(x0 + cw, 1, z0 + cd); out[3] = vec3(x0, 1, z0 + cd);
+    out[0] = vec3(x0, y, z0); out[1] = vec3(x0 + cw, y, z0); out[2] = vec3(x0 + cw, y, z0 + cd); out[3] = vec3(x0, y, z0 + cd);
     return;
   }
   const float cw = (t->x1 - t->x0) / 3, cd = (t->z1 - t->z0) / 3, x0 = t->x0 + (cell % 3) * cw, z0 = t->z0 + (cell / 3) * cd;
@@ -253,11 +304,13 @@ bool worktableResultAlong(World& w, vec3 eye, vec3 dir, float maxT, float yaw, i
   // the made thing hovers 0.38 over the middle of the table's top (render/pile_layer.cpp): a ball of 0.3 round it
   for (float t = 0.2f; t <= maxT; t += 0.05f) {
     const vec3 q = eye + dir * t;
-    const ivec3 b((int)std::floor(q.x), (int)std::floor(q.y) - 1, (int)std::floor(q.z));
-    if (!reg().block(w.getBlock(b.x, b.y, b.z)).has("table")) continue;
-    if (glm::distance(q, worktableResultSpot(w, b)) > 0.3f) continue;
-    if (!worktableMatch(w, b, yaw, w.immersive)) continue;
-    at = b; return true;
+    for (int dy = 1; dy >= 0; dy--) {   // (over a table a block up; over a low one, in its own cell)
+      const ivec3 b((int)std::floor(q.x), (int)std::floor(q.y) - dy, (int)std::floor(q.z));
+      if (!reg().block(w.getBlock(b.x, b.y, b.z)).has("table")) continue;
+      if (glm::distance(q, worktableResultSpot(w, b)) > 0.3f) continue;
+      if (!worktableMatch(w, b, yaw, w.immersive)) continue;
+      at = b; return true;
+    }
   }
   return false;
 }

@@ -219,6 +219,23 @@ void cutOpening(Kit& K, const PropOpening& o, int part, const PropStore* st) {
   K.quads.swap(keep);
   const float e = 0.025f;
   auto face = [&](vec3 a, vec3 b, vec3 c, vec3 d, int paint, vec3 n) { K.quad(a, b, c, d, paint, n); };
+  // a moving part's underside or back: its own outside's paint (its largest plane facing `n`, not a lamp's or a window's), a
+  // shade darker. It was painted near black, so a lid thrown back showed you a black underside and a door swung wide a black
+  // back (the owner, 2026-12-03: "chest lids are darkening")
+  auto ownPaint = [&](vec3 n) {
+    int best = -1; float bestA = 1e-5f;
+    for (const LQuad& q : K.quads) {
+      const Paint& pp = K.paints[(size_t)q.paint];
+      const u32 a8 = pp.col >> 24;
+      if (pp.mode == Paint::Flat && (a8 == VOXEL_GLOW || a8 == VOXEL_GLASS)) continue;
+      const vec3 a = glm::cross(q.v[1].p - q.v[0].p, q.v[2].p - q.v[0].p) + glm::cross(q.v[2].p - q.v[0].p, q.v[3].p - q.v[0].p);
+      const float facing = glm::dot(a, n) * 0.5f;   // (its area turned that way)
+      if (facing > bestA) { bestA = facing; best = q.paint; }
+    }
+    if (best < 0) return rim;
+    Paint p = K.paints[(size_t)best]; p.k *= 0.85f;
+    return K.paint(p);
+  };
   if (!o.doors) {
     if (part < 0) {   // the open box: its inside walls, its floor and the rim along the seam
       const float x0 = lo.x + e, x1 = hi.x - e, z0 = lo.z + e, z1 = hi.z - e, y0 = st && !st->shelves ? st->floorY : lo.y + 0.06f, y1 = o.splitY;   // (its tray a hand under the seam: sim/prop_store.h)
@@ -232,9 +249,9 @@ void cutOpening(Kit& K, const PropOpening& o, int part, const PropStore* st) {
       face(vec3(X1, y1, Z0), vec3(x1, y1, z0), vec3(x1, y1, z1), vec3(X1, y1, Z1), rim, vec3(0, 1, 0));
       face(vec3(X0, y1, Z0), vec3(x0, y1, z0), vec3(x1, y1, z0), vec3(X1, y1, Z0), rim, vec3(0, 1, 0));
       face(vec3(X0, y1, Z1), vec3(X1, y1, Z1), vec3(x1, y1, z1), vec3(x0, y1, z1), rim, vec3(0, 1, 0));
-    } else if (part == 0) {   // the lid's underside
+    } else if (part == 0) {   // the lid's underside: its top's own paint (the whole patch of a tile's picture over it)
       const float y = o.splitY + 0.002f;
-      face(vec3(lo.x, y, lo.z), vec3(lo.x, y, hi.z), vec3(hi.x, y, hi.z), vec3(hi.x, y, lo.z), dark, vec3(0, -1, 0));
+      K.quad(vec3(lo.x, y, lo.z), vec3(lo.x, y, hi.z), vec3(hi.x, y, hi.z), vec3(hi.x, y, lo.z), ownPaint(vec3(0, 1, 0)), vec3(0, -1, 0), vec2(0, 0), vec2(0, 1), vec2(1, 1), vec2(1, 0));
     }
     return;
   }
@@ -251,9 +268,9 @@ void cutOpening(Kit& K, const PropOpening& o, int part, const PropStore* st) {
       face(vec3(x0, sy, z0), vec3(x0, sy, fz), vec3(x1, sy, fz), vec3(x1, sy, z0), st ? tray : rim, vec3(0, 1, 0));
       face(vec3(x0, sy - 0.02f, fz), vec3(x1, sy - 0.02f, fz), vec3(x1, sy, fz), vec3(x0, sy, fz), rim, vec3(0, 0, 1));   // (its board's edge)
     }
-  } else {   // a door's back, dark, a hair behind its face
+  } else {   // a door's back, a hair behind its face: its front's own paint
     const float x0 = part == 0 ? lo.x : 0.f, x1 = part == 0 ? 0.f : hi.x, y0 = lo.y, y1 = o.splitY;
-    face(vec3(x0, y0, fz), vec3(x0, y1, fz), vec3(x1, y1, fz), vec3(x1, y0, fz), dark, vec3(0, 0, -1));
+    K.quad(vec3(x0, y0, fz), vec3(x0, y1, fz), vec3(x1, y1, fz), vec3(x1, y0, fz), ownPaint(vec3(0, 0, 1)), vec3(0, 0, -1), vec2(0, 1), vec2(0, 0), vec2(1, 0), vec2(1, 1));
   }
 }
 
