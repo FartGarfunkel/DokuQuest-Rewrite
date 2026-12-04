@@ -171,6 +171,11 @@ void AudioEngine::Impl::post(std::function<void()> f) {
   { std::lock_guard<std::mutex> l(jmx); jobs.push_back(std::move(f)); }
   jcv.notify_one();
 }
+// ahead of the sounds waiting (the music's next stretch: a queue of effects to render had let a piece fall behind and go quiet)
+void AudioEngine::Impl::postFront(std::function<void()> f) {
+  { std::lock_guard<std::mutex> l(jmx); jobs.push_front(std::move(f)); }
+  jcv.notify_one();
+}
 std::shared_ptr<AudioBuffer> AudioEngine::Impl::cached(const std::string& key) {
   std::lock_guard<std::mutex> l(cmx);
   auto it = cache.find(key);

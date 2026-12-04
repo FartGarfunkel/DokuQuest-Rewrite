@@ -764,6 +764,7 @@ struct MusicDirector::Impl {
   std::string placeWant; double placeHeld = 0;   // a new place, and how long it has held
   double fadeEnd = -1;                 // a piece fading out for a change of place (on the audio clock)
   double wait; bool playing = false, menuDone = false; double inWorldT = 0;
+  double setT = 0, setLen = 0;   // how long this run of music has played, and how long it runs before a quiet spell
   struct Battle { bool on = false, dragon = false; double bpm = 140; int root = 50; std::vector<std::vector<int>> progs; std::vector<int> prog{0, 5, 3, 4};
     std::vector<std::pair<double, double>> motif; int bar = 0; double next = 0, lost = 0; float hp = 1; bool rec = false; } battle;
   bool inWorldPrev = false;
@@ -806,14 +807,17 @@ struct MusicDirector::Impl {
     if (c.size() > 1) c.erase(std::remove(c.begin(), c.end(), lastPiece), c.end());
     return c.empty() ? std::string() : c[(size_t)(rnd() * c.size()) % c.size()];
   }
-  void renderNext(const std::shared_ptr<RecShared>& sh) {
-    e.post([sh] {   // (the worker: the only thread that touches the stream)
+  void renderNext(const std::shared_ptr<RecShared>& sh, bool first = false) {
+    auto job = [sh] {   // (the worker: the only thread that touches the stream)
       std::vector<float> d = sh->st ? sh->st->next(CHUNK) : std::vector<float>{};
       auto b = std::make_shared<AudioBuffer>(); b->d = std::move(d);
       std::lock_guard<std::mutex> l(sh->mx);
       if (!b->d.empty()) sh->ready.push_back(std::move(b));
       sh->done = !sh->st || sh->st->done(); sh->busy = false;
-    });
+    };
+    // (the first after its unpacking, in turn; the rest ahead of the sounds waiting: a queue of effects to render had let a
+    // piece fall behind and go quiet)
+    if (first) e.post(job); else e.postFront(job);
   }
   void startRec(const std::string& name, int bus) {
     stopRec();
@@ -828,7 +832,7 @@ struct MusicDirector::Impl {
       std::lock_guard<std::mutex> l(sh->mx);
       sh->st = std::move(st); sh->gain = g; sh->failed = !sh->st;
     });
-    renderNext(sh);
+    renderNext(sh, true);
   }
   void stopRec() {
     if (rec.on) { AudioCmd c; c.t = AudioCmd::MusicClear; c.bus = (u8)rec.bus; e.send(c); }
@@ -849,6 +853,9 @@ struct MusicDirector::Impl {
     if (failed) { DQ_WARN("music: the piece %s can't be played", rec.name.c_str()); rec.on = false; if (rec.bus == 0) end = now; return; }
     for (auto& b : got) {
       if (rec.start < 0) rec.start = now + 0.15;
+      // a stretch come too late for its time (the worker held up): the piece carries on from now, a moment's hitch. Left at
+      // its time, the synth skipped what had passed, every later stretch as late, and the rest of the piece went unheard
+      if (rec.start + rec.queued / (double)SR < now + 0.05) rec.start = now + 0.15 - rec.queued / (double)SR;
       const double at = rec.start + rec.queued / (double)SR;
       AudioCmd c; c.t = AudioCmd::Piece; c.buf = b.get(); c.at = at; c.a = g; c.bus = (u8)rec.bus; e.send(c);
       rec.queued += b->d.size();
@@ -933,7 +940,7 @@ struct MusicDirector::Impl {
     // the recorded pieces for the moment (the title's always, the rest most of the time)
     lastWasRec = false;
     if (notes.empty())
-      if (const std::string pc = pickPiece(mood, mood == "menu" ? 1.f : 0.7f); !pc.empty()) {
+      if (const std::string pc = pickPiece(mood, mood == "menu" ? 1.f : 0.9f); !pc.empty()) {
         AudioCmd c; c.t = AudioCmd::Bus; c.bus = 3; c.a = 0.15f; c.b = 0.6f; e.send(c);   // (a whole mix already: a touch of the hall)
         startRec(pc, 0);
         moodPlaying = mood; lastWasRec = true;
@@ -1070,6 +1077,7 @@ void MusicDirector::update(double dt, const AudioScene& s) {
     d.placeNow = d.placeWant;
     if (d.playing && d.fadeEnd < 0) { d.busTo(0, 0, 3); d.fadeEnd = now + 3; }
     d.wait = std::min(d.wait, 5.0 + d.rnd() * 5);
+    d.setT = 0; d.setLen = 0;   // (the new place's own run)
   }
   if (d.fadeEnd >= 0) {
     if (now < d.fadeEnd) { d.schedule(); return; }
@@ -1080,8 +1088,17 @@ void MusicDirector::update(double dt, const AudioScene& s) {
   if (s.jukebox && d.playing) d.stop();
   if (d.playing) {
     d.schedule();
-    if (now > d.end) { d.playing = false; d.wait = s.inWorld ? 180 + d.rnd() * 300 : d.lastWasRec ? 10 + d.rnd() * 10 : 90 + d.rnd() * 60; }
-    if (wasPlaying && !d.playing && s.inWorld) d.wait = std::min(d.wait, 50.0 + d.rnd() * 80);
+    if (s.inWorld && !s.paused) d.setT += dt;
+    if (now > d.end) {
+      d.playing = false; d.wait = s.inWorld ? 180 + d.rnd() * 300 : d.lastWasRec ? 10 + d.rnd() * 10 : 90 + d.rnd() * 60;
+      if (s.inWorld) {
+        // a run of music plays through: a short piece over, the next for the place follows after a breath (a composed piece
+        // of half a minute had ended in a minute or two of quiet: music that started and just stopped); once the run has
+        // played its few minutes, the quiet
+        if (d.setT < d.setLen) d.wait = 2 + d.rnd() * 4;
+        else { d.wait = 50.0 + d.rnd() * 80; d.setT = 0; d.setLen = 0; }
+      }
+    }
     return;
   }
   if (s.jukebox) return;
@@ -1098,7 +1115,7 @@ void MusicDirector::update(double dt, const AudioScene& s) {
   // the music frequency setting: the quiet between pieces passes slower (rarely) or faster (often, nearly always)
   static const double PACE[4] = {0.4, 1, 2.5, 12};
   d.wait -= dt * PACE[std::clamp(d.e.musicFreq.load(), 0, 3)];
-  if (d.wait <= 0) d.play(d.moodNow(s));
+  if (d.wait <= 0) { if (d.setLen <= 0) { d.setT = 0; d.setLen = 180 + d.rnd() * 120; } d.play(d.moodNow(s)); }
 }
 
 } // namespace dq::snd

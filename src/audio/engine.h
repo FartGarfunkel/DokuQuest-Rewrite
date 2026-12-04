@@ -92,6 +92,7 @@ struct AudioEngine::Impl {
   size_t cacheBytes = 0;
   std::atomic<int> nRenders{0}; int nPlays = 0;   // shown in the log at shutdown
   void post(std::function<void()> f);
+  void postFront(std::function<void()> f);
   std::shared_ptr<AudioBuffer> cached(const std::string& key);
   void requestRender(const std::string& key, const snd::SoundRef& r, int take, u32 seed, bool loop = false);
   std::unordered_map<int, std::string> loops;            // held sounds playing (handle -> cache key): kept fresh in the cache
