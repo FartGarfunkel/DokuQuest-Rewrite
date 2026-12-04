@@ -20,6 +20,8 @@
 // give takes "d" (wear) and "tag" (enchantments, gear xp). pad buttons: a b x y back guide start ls rs lb rb up down left right, lt / rt (triggers).
 // The log gets "TEST PASS/FAIL ..." lines and a final "TEST DONE passes=N fails=M".
 #include "sim/ship_fly.h"
+#include "sim/felled.h"
+#include "sim/dyntree.h"
 #include "sim/worktable.h"
 #include "world/shapes.h"
 #include "sim/ship_lift.h"
@@ -595,6 +597,43 @@ void runStep(App& a, const json& st1) {
     World& w = s->world();
     const int x = st.value("x", 0), y = st.value("y", 0), z = st.value("z", 0);
     for (const GrownBlock& g : gb) w.setBlock(x + g.at.x, y + g.at.y, z + g.at.z, g.id, g.meta);
+  } else if (op == "fellScan" && s && p) {   // fellScan{r}: every tree standing within r of you, cut at its foot: does it all come down (sim/felled.h)?
+    const int r = st.value("r", 48); World& w = s->world(); const ivec3 me(glm::floor(p->pos));
+    std::map<std::string, std::array<int, 3>> by;   // trunk key: trees, felled whole, not felled
+    int bad = 0;
+    for (int x = me.x - r; x <= me.x + r; x++) for (int z = me.z - r; z <= me.z + r; z++) for (int y = me.y - 40; y <= me.y + 40; y++) {
+      const BlockId id = w.getBlock(x, y, z);
+      if (!fellTrunk(id) || fellTrunk(w.getBlock(x, y - 1, z)) || w.placedAt(x, y, z)) continue;
+      const BlockId g = w.getBlock(x, y - 1, z);
+      if (!g || g == AIR || !reg().block(g).solid || fellCrown(g)) continue;   // (a foot on the ground)
+      std::vector<std::array<int, 4>> logs, leaves;
+      const bool ok = scanTreeAt(w, p->realm, x, y, z, logs, leaves);
+      auto& c = by[reg().block(id).key]; c[0]++;
+      if (!ok) { c[2]++; bad++; DQ_LOG("fellScan: %s at %d %d %d stands (logs %zu leaves %zu, on %s)", reg().block(id).key.c_str(), x, y, z, logs.size(), leaves.size(), reg().block(g).key.c_str()); continue; }
+      std::set<std::tuple<int, int, int>> in;
+      for (auto& l : logs) in.insert({l[0], l[1], l[2]});
+      for (auto& l : leaves) in.insert({l[0], l[1], l[2]});
+      // what it would leave up: leaves by it no other wood holds (wood left with nothing under it comes down after:
+      // dropLooseBranches, as the felling does)
+      int left = 0;
+      std::set<std::tuple<int, int, int>> counted;
+      for (auto& l : leaves) for (int k = 0; k < 6; k++) {
+        static const int D[6][3] = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}};
+        const int a = l[0] + D[k][0], b = l[1] + D[k][1], cz = l[2] + D[k][2];
+        if (in.count({a, b, cz}) || counted.count({a, b, cz}) || !fellCrown(w.getBlock(a, b, cz))) continue;
+        bool heldUp = false;
+        for (int ey = -3; ey <= 3 && !heldUp; ey++) for (int ez = -3; ez <= 3 && !heldUp; ez++) for (int ex = -3; ex <= 3 && !heldUp; ex++)
+          if (fellTrunk(w.getBlock(a + ex, b + ey, cz + ez)) && !in.count({a + ex, b + ey, cz + ez})) heldUp = true;
+        if (!heldUp) {
+          left++; counted.insert({a, b, cz});
+          if (left <= 4) DQ_LOG("fellScan:   left %s at %d %d %d", reg().block(w.getBlock(a, b, cz)).key.c_str(), a, b, cz);
+        }
+      }
+      if (left) { c[2]++; bad++; DQ_LOG("fellScan: %s at %d %d %d leaves %d blocks of it up (logs %zu leaves %zu)", reg().block(id).key.c_str(), x, y, z, left, logs.size(), leaves.size()); }
+      else c[1]++;
+    }
+    std::string sum; for (auto& [k, c] : by) sum += strFormat(" %s %d/%d", k.c_str(), c[1], c[0]);
+    result(bad == 0, strFormat("fellScan: %d trees that don't come down whole within %d:%s", bad, r, sum.c_str()));
   } else if (op == "spriteScan" && s && p) {   // spriteScan{r}: the loaded land within r of you: how many plants would be drawn as sprites (must be none)
     const int r = st.value("r", 48); World& w = s->world(); const ivec3 me(glm::floor(p->pos));
     std::map<std::string, int> left; int plants = 0, sprites = 0;

@@ -328,7 +328,13 @@ std::vector<FelledBlock> felledBlocks(const World& w, const std::vector<std::arr
     const bool grown = (m & DYN_BRANCH) && R.block((BlockId)l[3]).has("dynTree");
     out.push_back({ivec3(l[0], l[1], l[2]), (BlockId)l[3], (u8)(grown ? dynRadius(m) : 0), m});
   }
-  for (auto& l : leaves) if (out.size() < cap) out.push_back({ivec3(l[0], l[1], l[2]), (BlockId)l[3], 0, w.getMeta(l[0], l[1], l[2])});
+  // (a big crown past the cap: spread over all of it, every so many, not just its first blocks found)
+  const size_t room = cap > out.size() ? cap - out.size() : 0;
+  const double step = leaves.size() > room && room ? (double)leaves.size() / room : 1.0;
+  for (double f = 0; room && (size_t)f < leaves.size() && out.size() < cap; f += step) {
+    const auto& l = leaves[(size_t)f];
+    out.push_back({ivec3(l[0], l[1], l[2]), (BlockId)l[3], 0, w.getMeta(l[0], l[1], l[2])});
+  }
   return out;
 }
 Entity* spawnFallingTree(Level& lv, int realm, const std::vector<std::array<int, 4>>& blocks, ivec3 pivot, float dirYaw, const std::vector<ItemStack>& drops) {

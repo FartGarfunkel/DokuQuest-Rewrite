@@ -17,5 +17,8 @@ Entity* spawnFallingTree(Level& lv, int realm, const std::vector<std::array<int,
 class World;
 // the whole tree a log belongs to: its logs, then the leaves round them (x,y,z,id); false = not one that falls
 // (sim/controller.cpp: the player's felling and the village lumberjack's)
+// a tree's wood (a log, a branch, a big mushroom's stem) and its crown (leaves, a big mushroom's cap, a fungus's wart)
+bool fellTrunk(BlockId id);
+bool fellCrown(BlockId id);
 bool scanTreeAt(const World& w, int realm, int x, int y, int z, std::vector<std::array<int, 4>>& logs, std::vector<std::array<int, 4>>& leaves);
 } // namespace dq

@@ -950,7 +950,7 @@ float PlayerController::breakTime(BlockId id, const RayHit* hit) {
   if (b.has("needTier") && (!harvest || (p.realm == REALM_MAIN && dimOfY(ifloor(p.pos.y)) == DIM_END))) return INFINITY;
   float t2 = b.hardness * (harvest ? 1.5f : 5.f) / (right ? tool->speed : 1.f);
   if (tool && tool->type == "sword" && bhas(id, BF::IsLeaves)) t2 /= 3;
-  if (bhas(id, BF::IsLog) && !p.sneaking && hit) {
+  if (fellTrunk(id) && !p.sneaking && hit) {
     std::vector<std::array<int, 4>> logs, leaves; bool ok;
     scanTree(hit->block.x, hit->block.y, hit->block.z, logs, leaves, ok);
     if (ok) t2 *= std::min(3.f, 1 + 0.1f * (logs.size() - 1));
@@ -991,7 +991,7 @@ void PlayerController::breakBlock(int x, int y, int z) {
     sfxMaterial(lv, rd.sound, "break", at); burst(lv, at, rd.key, 8, 0.8f);
     return;
   }
-  if (bhas(id, BF::IsLog) && !p.sneaking && rule(lv, "treeFelling")) {
+  if (fellTrunk(id) && !p.sneaking && rule(lv, "treeFelling")) {
     std::vector<std::array<int, 4>> logs, leaves; bool ok;
     scanTree(x, y, z, logs, leaves, ok);
     if (ok) { fellTree(x, y, z, logs, leaves); return; }
@@ -1024,58 +1024,117 @@ void PlayerController::breakBlock(int x, int y, int z) {
 }
 
 // ---- tree felling (Tree Capitator) ----
-// The whole tree a log belongs to (its logs, then the leaves round them); false = not a tree that falls (sim/gameplay.h)
+// a tree's wood: its logs and branches, a big mushroom's stem; its crown: leaves, a big mushroom's cap, a fungus's wart
+bool fellTrunk(BlockId id) {
+  if (bhas(id, BF::IsLog)) return true;
+  static const BlockId a = reg().blockId("mushroom_stem"), b = reg().blockId("glowshroom_stem");
+  return id && (id == a || id == b);
+}
+bool fellCrown(BlockId id) {
+  if (bhas(id, BF::IsLeaves)) return true;
+  static const std::vector<BlockId> caps = [] {
+    std::vector<BlockId> v;
+    for (const char* k : {"red_mushroom_block", "brown_mushroom_block", "nether_wart_block", "warped_wart_block", "shroomlight",
+                          "glowshroom_cap", "mossy_glowshroom_cap", "amaranita_cap", "umbrella_cap", "blossom_cap"})
+      if (const BlockId id = reg().blockId(k)) v.push_back(id);
+    return v;
+  }();
+  return id && std::find(caps.begin(), caps.end(), id) != caps.end();
+}
+// The whole tree a log belongs to (its wood above the cut, then its crown); false = not a tree that falls (a player's
+// own log, a house's beam). Every tree comes down whole: a growing tree's thick trunk (several blocks across, roots
+// round its foot) by the whole of its trunk at the cut, an old tree's wood up and out from it, its crown out to the
+// leaves another tree's wood holds (sim/gameplay.h)
 bool scanTreeAt(const World& w, int realm, int x, int y, int z, std::vector<std::array<int, 4>>& logs, std::vector<std::array<int, 4>>& leaves) {
+  (void)realm;
   logs.clear(); leaves.clear();
   auto key = [](int a, int b, int c) { return ((u64)(u32)a * 73856093ull) ^ ((u64)(u32)b << 40) ^ ((u64)(u32)c * 19349663ull) ^ ((u64)(u32)c << 20); };
-  std::unordered_set<u64> seen;
-  std::vector<std::array<int, 3>> q = {{x, y, z}};
   const BlockId start = w.getBlock(x, y, z);
-  if ((w.getMeta(x, y, z) & DYN_BRANCH) && reg().block(start).has("dynTree")) {
-    // a growing tree: the cut block and all of its wood that would be left with nothing under it. Its crown is wider
-    // than an old trunk's and a branch can dip on its way out; only that tree's own branches, never a log wall it touches
+  if (!fellTrunk(start) || w.placedAt(x, y, z)) return false;   // (a log a player put there: just that one)
+  std::unordered_set<u64> wood;
+  auto addLog = [&](int a, int b, int c, BlockId id) { if (wood.insert(key(a, b, c)).second) logs.push_back({a, b, c, (int)id}); };
+  const bool grown = (w.getMeta(x, y, z) & DYN_BRANCH) && reg().block(start).has("dynTree");
+  if (grown) {
+    // a growing tree: the whole of its trunk at the cut (each block of it there joined to the cut one, its own wood, a
+    // thick trunk's two or three across), then all its wood that leaves with nothing under it. Only that tree's own
+    // branches, never a log wall it touches
+    std::vector<ivec3> cut{ivec3(x, y, z)};
+    for (size_t i = 0; i < cut.size(); i++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+      const ivec3 n = cut[i] + ivec3(dx, 0, dz);
+      if (std::abs(n.x - x) > 2 || std::abs(n.z - z) > 2 || std::find(cut.begin(), cut.end(), n) != cut.end()) continue;
+      if (w.getBlock(n.x, n.y, n.z) == start && (w.getMeta(n.x, n.y, n.z) & DYN_BRANCH) && !w.placedAt(n.x, n.y, n.z)) cut.push_back(n);
+    }
     std::vector<ivec3> above;
-    looseBranches(w, {ivec3(x, y, z)}, above);
-    logs.push_back({x, y, z, (int)start});
-    for (const ivec3& c : above) logs.push_back({c.x, c.y, c.z, (int)w.getBlock(c.x, c.y, c.z)});
-    q.clear();
-  }
-  while (!q.empty() && logs.size() < 140) {
-    auto [a, b, c] = q.back(); q.pop_back();
-    if (!seen.insert(key(a, b, c)).second) continue;
-    BlockId id = w.getBlock(a, b, c);
-    if (!bhas(id, BF::IsLog)) continue;
-    logs.push_back({a, b, c, id});
-    for (int dy = 0; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
-      if (!dx && !dy && !dz) continue;
-      int nx = a + dx, ny = b + dy, nz = c + dz;
-      if (ny < y || std::abs(nx - x) > 7 || std::abs(nz - z) > 7) continue;
-      q.push_back({nx, ny, nz});
+    looseBranches(w, cut, above, 8192);
+    for (const ivec3& c : cut) addLog(c.x, c.y, c.z, start);
+    for (const ivec3& c : above) addLog(c.x, c.y, c.z, w.getBlock(c.x, c.y, c.z));
+  } else {
+    // an old tree: its wood up and out from the cut (a thick trunk's other blocks beside it too), none under the cut
+    std::vector<std::array<int, 3>> q = {{x, y, z}};
+    std::unordered_set<u64> seen;
+    while (!q.empty() && logs.size() < 1500) {
+      auto [a, b, c] = q.back(); q.pop_back();
+      if (!seen.insert(key(a, b, c)).second) continue;
+      const BlockId id = w.getBlock(a, b, c);
+      if (!fellTrunk(id) || w.placedAt(a, b, c)) continue;
+      addLog(a, b, c, id);
+      for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+        if (!dx && !dy && !dz) continue;
+        const int nx = a + dx, ny = b + dy, nz = c + dz;
+        if (ny < y || std::abs(nx - x) > 14 || std::abs(nz - z) > 14) continue;
+        q.push_back({nx, ny, nz});
+      }
     }
   }
-  if (logs.size() < 2) return false;
-  std::unordered_set<u64> ls;
-  // (its leaves round its wood: up to three under it too, for a crown that hangs, a weeping tree's strands)
-  for (auto& l : logs) for (int dy = -3; dy <= 3; dy++) for (int dz = -3; dz <= 3; dz++) for (int dx = -3; dx <= 3; dx++) {
-    int nx = l[0] + dx, ny = l[1] + dy, nz = l[2] + dz;
-    u64 k = key(nx, ny, nz);
-    if (ls.count(k)) continue;
-    BlockId id = w.getBlock(nx, ny, nz);
-    if (bhas(id, BF::IsLeaves)) { ls.insert(k); leaves.push_back({nx, ny, nz, id}); }
-  }
-  if (leaves.size() < 4) {
-    // leafless "watcher" trees still fall as trees: a single straight trunk on soil
-    bool bare = false;
-    if (logs.size() >= 3 && leaves.empty() && realm == REALM_MAIN && dimOfY(y) == DIM_OVERWORLD) {
-      bool one = true; int minY = logs[0][1];
-      for (auto& l : logs) { if (l[0] != logs[0][0] || l[2] != logs[0][2]) one = false; minY = std::min(minY, l[1]); }
-      BlockId g = w.getBlock(logs[0][0], minY - 1, logs[0][2]);
-      const KnownBlocks& B = KB();
-      bare = one && g && (g == B.grass || g == B.dirt || g == B.snowy_grass);
+  if (logs.empty() || (!grown && logs.size() < 2)) return false;
+  // its crown: the leaves (a cap) joined to its wood, out through each other up to seven blocks, but not those another
+  // tree's wood holds (within three of it: that tree's, they stay)
+  ivec3 lo(INT_MAX), hi(INT_MIN);
+  for (auto& l : logs) { lo = glm::min(lo, ivec3(l[0], l[1], l[2])); hi = glm::max(hi, ivec3(l[0], l[1], l[2])); }
+  constexpr int REACH = 7, HOLD = 3;
+  const ivec3 o = lo - ivec3(REACH + HOLD), n = hi - lo + ivec3(2 * (REACH + HOLD) + 1);
+  const size_t N = (size_t)n.x * n.y * n.z;
+  if (N > 6000000) return false;
+  auto at = [&](ivec3 p) { const ivec3 d = p - o; return ((size_t)d.y * n.z + d.z) * n.x + d.x; };
+  auto inBox = [&](ivec3 p) { const ivec3 d = p - o; return d.x >= 0 && d.y >= 0 && d.z >= 0 && d.x < n.x && d.y < n.y && d.z < n.z; };
+  std::vector<u8> held(N, 0);   // another tree's wood, then (spread) where it holds leaves
+  for (int b = o.y; b < o.y + n.y; b++) for (int c = o.z; c < o.z + n.z; c++) for (int a = o.x; a < o.x + n.x; a++)
+    if (fellTrunk(w.getBlock(a, b, c)) && !wood.count(key(a, b, c))) held[at(ivec3(a, b, c))] = 1;
+  for (int ax = 0; ax < 3; ax++) {   // (spread three each way, an axis at a time)
+    std::vector<u8> nx(held);
+    for (int b = 0; b < n.y; b++) for (int c = 0; c < n.z; c++) for (int a = 0; a < n.x; a++) {
+      const ivec3 p = o + ivec3(a, b, c);
+      if (!held[at(p)]) continue;
+      for (int d = -HOLD; d <= HOLD; d++) { ivec3 q = p; q[ax] += d; if (inBox(q)) nx[at(q)] = 1; }
     }
-    if (!bare) return false;
+    held.swap(nx);
   }
-  return true;
+  std::vector<u8> got(N, 0);
+  std::vector<std::pair<ivec3, int>> fq;
+  for (auto& l : logs) for (int dy = -1; dy <= 1; dy++) for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+    const ivec3 p(l[0] + dx, l[1] + dy, l[2] + dz);
+    if (!inBox(p) || got[at(p)]) continue;
+    const BlockId id = w.getBlock(p.x, p.y, p.z);
+    if (!fellCrown(id) || w.placedAt(p.x, p.y, p.z)) continue;
+    got[at(p)] = 1; fq.push_back({p, 1});   // (touching its wood: its own, whatever else is near)
+  }
+  for (size_t i = 0; i < fq.size() && fq.size() < 6000; i++) {
+    const auto [p, d] = fq[i];
+    leaves.push_back({p.x, p.y, p.z, (int)w.getBlock(p.x, p.y, p.z)});
+    if (d >= REACH) continue;
+    for (int ey = -1; ey <= 1; ey++) for (int ez = -1; ez <= 1; ez++) for (int ex = -1; ex <= 1; ex++) {   // (any side or corner: a step a block out)
+      const ivec3 q = p + ivec3(ex, ey, ez);
+      if (!inBox(q) || got[at(q)] || held[at(q)]) continue;
+      if (!fellCrown(w.getBlock(q.x, q.y, q.z)) || w.placedAt(q.x, q.y, q.z)) continue;
+      got[at(q)] = 1; fq.push_back({q, d + 1});
+    }
+  }
+  if (grown || leaves.size() >= 4) return true;
+  // leafless trees still fall as trees: a single straight trunk on the land (a dead tree, a charred one, a bare one)
+  bool one = logs.size() >= 3; int minY = logs[0][1];
+  for (auto& l : logs) { if (l[0] != logs[0][0] || l[2] != logs[0][2]) one = false; minY = std::min(minY, l[1]); }
+  const BlockId g = w.getBlock(logs[0][0], minY - 1, logs[0][2]);
+  return one && g && reg().block(g).has("natural") && !fellTrunk(g);
 }
 void PlayerController::scanTree(int x, int y, int z, std::vector<std::array<int, 4>>& logs, std::vector<std::array<int, 4>>& leaves, bool& ok) {
   ok = scanTreeAt(world(), p.realm, x, y, z, logs, leaves);
@@ -1089,10 +1148,20 @@ void PlayerController::fellTree(int x, int y, int z, const std::vector<std::arra
   for (auto& l : logs) {
     const u8 m = w.getMeta(l[0], l[1], l[2]);
     if ((m & DYN_BRANCH) && R.block((BlockId)l[3]).has("dynTree")) grown.push_back({(BlockId)l[3], m});
-    else counts[R.block((BlockId)l[3]).key]++;
+    else {   // (what the block gives: a big mushroom's stem nothing)
+      const BlockDef& d = R.block((BlockId)l[3]);
+      const std::string k = d.drop.empty() ? d.key : d.drop;
+      if (R.item(k)) counts[k]++;
+    }
   }
   if (!grown.empty()) { int sticks = 0; dynTreeYield(grown, counts, sticks); if (sticks) extras["stick"] += sticks; }
   for (auto& l : leaves) {
+    if (!bhas((BlockId)l[3], BF::IsLeaves)) {   // a cap, a wart: what it gives as broken (a mushroom's cap now and then a mushroom)
+      const BlockDef& d = R.block((BlockId)l[3]);
+      const std::string k = d.drop.empty() ? d.key : d.drop;
+      if (R.item(k) && rnd() < d.num("dropChance", 1.0)) extras[k]++;
+      continue;
+    }
     // (the falling tree takes up to 360 of its blocks: felledBlocks)
     // the sapling of the tree it came from, so every kind can be grown back
     if (rnd() < 0.05) extras[R.block((BlockId)l[3]).str("sapling", "sapling")]++;
