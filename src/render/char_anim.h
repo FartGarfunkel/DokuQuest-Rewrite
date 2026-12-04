@@ -18,6 +18,10 @@ struct CharPose {
   bool bowArm = false;   // a bow carried in the right hand: that arm hangs at the side, still (no gestures turn the bow over)
   bool scope = false;    // a spyglass up to the eye: the arm raised, the elbow out, the glass level before the eye
   u8 mtool = 0;          // a multitool in the right hand (sim/multitool.h): 1 held ready before them, 2 at work (raised along the look)
+  bool gun = false;      // a gun in the right hand (a tool of type "gun": sim/guns.cpp): aimed as the multitool is
+  // the look's own pitch, eased (headPitch is the head's share of it): an aimed arm (a multitool, a gun, a crossbow, a bow)
+  // follows the whole of it. Below -5: not given (the bodies that only have a head's look): the head's is used
+  float aimPitch = -9.f;
   float reachOut = 0;    // 0..1: both arms held out before them (the undead hunting: render/creature_layer.cpp)
   bool gui = false;      // in a menu (render/activity_layer.cpp): both forearms up before them, the right hand tapping at a floating screen
   bool doze = false;     // idle a long while: dozing on their feet, the head dropped, breathing slow
@@ -105,6 +109,10 @@ mat4 lanternHang(const mat4& fore, float time, const mat4& model);
 // Positive opens the right forearm (a right-handed turn about the forearm's +Z).
 float runForeTwist(const CharPose& pose, bool left);
 CharAngles charAnimate(const CharPose& pose);
+// the look's pitch an aimed arm follows (CharPose::aimPitch, else the head's look)
+inline float poseAim(const CharPose& p) { return p.aimPitch > -5.f ? p.aimPitch : p.headPitch; }
+// a multitool or a gun held up aimed in the right hand (charRig: the arm out along the aim, the fist before the eye)
+bool aimHeld(const CharPose& p);
 // the newer poses on top of charAnimate's (render/char_poses.cpp; charAnimate calls it last)
 void charMorePoses(CharAngles& A, const CharPose& pose);
 // a bow in the hand (render/char_layer.cpp, render/villager_layer.cpp): its size (item units to blocks) and where the

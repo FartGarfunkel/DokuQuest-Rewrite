@@ -178,6 +178,17 @@ int main(int argc, char** argv) {
     check(gripOff < 1e-3f, "the grip's middle sits in the fist (" + std::to_string(gripOff) + " off)");
     check(muzzleAhead > 0.25f, "the muzzle is well ahead of the fist, along the look (" + std::to_string(muzzleAhead) + " blocks at the nearest)");
     check(barrels.size() >= 5, "every kind of barrel was checked (" + std::to_string(barrels.size()) + ")");
+    {   // a gun held the same way (render/char_layer.cpp): its own grip in the fist, its barrel along the look
+      const vec3 fist(0.25f, -0.3f, -0.45f), grip = multitoolModelPoint(0.42f, -0.19f);
+      float off = 0, dev = 0;
+      for (float yaw : {0.f, 2.1f}) for (float pitch : {0.f, -1.2f, 1.2f}) {
+        const mat4 g = aimHoldMatrix(fist, yaw, pitch, 0.8f, grip);
+        const vec3 look(-std::sin(yaw) * std::cos(pitch), std::sin(pitch), -std::cos(yaw) * std::cos(pitch));
+        off = std::max(off, glm::distance(vec3(g * vec4(grip, 1)), fist));
+        dev = std::max(dev, std::acos(std::clamp(glm::dot(glm::normalize(vec3(g * vec4(multitoolBarrelAxisModel(), 0))), look), -1.f, 1.f)) * 57.29578f);
+      }
+      check(off < 1e-3f && dev < 5.f, "a gun's grip sits in the fist and its barrel along the look, up and down too (" + std::to_string(off) + " off, " + std::to_string(dev) + " deg)");
+    }
     const vec3 up = glm::normalize(vec3(multitoolHoldMatrix(vec3(0), 0.7f, 0.f) * vec4(glm::normalize(vec3(-1, 1, 0)), 0)));
     check(up.y > 0.95f, "its top is up, looking level");
     // the grip runs down from the receiver: its bottom under its top in the world, looking level

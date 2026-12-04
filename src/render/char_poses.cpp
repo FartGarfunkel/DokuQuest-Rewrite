@@ -84,6 +84,7 @@ void charMorePoses(CharAngles& A, const CharPose& pose) {
   }
   if (lying || pose.deathT > 0 || pose.hang || pose.climb > 0 || pose.ladder) return;
   const float pitch = clampf(pose.headPitch, -1.f, 1.f);
+  const float aim = clampf(poseAim(pose), -1.3f, 1.3f);   // (the whole look: an aimed thing goes where you aim, not where the head half looks)
   // ---- sat on the ground (by a campfire): the seat down on it, knees up, leant forward a touch over them ----
   if (pose.sitGround) {
     // (like sitting by a fire: the knees up a little apart, the feet flat out before them, the back upright and leant in
@@ -171,18 +172,18 @@ void charMorePoses(CharAngles& A, const CharPose& pose) {
     A.body.x -= 0.22f * k; A.body.y -= 0.15f * k; A.head.x += 0.22f * k;
     A.legR.x += 0.35f * k; A.shinR.x -= 0.5f * k;
   } else if (pose.xbowAim) {
-    A.armR = vec3(1.45f + pitch, -0.12f, 0); A.foreR = vec3(0.15f, 0, 0);
-    A.armL = vec3(1.5f + pitch, 0.5f, 0); A.foreL = vec3(0.35f, 0, 0);
+    A.armR = vec3(1.45f + aim, -0.12f, 0); A.foreR = vec3(0.15f, 0, 0);
+    A.armL = vec3(1.5f + aim, 0.5f, 0); A.foreL = vec3(0.35f, 0, 0);
     A.body.y -= 0.18f; A.head.y += 0.18f;
   }
-  // ---- a multitool in the right hand (sim/multitool.h): the arm out along the look, the elbow nearly straight, the fist low
-  // and right of the eye (render/char_layer.cpp points the tool along the look from it: core/multitool_hold.h); at work a
-  // touch higher ----
-  if (pose.mtool && pose.bow <= 0 && pose.eat <= 0 && !pose.gui && !pose.scope && !pose.atkMove) {
+  // ---- a multitool in the right hand (sim/multitool.h): the arm out along the look, the elbow nearly straight (render/
+  // char_layer.cpp points the tool along the look from the fist: core/multitool_hold.h); at work a touch higher. charRig's
+  // aimArm then puts the fist up before the eye along the whole aim (render/char_anim.cpp) ----
+  if ((pose.mtool || pose.gun) && pose.bow <= 0 && pose.eat <= 0 && !pose.gui && !pose.scope && !pose.atkMove) {
     static float W[12] = {1.55f, 0.12f, 0.f, 0.12f, 0.f, 0.f, 1.47f, 0.12f, 0.f, 0.16f, 0.f, 0.f}; static bool wl = false;   // (DQ_DEV_MTOOL: at work, then ready)
     if (!wl) { wl = true; if (const char* v = std::getenv("DQ_DEV_MTOOL")) std::sscanf(v, "%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f,%f", &W[0], &W[1], &W[2], &W[3], &W[4], &W[5], &W[6], &W[7], &W[8], &W[9], &W[10], &W[11]); }
     const float* w = pose.mtool >= 2 ? W : W + 6;
-    A.armR = vec3(w[0] + pitch, w[1], w[2]); A.foreR = vec3(w[3], w[4], w[5]);   // (the arm follows the look: the fist stays low right in view)
+    A.armR = vec3(w[0] + aim, w[1], w[2]); A.foreR = vec3(w[3], w[4], w[5]);   // (the arm follows the look)
   }
   // ---- a trident drawn back over the shoulder to throw: the arm up and back, the other reaching out ahead for aim ----
   if (pose.throwCharge > 0) {

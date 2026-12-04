@@ -90,7 +90,7 @@ static void bowDrawArms(CharAngles& A, const CharPose& pose, const CharModel& M,
   const vec3 sR(pR.x * b, pR.y - 12, pR.z), sL(pL.x * b, pL.y - 12, pL.z);   // the shoulders (body space)
   const float l1 = glm::length(M.pivot[CP_ARMR_D] - pR), l2 = BOW_FIST;
   // the aim: straight ahead, up or down as they look
-  const float pitch = clampf(pose.headPitch, -1.2f, 1.2f), cp = std::cos(pitch), sp = std::sin(pitch);
+  const float pitch = clampf(poseAim(pose), -1.2f, 1.2f), cp = std::cos(pitch), sp = std::sin(pitch);
   auto pitched = [&](vec3 v) { return vec3(v.x, v.y * cp - v.z * sp, v.y * sp + v.z * cp); };
   const vec3 aim = pitched(vec3(0, 0, -1));
   const vec3 neck = hipP + Rb * vec3(0, 12, 0);
@@ -104,6 +104,37 @@ static void bowDrawArms(CharAngles& A, const CharPose& pose, const CharModel& M,
   const vec3 F = D + aim * std::min(want, tMax) + vec3(tr, tr * 0.5f, 0);
   reachArm(sL, toBody(F), l1, l2, vec3(-0.6f, -1, 0), A.armL, A.foreL);
   reachArm(sR, toBody(D), l1, l2, vec3(1, -0.25f, 0.6f), A.armR, A.foreR);
+}
+
+// an aimed tool in the right hand (a multitool, a gun), held up as a hand gun is aimed, the side-on space game's way: the
+// arm out along the aim and the fist up before the eye, a little right of it and under it, so the arm and the tool turn up
+// and down with wherever you aim (render/char_layer.cpp points the tool itself along the look from the fist:
+// core/multitool_hold.h). The fist is put about the neck along the whole look (CharPose::aimPitch, not the head's share),
+// turned with the head when the body is turned its own way. First person is the same body, so the tool keeps its place in
+// the view as you look up and down: it is put about the eye (the head's front, where first person's eye is), not the neck.
+// Tuning aid: DQ_DEV_AIM="right,up,ahead,workUp,eyeUp,eyeAhead" (model px: the fist from the eye along the look; the eye from the neck)
+bool aimHeld(const CharPose& p) {
+  return (p.mtool || p.gun) && p.bow <= 0 && p.eat <= 0 && !p.gui && !p.scope && !p.atkMove && !p.swim && !p.crawl && !p.sleep
+      && !p.hang && p.climb <= 0 && !p.ladder && p.deathT <= 0 && p.bed < 0 && !p.sit && !p.sitGround && !p.carry && !p.reach;
+}
+static void aimArm(CharAngles& A, const CharPose& pose, const CharModel& M, float b, float hip) {
+  static float K[6] = {3.8f, -3.2f, -7.f, 0.4f, 2.f, -4.f}; static bool kl = false;
+  if (!kl) { kl = true; if (const char* v = std::getenv("DQ_DEV_AIM")) std::sscanf(v, "%f,%f,%f,%f,%f,%f", &K[0], &K[1], &K[2], &K[3], &K[4], &K[5]); }
+  // (flying, charRig leans the whole body forward: the aim is the look's all the same)
+  const float pitch = clampf(poseAim(pose) + (pose.fp ? 0.f : pose.lean), -1.45f, 1.45f), cp = std::cos(pitch), sp = std::sin(pitch);
+  const float turn = pose.turned ? clampf(pose.headTurn, -1.25f, 1.25f) : 0.f;
+  const glm::mat3 Ry(glm::rotate(mat4(1), turn, vec3(0, 1, 0)));
+  auto along = [&](vec3 v) { return Ry * vec3(v.x, v.y * cp - v.z * sp, v.y * sp + v.z * cp); };
+  const glm::mat3 Rb = rotM(A.body);
+  const vec3 hipP(0, hip, 0);
+  auto toBody = [&](vec3 r) { return glm::transpose(Rb) * (r - hipP); };
+  const vec3 pR = M.pivot[CP_ARMR_U];
+  const float side = pR.x < 0 ? -1.f : 1.f;   // (the right shoulder's side of the body)
+  const vec3 sR(pR.x * b * M.body.shoulders, pR.y - 12, pR.z);
+  const float l1 = glm::length(M.pivot[CP_ARMR_D] - pR), l2 = BOW_FIST;
+  const vec3 eye = hipP + Rb * vec3(0, 12, 0) + Ry * vec3(0, K[4], K[5]);
+  const vec3 F = eye + along(vec3(side * K[0], K[1] + (pose.mtool >= 2 ? K[3] : 0.f), K[2]));   // (at work: a touch higher)
+  reachArm(sR, toBody(F), l1, l2, vec3(side * 0.7f, -1, 0.2f), A.armR, A.foreR);
 }
 
 // a two-hand greatsword rest: both fists on a vertical handle in front of the waist, elbows bent out.
@@ -765,6 +796,7 @@ void charRig(const CharModel& M, CharPose pose, const mat4& base0, CharRig& R, b
   if (pose.crawl && !pose.swim && pose.deathT <= 0) crawlLimbs(A, pose, M, b, kl, hip);
   else if (pose.bow > 0 && !pose.fp && !pose.swim && !pose.sleep && pose.deathT <= 0) bowDrawArms(A, pose, M, b, hip);
   else if (twoHandGuardIdle(pose)) twoHandGuardArms(A, pose, M, b, hip);
+  else if (aimHeld(pose)) aimArm(A, pose, M, b, hip);
   R.toolR = A.toolR; R.toolL = A.toolL;
   if (pose.reach) {   // the hands where the work is (render space -> model pixels -> body space), the elbows bent down and out
     const mat4 rootInv = glm::inverse(glm::scale(glm::translate(base, vec3(0, A.lift, 0)), vec3(CHAR_PX)));

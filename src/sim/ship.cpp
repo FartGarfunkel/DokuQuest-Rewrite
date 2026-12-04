@@ -811,7 +811,8 @@ struct ShipSystem : LevelSystem {
           p.data["bedHead"] = {Ly.pad.x, Ly.pad.y + dimBase(DIM_OVERWORLD), Ly.pad.z, 4};
           p.data["bedBag"] = true; p.data["bedLift"] = PAD_TOP + 0.02f; p.data["bedMoved"] = false; p.data["sleepT"] = 0.0;
           p.data["ship"]["wakeT"] = 5.0;
-          p.pitch = 80.f;   // (on your back: the first thing you see, the ceiling)
+          p.pitch = 1.55f;   // (on your back: the first thing you see, the ceiling; straight up, as far as the look goes. It
+                             //  was 80 radians, out of range: the body's eased look came out a whole turn off, render/char_layer.cpp)
         }
         if (reg().item("ship_beacon")) p.give(ItemStack("ship_beacon", 1));
         if (reg().item("multitool")) {   // your own multitool, a plain C-class Mk1 of your own shape, and two batteries (core/tech_modules.h)

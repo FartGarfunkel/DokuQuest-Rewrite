@@ -25,5 +25,7 @@ vec3 multitoolBarrelAxisModel();                           // the barrel's way, 
 bool parseMultitoolModelKey(const std::string& key, u32& seed, int& cls, int& mk);   // "mt:<seed>:<class>:<mk>" (core/tech_modules.h)
 // a model point to where it's drawn, for a fist at `fist` and a look (yaw, pitch as lookVector takes them)
 mat4 multitoolHoldMatrix(vec3 fist, float yaw, float pitch, float scale = MT_HOLD_SCALE);
+// the same hold for another thing laid in its picture the same way (a gun: render/char_layer.cpp), its own grip in the fist
+mat4 aimHoldMatrix(vec3 fist, float yaw, float pitch, float scale, vec3 gripModel);
 
 } // namespace dq

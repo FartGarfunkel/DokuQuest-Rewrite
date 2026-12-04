@@ -396,7 +396,8 @@ vec3 multitoolGripModel() { return multitoolModelPoint(0.225f, -0.17f); }
 vec3 multitoolMuzzleModel(u32 seed, int cls) { const MtLayout L = multitoolLayout(seed, cls); return multitoolModelPoint(L.muzzle.x, L.muzzle.y); }
 vec3 multitoolBarrelAxisModel() { return glm::normalize(vec3(1, 1, 0)); }
 
-mat4 multitoolHoldMatrix(vec3 fist, float yaw, float pitch, float scale) {
+mat4 multitoolHoldMatrix(vec3 fist, float yaw, float pitch, float scale) { return aimHoldMatrix(fist, yaw, pitch, scale, multitoolGripModel()); }
+mat4 aimHoldMatrix(vec3 fist, float yaw, float pitch, float scale, vec3 gripModel) {
   const float cp = std::cos(pitch);
   const vec3 f(-std::sin(yaw) * cp, std::sin(pitch), -std::cos(yaw) * cp);   // (the look, as lookVector)
   vec3 r = glm::cross(f, vec3(0, 1, 0));
@@ -409,7 +410,7 @@ mat4 multitoolHoldMatrix(vec3 fist, float yaw, float pitch, float scale) {
   const mat3 dst(fw, up, side);
   mat4 g = glm::translate(mat4(1), fist) * mat4(dst * glm::transpose(src));
   g = glm::scale(g, vec3(scale));
-  return glm::translate(g, -multitoolGripModel());
+  return glm::translate(g, -gripModel);
 }
 
 } // namespace dq
