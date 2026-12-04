@@ -41,6 +41,7 @@ void registerSnowSentry();
 void registerExtraItems();   // sim/extra_items.cpp
 void registerDrift();      // sim/drift.cpp
 void registerShip();       // sim/ship.cpp
+void registerShipCollide();   // sim/ship_collide.cpp
 void registerShipFly();    // sim/ship_fly.cpp
 void registerVisitorShips();   // sim/visitor_ships.cpp
 void registerShipKeel();   // sim/ship_keel.cpp
@@ -1088,6 +1089,7 @@ void registerCreatures() {
   registerExtraItems();           // sim/extra_items.cpp: steel bucket, wolf armour, label
   registerDrift();              // sim/drift.cpp: the Drift (its portal, the way there and back, its chickens)
   registerShip();               // sim/ship.cpp: the ship you start aboard, beaming down and back up
+  registerShipCollide();        // sim/ship_collide.cpp: walking aboard as the hull is drawn (its cells cut back to its rooms)
   registerShipFly();            // sim/ship_fly.cpp: the ship flown from its helm: take-off, the air, space, the pulse drive, landing
   registerVisitorShips();       // sim/visitor_ships.cpp: a traveller's own ship in a friend's world, flown by its owner
   registerShipKeel();           // sim/ship_keel.cpp: the build zone round the hull, keel refits

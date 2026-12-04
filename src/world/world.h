@@ -11,6 +11,7 @@
 namespace dq {
 
 class RegionStore;
+struct ShipHull;   // (sim/ship_collide.h)
 
 struct StreamAnchor {
   vec3 pos;           // world position (y global)
@@ -49,6 +50,9 @@ public:
   bool immersive = false;   // sim/immersive.h: the level's rule, copied every tick (leaves don't hold you up, classic-only recipes are off)
   u64 editSerial = 0;       // one more each time a block changes (what's built on the blocks keeps its answer till then: sim/rooms.h)
   bool smooth = false;      // a Smooth land world (rules.smoothTerrain, chosen at creation): natural ground is a smooth surface (world/land.h)
+  // a ship realm's hull as it's drawn (sim/ship_collide.h): its rooms' open space, what its invisible cells are cut back to
+  // for walking; set by the level from the ship's assembly (both ends of a game: a guest's from the record it was sent)
+  std::shared_ptr<ShipHull> shipHull;
   World(int realm, std::shared_ptr<WorldGen> gen, const fs::path& saveDir, ThreadPool* pool);
   ~World();
   const int realm;

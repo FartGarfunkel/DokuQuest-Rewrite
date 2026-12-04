@@ -1,0 +1,494 @@
+{
+ "_comment": "Walking aboard the corvette as its hull is drawn (sim/ship_collide.h): up to the windscreen and the bridge's side glass, the cabin's, engine room's and airlock's walls, each walk ending within 0.15 of the drawn wall with the eye in the open (hullGap); through the bulkhead's round doorway; and every spot a body can stand aboard reads the ship's gravity, air and warmth (aboardGrid). Run with --rule shipDesign=corvette --rule shipStart=true --rule commands=true.",
+ "steps": [
+  {
+   "wait": 150,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "Space",
+   "hold": 3
+  },
+  {
+   "wait": 30,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "do": "tp",
+   "x": -0.5,
+   "y": 1664.0,
+   "z": -5.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 1.5,
+   "y": 1664.0,
+   "z": -5.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": -8.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": -8.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": -90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": -7.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": -7.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": -90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": -0.5,
+   "y": 1664.0,
+   "z": -6.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 1.5,
+   "y": 1664.0,
+   "z": -6.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": -90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": 1.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": -90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": 2.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": 5.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": 5.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": -90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": 6.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": 6.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": -90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": 16.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": 16.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": -90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "hullGap": 0.15
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": -1.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "expect",
+   "pos": [
+    0,
+    1664,
+    -6
+   ],
+   "within": 1.2
+  },
+  {
+   "do": "aboardGrid",
+   "from": [
+    -4,
+    1663.9,
+    -12
+   ],
+   "to": [
+    5,
+    1667,
+    19
+   ],
+   "step": 0.25
+  },
+  {
+   "do": "tp",
+   "x": -0.5,
+   "y": 1664.0,
+   "z": -5.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": 0,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "look",
+   "yaw": 20,
+   "pitch": -10
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "ship_collide_bridge.png"
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": -7.5
+  },
+  {
+   "wait": 3,
+   "do": "look",
+   "yaw": -90,
+   "pitch": 0
+  },
+  {
+   "wait": 3,
+   "do": "key",
+   "key": "W",
+   "hold": 200
+  },
+  {
+   "wait": 210,
+   "do": "look",
+   "yaw": -60,
+   "pitch": -5
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "ship_collide_side.png"
+  },
+  {
+   "wait": 3,
+   "do": "quit"
+  }
+ ]
+}

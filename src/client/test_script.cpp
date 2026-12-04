@@ -42,6 +42,7 @@
 #include "sim/ship.h"
 #include "sim/ship_hold.h"
 #include "sim/suit.h"
+#include "sim/ship_collide.h"
 #include "sim/air_lines.h"
 #include "sim/physics.h"
 #include "gen/ship_realm.h"
@@ -1034,6 +1035,38 @@ void runStep(App& a, const json& st1) {
       char buf[160]; std::snprintf(buf, sizeof buf, "player near %s (off by %.2f, at %.2f %.2f %.2f)", st["pos"].dump().c_str(), d, p->pos.x, p->pos.y, p->pos.z);
       result(d <= r, buf);
     }
+    // "hullGap": max — from the player's body to the ship's hull as drawn (gen/ship_volume.h insideDrawn: the rooms' walls,
+    // glass, ceilings), straight ahead (or along "dir" [dx, dz]), the least over its height and width; logs it
+    if (st.contains("hullGap") && p && s) {
+      const World& w = s->level->world(p->realm);
+      const std::shared_ptr<ShipHull> H = w.shipHull;
+      if (!H) result(false, "hullGap: no ship hull in this realm");
+      else {
+        vec2 d = st.contains("dir") ? vec2(st["dir"][0].get<float>(), st["dir"][1].get<float>()) : vec2(-std::sin(p->yaw), -std::cos(p->yaw));
+        d = glm::normalize(d);
+        const vec2 side(-d.y, d.x);
+        // (the body's face that way: its box's edge along the larger of the two)
+        const float face = p->w / std::max(std::fabs(d.x), std::fabs(d.y));
+        float best = 99.f, bestY = 0;
+        for (float hy : {0.05f, 0.4f, 0.8f, 1.2f, 1.6f, p->h - 0.05f}) for (float sd : {-0.95f, 0.f, 0.95f}) {
+          const vec2 o = vec2(p->pos.x, p->pos.z) + d * face + side * (sd * p->w);
+          for (float t = 0; t <= 4.f; t += 0.01f) {
+            const vec2 q = o + d * t;
+            const vec3 wp(q.x, p->pos.y + hy, q.y);
+            const ivec3 c((int)std::floor(wp.x), (int)std::floor(wp.y), (int)std::floor(wp.z));
+            const BlockId b = w.getBlock(c.x, c.y, c.z);
+            const std::string& k = reg().block(b).key;
+            const bool hullCell = k == "sk_hull_cell" || k == "sk_glass_cell" || H->solid.count(ShipHull::key(c.x, c.y, c.z));
+            if (hullCell && !H->vol.insideDrawn(H->hullOf(wp))) { if (t < best) { best = t; bestY = hy; } break; }
+          }
+        }
+        const float want = st.value("hullGap", 0.1f);
+        // (and the eye in the open: not inside a light-tight cell, where the view and the hand would go dark)
+        const ivec3 e(ifloor(p->pos.x), ifloor(p->pos.y + 1.62f), ifloor(p->pos.z));
+        const BlockDef& eb = reg().block(w.getBlock(e.x, e.y, e.z));
+        result(best <= want && !eb.opaque, strFormat("hull %.2f ahead of the body (at %.2f up; want <= %.2f), the eye in %s, at %.2f %.2f %.2f", best, bestY, want, eb.key.c_str(), p->pos.x, p->pos.y, p->pos.z));
+      }
+    }
     if (st.contains("minY") && p) {
       float want = st.value("minY", 0.f) + (st.value("rel", false) ? (float)R.anchor.y : 0.f);
       char buf[120]; std::snprintf(buf, sizeof buf, "player at least at y %.1f (got %.2f)", want, p->pos.y);
@@ -1353,6 +1386,41 @@ void runStep(App& a, const json& st1) {
         if (++n % 12 == 0) { DQ_LOG("list:%s", out.c_str()); out.clear(); }
       }
     if (st.value("count", false)) DQ_LOG("count %s: %d", st.value("tag", std::string()).c_str(), n); else DQ_LOG("list:%s", out.c_str());
+  } else if (op == "hullSpans" && s && p) {   // the ship's drawn rooms at points [[x, z]...] (world): their open spans, sections
+    const std::shared_ptr<ShipHull> H = s->level->world(p->realm).shipHull;
+    if (H && st.contains("at")) for (const auto& q : st["at"]) {
+      const vec3 h = H->hullOf(vec3(q[0].get<float>(), 0.f, q[1].get<float>()));
+      DQ_LOG("test: hull at %.2f %.2f (hull x %.2f): %s", q[0].get<float>(), q[1].get<float>(), h.x, H->vol.describe(h.x, h.z).c_str());
+    }
+  } else if (op == "aboardGrid" && s && p) {   // every spot a body can stand in a box (its feet on something, a roof over
+    // it within 6 blocks), every "step" across: the ship's gravity, air and warmth there (sim/suit.h). Logs the count and
+    // the first few that aren't; passes when none
+    const vec3 a0 = st.contains("from") ? vec3(st["from"][0].get<float>(), st["from"][1].get<float>(), st["from"][2].get<float>()) : vec3(0);
+    const vec3 a1 = st.contains("to") ? vec3(st["to"][0].get<float>(), st["to"][1].get<float>(), st["to"][2].get<float>()) : vec3(0);
+    const float stepXZ = st.value("step", 0.25f), hw = p->w - 0.01f, h = p->h - 0.01f;
+    const World& w = s->level->world(p->realm);
+    const vec3 keep = p->pos;
+    int spots = 0, bad = 0; std::string first;
+    for (float z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z) + 1e-4f; z += stepXZ)
+      for (float x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x) + 1e-4f; x += stepXZ)
+        for (float y = std::min(a0.y, a1.y); y <= std::max(a0.y, a1.y) + 1e-4f; y += 1.f / 32.f) {
+          if (collides(w, x - hw, y + 0.001, z - hw, x + hw, y + h, z + hw)) continue;              // (no room for the body)
+          if (!collides(w, x - hw, y - 0.04, z - hw, x + hw, y - 0.001, z + hw)) continue;           // (nothing under its feet)
+          bool roof = false;
+          for (int ry = ifloor(y + h) + 1; ry <= ifloor(y + h) + 6 && !roof; ry++) roof = w.getBlock(ifloor(x), ry, ifloor(z)) != AIR;
+          if (!roof) break;   // (on the roof, out in the open: not aboard)
+          spots++;
+          p->pos = vec3(x, y, z);
+          const float g = placeGravity(*s->level, *p);
+          const PlaceAir air = placeAir(*s->level, *p);
+          const PlaceClimate cl = placeClimate(*s->level, *p);
+          if (g < 0.99f || air != PlaceAir::Breathable || !cl.harmless) {
+            if (++bad <= 8) first += strFormat(" [%.2f %.2f %.2f: g %g, air %s, %.0fC]", x, y, z, g, placeAirName(air), cl.temp);
+          }
+          break;   // (the lowest spot a body stands in this column)
+        }
+    p->pos = keep;
+    result(spots > 0 && bad == 0, strFormat("aboard everywhere a body stands: %d spots, %d not aboard%s", spots, bad, first.c_str()));
   } else if (op == "dump" && s) {   // the blocks of a box, layer by layer (logged): "from", "to" [x,y,z]
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world();
     std::map<std::string, char> leg; std::string out;

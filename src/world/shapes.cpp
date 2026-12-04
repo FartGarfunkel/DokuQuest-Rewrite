@@ -646,7 +646,7 @@ bool shapeBoxes(BlockId id, u8 meta, const ShapeNb& nb, int purpose, std::vector
   auto push = [&](ShapeBox b) { out.push_back(b); };
   auto pushRot = [&](ShapeBox b, int f) { rotBox(b, f); out.push_back(b); };
   // a block whose boxes depend on where it stands (the remains' posed bones: sim/fallen.cpp)
-  if (id < g_placed.size() && g_placed[id]) { ivec3 at; if (nb.at(at) && g_placed[id](id, meta, at, purpose, out)) return true; }
+  if (id < g_placed.size() && g_placed[id]) { ivec3 at; if (nb.at(at) && g_placed[id](id, meta, at, purpose, out, nb.world())) return true; }
   // a station drawn from its hands-on model: bumped and picked by that model's bounds (the mesher draws the model itself)
   if (purpose != ShapePurpose::Draw) {
     float sb[6];

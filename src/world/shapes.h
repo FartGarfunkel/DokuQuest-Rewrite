@@ -82,6 +82,7 @@ struct ShapeNb {
   virtual u8 meta(int dx, int dy, int dz) const = 0;
   virtual u8 carve(int dx, int dy, int dz) const { return 0; }   // chisel octant mask (0 where no carve channel exists)
   virtual bool at(ivec3& p) const { (void)p; return false; }      // where the block stands, when known (world blocks)
+  virtual const World* world() const { return nullptr; }            // the world it stands in, when known (world blocks)
   // the neighbour is a whole cube as drawn, so a face against it is out of sight. The mesher's answer is stricter than
   // fullSolid: a chest, furnace or anvil drawn from its model, or a chest standing open, is solid but leaves its cell open
   virtual bool fills(int dx, int dy, int dz) const;
@@ -93,6 +94,7 @@ struct WorldShapeNb : ShapeNb {
   u8 meta(int dx, int dy, int dz) const override { return w.getMeta(x + dx, y + dy, z + dz); }
   u8 carve(int dx, int dy, int dz) const override { return w.getCarve(x + dx, y + dy, z + dz); }
   bool at(ivec3& p) const override { p = ivec3(x, y, z); return true; }
+  const World* world() const override { return &w; }
 };
 
 namespace ShapePurpose { enum : int { Draw = 0, Collide = 1, Select = 2 }; }
@@ -161,7 +163,8 @@ bool handsPorted(const std::string& key);   // its hands-on port is whole (docs/
 bool stationBounds(BlockId id, u8 meta, float out[6]);
 // Something besides the table above that knows a block's boxes by where it stands (sim/fallen.cpp: the remains' bones,
 // posed by their place). Returns true when it answered.
-using PlacedShapeFn = bool (*)(BlockId id, u8 meta, ivec3 at, int purpose, std::vector<ShapeBox>& out);
+// (w: the world it stands in, when known; a ship's hull cells are cut back to the hull as drawn there: sim/ship_collide.h)
+using PlacedShapeFn = bool (*)(BlockId id, u8 meta, ivec3 at, int purpose, std::vector<ShapeBox>& out, const World* w);
 void setPlacedShapes(BlockId id, PlacedShapeFn fn);
 bool hasPlacedShapes(BlockId id);   // (one set: its boxes are its own, bumped and picked by them)
 
