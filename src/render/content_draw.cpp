@@ -37,11 +37,9 @@ bool ContentDraw::begin(const FrameCtx& f, const mat4& viewProj, bool fog) {
   sh->set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
   sh->set("uTex", 0);
   sh->set("uWorldLight", viewProj == f.cam.viewProj ? 1.f : 0.f);
-  sh->set("uFaceShade", 0.f);
   glDisable(GL_CULL_FACE);
   return true;
 }
-void ContentDraw::faceShade(bool on) { if (sh && sh->ok()) sh->set("uFaceShade", on ? 1.f : 0.f); }
 void ContentDraw::picture(GLuint tex, const mat4& model, vec4 uv, vec4 color, vec2 light, bool lit, vec3 cutTint) {
   if (!sh || !sh->ok()) return;
   sh->set("uModel", model); sh->set("uUV", uv); sh->set("uColor", color); sh->set("uLight", light);

@@ -1,5 +1,5 @@
 {
- "_comment": "The ship's crafting bench worked in the world: from where you stand at it, a look at each of its nine drawn squares (aimWorktop: the middle of the square as its model is drawn) and a use with a stick in hand puts the stick on that square, not the one past it (the owner, 2026-12-03: the grid on the bench didn't line up with the drawn grid). Start: --create, --rule shipDesign=corvette --rule shipStart=true (rebooted first, for the lights; then looking off the terminal's screen long enough that it lets go, so the uses go to the bench).",
+ "_comment": "The ship's crafting bench worked in the world: from where you stand at it, a look at each of its nine drawn squares (aimWorktop: the middle of the square as its model is drawn) and a use with a stick in hand puts the stick on that square, not the one past it (the owner, 2026-12-03: the grid on the bench didn't line up with the drawn grid). Start: --create, --rule shipDesign=corvette --rule shipStart=true (rebooted first, for the lights; then looking off the terminal's screen long enough that it lets go, so the uses go to the bench). Then an empty hand takes pieces back from squares aimed at near their corners, and a bench set down in the open at each of its four facings takes a piece on each corner square and the middle one, aimed at from its front.",
  "steps": [
   {
    "wait": 200,
@@ -311,6 +311,866 @@
    "wait": 10,
    "do": "shot",
    "path": "bench_filled_top.png"
+  },
+  {
+   "do": "tp",
+   "x": 1.3,
+   "y": 1664.0,
+   "z": -0.5
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 1,
+   "clear": true
+  },
+  {
+   "do": "select",
+   "slot": 8
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 2,
+   "y": 1664,
+   "z": -1,
+   "cell": 0,
+   "dx": -0.35,
+   "dz": -0.35
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    2,
+    1664,
+    -1
+   ],
+   "cell": 0,
+   "item": "",
+   "filled": 8
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 2,
+   "y": 1664,
+   "z": -1,
+   "cell": 2,
+   "dx": 0.35,
+   "dz": -0.35
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    2,
+    1664,
+    -1
+   ],
+   "cell": 2,
+   "item": "",
+   "filled": 7
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 2,
+   "y": 1664,
+   "z": -1,
+   "cell": 6,
+   "dx": -0.35,
+   "dz": 0.35
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    2,
+    1664,
+    -1
+   ],
+   "cell": 6,
+   "item": "",
+   "filled": 6
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 2,
+   "y": 1664,
+   "z": -1,
+   "cell": 8,
+   "dx": 0.35,
+   "dz": 0.35
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "bench_corner8.png"
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    2,
+    1664,
+    -1
+   ],
+   "cell": 8,
+   "item": "",
+   "filled": 5
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 2,
+   "y": 1664,
+   "z": -1,
+   "cell": 4,
+   "dx": 0.35,
+   "dz": -0.35
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    2,
+    1664,
+    -1
+   ],
+   "cell": 4,
+   "item": "",
+   "filled": 4
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "key": "air"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "key": "sk_maint_bench",
+   "meta": 0
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": -0.4
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 9,
+   "clear": true,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 0,
+   "dx": 0.25,
+   "dz": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 0,
+   "item": "stick",
+   "filled": 1
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 2,
+   "dx": -0.25,
+   "dz": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 2,
+   "item": "stick",
+   "filled": 2
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 6,
+   "dx": 0.25,
+   "dz": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 6,
+   "item": "stick",
+   "filled": 3
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 8,
+   "dx": -0.25,
+   "dz": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 8,
+   "item": "stick",
+   "filled": 4
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 4,
+   "dx": 0,
+   "dz": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 4,
+   "item": "stick",
+   "filled": 5
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 4
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "bench_meta0.png"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "key": "air"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "key": "sk_maint_bench",
+   "meta": 1
+  },
+  {
+   "do": "tp",
+   "x": -0.6,
+   "y": 1664.0,
+   "z": -1.5
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 9,
+   "clear": true,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 0,
+   "dx": 0.25,
+   "dz": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 0,
+   "item": "stick",
+   "filled": 1
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 2,
+   "dx": -0.25,
+   "dz": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 2,
+   "item": "stick",
+   "filled": 2
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 6,
+   "dx": 0.25,
+   "dz": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 6,
+   "item": "stick",
+   "filled": 3
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 8,
+   "dx": -0.25,
+   "dz": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 8,
+   "item": "stick",
+   "filled": 4
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 4,
+   "dx": 0,
+   "dz": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 4,
+   "item": "stick",
+   "filled": 5
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 4
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "bench_meta1.png"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "key": "air"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "key": "sk_maint_bench",
+   "meta": 2
+  },
+  {
+   "do": "tp",
+   "x": 0.5,
+   "y": 1664.0,
+   "z": -2.6
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 9,
+   "clear": true,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 0,
+   "dx": 0.25,
+   "dz": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 0,
+   "item": "stick",
+   "filled": 1
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 2,
+   "dx": -0.25,
+   "dz": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 2,
+   "item": "stick",
+   "filled": 2
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 6,
+   "dx": 0.25,
+   "dz": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 6,
+   "item": "stick",
+   "filled": 3
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 8,
+   "dx": -0.25,
+   "dz": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 8,
+   "item": "stick",
+   "filled": 4
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 4,
+   "dx": 0,
+   "dz": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 4,
+   "item": "stick",
+   "filled": 5
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 4
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "bench_meta2.png"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "key": "air"
+  },
+  {
+   "do": "setBlock",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "key": "sk_maint_bench",
+   "meta": 3
+  },
+  {
+   "do": "tp",
+   "x": 1.6,
+   "y": 1664.0,
+   "z": -1.5
+  },
+  {
+   "do": "give",
+   "item": "stick",
+   "n": 9,
+   "clear": true,
+   "hand": true
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 0,
+   "dx": 0.25,
+   "dz": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 0,
+   "item": "stick",
+   "filled": 1
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 2,
+   "dx": -0.25,
+   "dz": 0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 2,
+   "item": "stick",
+   "filled": 2
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 6,
+   "dx": 0.25,
+   "dz": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 6,
+   "item": "stick",
+   "filled": 3
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 8,
+   "dx": -0.25,
+   "dz": -0.25
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 8,
+   "item": "stick",
+   "filled": 4
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 4,
+   "dx": 0,
+   "dz": 0
+  },
+  {
+   "wait": 5,
+   "do": "mouse",
+   "button": "right"
+  },
+  {
+   "wait": 10,
+   "do": "expect",
+   "worktable": [
+    0,
+    1664,
+    -2
+   ],
+   "cell": 4,
+   "item": "stick",
+   "filled": 5
+  },
+  {
+   "wait": 5,
+   "do": "aimWorktop",
+   "x": 0,
+   "y": 1664,
+   "z": -2,
+   "cell": 4
+  },
+  {
+   "wait": 10,
+   "do": "shot",
+   "path": "bench_meta3.png"
   },
   {
    "wait": 3,

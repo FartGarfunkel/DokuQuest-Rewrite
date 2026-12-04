@@ -8,14 +8,10 @@ namespace dq {
 
 class ContentDraw {
 public:
-  // binds the shader for a pass; viewProj maps render space (or view space for the hand overlay)
   // binds the shader for a pass; viewProj maps render space (or view space for the hand overlay). In the world's own pass
   // (viewProj the camera's) lit pictures take the light the world's blocks take there (the rooms' and coloured light, lights
   // carried near them: common.glsl lightingAt), else the block light given alone
   bool begin(const FrameCtx& f, const mat4& viewProj, bool fog = true);
-  // a block's parts drawn as pictures (render/hands_kit.h handsPartDraw: a chest's lid, its buttons): shaded by the way each
-  // face is turned, as the block's own faces are in the world (top 1, sides 0.8 / 0.65, bottom 0.5); off for anything else
-  void faceShade(bool on);
   // a picture on the unit quad (-0.5..0.5 in x and y, facing +z; v = 0 at the top), both sides
   void picture(GLuint tex, const mat4& model, vec4 uv = vec4(0, 0, 1, 1), vec4 color = vec4(1), vec2 light = vec2(1, 0), bool lit = true, vec3 cutTint = vec3(1));
   void lines(const std::vector<vec3>& strip, vec4 color, vec2 light);   // a line strip in the pass' space

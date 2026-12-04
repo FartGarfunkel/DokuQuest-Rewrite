@@ -39,7 +39,6 @@ void handsItem(const ItemStack& s, const mat4& pose, VoxelLight L, vec4 tint) {
 }
 
 void handsPartDraw(App& app, ContentDraw& cd, const PackModel& M, const mat4& pose, vec2 light) {
-  cd.faceShade(true);   // (its faces shaded as the block's own: render/content_draw.h)
   for (const PackModelBox& b : M.boxes) {
     const vec3 a = b.from, z = b.to;
     auto rot = [&](vec3 p) { return packBoxTurned(b) ? packBoxTurn(b, p) : p; };
@@ -52,19 +51,22 @@ void handsPartDraw(App& app, ContentDraw& cd, const PackModel& M, const mat4& po
       {W(z.x, a.y, z.z), W(z.x, a.y, a.z), W(z.x, z.y, z.z)},   // east
       {W(a.x, z.y, z.z), W(z.x, z.y, z.z), W(a.x, z.y, a.z)},   // up
       {W(a.x, a.y, a.z), W(z.x, a.y, a.z), W(a.x, a.y, z.z)}};  // down
+    // each face shaded as the mesher shades the block's own (render/mesher.cpp emitPackModel): a shut chest's lid is drawn
+    // there, and the lid swung open matches it (unshaded, an open lid stood out from its box)
+    static const float SHADE[6] = {0.8f, 0.8f, 0.6f, 0.6f, 1.f, 0.5f};
     for (int f = 0; f < 6; f++) {
       const PackModelFace& fc = b.face[f];
       if (fc.tile < 0) continue;
+      const float sh = b.shade ? SHADE[f] : 1.f;
       const GLuint tex = tileTexture(app, fc.tile);
       if (!tex) continue;
       const vec3 bl = F[f][0], X = F[f][1] - bl, Y = F[f][2] - bl;
       if (glm::length(X) < 1e-5f || glm::length(Y) < 1e-5f) continue;
       mat4 q(1); q[0] = vec4(X, 0); q[1] = vec4(Y, 0); q[2] = vec4(glm::normalize(glm::cross(X, Y)) * 0.001f, 0); q[3] = vec4(bl + (X + Y) * 0.5f, 1);
       vec4 uv = fc.uv / 16.f;   // (picture: v down; the quad's top is +y)
-      cd.picture(tex, pose * q, uv, vec4(1), light, true);
+      cd.picture(tex, pose * q, uv, vec4(sh, sh, sh, 1), light, true);
     }
   }
-  cd.faceShade(false);
 }
 
 void handsText(ContentDraw& cd, const TPose& pose, float cx, float y, float cz, const std::string& text, float scale, float maxW, vec4 color, vec2 light) {
