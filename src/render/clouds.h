@@ -14,7 +14,10 @@ namespace dq {
 class Level;
 struct SkyEnv;
 
-inline int cloudBaseY() { return dimBase(DIM_OVERWORLD) + 212; }   // global y of the cloud layer (Overworld band-local 212, above the highest peaks; follows the world's layout)
+extern double g_roundRadius;   // (render/sky.cpp: a round home world's radius, 0 flat)
+// a round planet: the clouds a quarter of the way up its air (space from 300..1100 over the sea: render/sky.cpp), 260 over
+// the sea, well over the peaks; a flat world as before
+inline int cloudBaseY() { return dimBase(DIM_OVERWORLD) + (g_roundRadius > 0 ? SEA_LEVEL + 260 : 212); }   // global y of the cloud layer (Overworld band-local 212, above the highest peaks; follows the world's layout)
 #define CLOUD_BASE_Y cloudBaseY()
 
 class CloudRenderer {
