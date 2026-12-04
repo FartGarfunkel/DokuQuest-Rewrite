@@ -35,8 +35,20 @@ vec2 weatherAt(vec3 rel) { return texture(uWeather, (rel.xz - uWeatherRect.xy) *
 float remap(float v, float a, float b) { return clamp((v - a) / max(b - a, 1e-4), 0.0, 1.0); }
 
 // density at a camera-relative point (per block of travel)
+// a round planet (common.glsl planetBend): the layer is a shell round it, so a point this far off falls this much lower
+float planetK() { return uPlanetOn != 0 ? 1.0 / (2.0 * max(uRoundPlanet.x + (uCamBlock.y - uRoundPlanet.y), 100.0)) : 0.0; }
+float planetDrop(vec3 rel) { return dot(rel.xz, rel.xz) * planetK(); }
+// the first t > 0 where the ray's height (curved: camY + dy t + k t^2, the layer's shell as the ray sees it) reaches yv
+float shellHit(float dy, float k, float yv) {
+  float c = uCamY - yv;
+  if (k < 1e-9) return abs(dy) < 1e-6 ? -1.0 : (-c / dy > 0.0 ? -c / dy : -1.0);
+  float disc = dy * dy - 4.0 * k * c;
+  if (disc < 0.0) return -1.0;
+  float q = sqrt(disc), r0 = (-dy - q) / (2.0 * k), r1 = (-dy + q) / (2.0 * k);
+  return r0 > 0.0 ? r0 : (r1 > 0.0 ? r1 : -1.0);
+}
 float density(vec3 rel, bool detail, out float h, out float storm) {
-  float y = uCamY + rel.y;
+  float y = uCamY + rel.y + planetDrop(rel);
   h = (y - uSlab.x) / (uSlab.y - uSlab.x);
   vec2 w = weatherAt(rel);
   storm = w.g;
@@ -64,7 +76,13 @@ void main() {
   outCol = vec4(0.0, 0.0, 0.0, 1.0); outDist = 0.0;
   // where the ray is inside the layer
   float t0, t1;
-  if (abs(dir.y) < 1e-4) { if (uCamY < uSlab.x || uCamY > uSlab.y) return; t0 = 0.0; t1 = uMaxLen; }
+  float pk = planetK() * (1.0 - dir.y * dir.y);
+  if (pk > 0.0) {   // (a round planet: through the shell)
+    float hb = shellHit(dir.y, pk, uSlab.x), ht = shellHit(dir.y, pk, uSlab.y);
+    if (uCamY < uSlab.x) { if (hb < 0.0) return; t0 = hb; t1 = ht > 0.0 ? ht : uMaxLen; }
+    else if (uCamY > uSlab.y) { if (ht < 0.0) return; t0 = ht; t1 = hb > 0.0 ? hb : uMaxLen; }
+    else { t0 = 0.0; t1 = min(hb > 0.0 ? hb : uMaxLen, ht > 0.0 ? ht : uMaxLen); }
+  } else if (abs(dir.y) < 1e-4) { if (uCamY < uSlab.x || uCamY > uSlab.y) return; t0 = 0.0; t1 = uMaxLen; }
   else {
     float a = (uSlab.x - uCamY) / dir.y, b = (uSlab.y - uCamY) / dir.y;
     t0 = max(min(a, b), 0.0); t1 = max(a, b);

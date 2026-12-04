@@ -28,6 +28,10 @@ void main() {
   vec3 p = a * vec3(iPosScale.w, iPosScale.w * iParams.x, iPosScale.w);
   p = vec3(c * p.x + s * p.z, p.y, -s * p.x + c * p.z);
   vec3 w = p + iPosScale.xyz;
+  if (uPlanetOn != 0) {   // a round planet: the clouds fall away round it with the land (common.glsl planetBend)
+    float R = max(uRoundPlanet.x + (uCamBlock.y - uRoundPlanet.y), 100.0);
+    w.y -= dot(w.xz, w.xz) / (2.0 * R);
+  }
   gl_Position = uViewProj * vec4(w, 1.0);
   int k = int(aKindShade.x + 0.5);
   vec3 base = k == 0 ? vec3(1.0) : k == 1 ? vec3(0.933, 0.949, 0.973) : vec3(0.769, 0.808, 0.863);
