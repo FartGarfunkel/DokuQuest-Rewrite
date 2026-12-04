@@ -38,7 +38,7 @@ inline Species on(const char* rig, const char* name, size_t budget, void (*shape
 }
 // a look's own trappings ("v_" parts: moss, barnacles, crystals, an egg sac...), each set on the shaped surface of the
 // part it grows from (assets/creature_lowpoly_trappings.cpp): call after that part is shaped
-void shapeTrappings(Build& B);
+void shapeTrappings(Build& B, bool onlyBands = false);   // (onlyBands: a ring or band round a body only, after any species)
 
 // the species of each file (all listed by smallSpecies, creature_lowpoly_build.h)
 void birdSpecies(std::vector<Species>& out);

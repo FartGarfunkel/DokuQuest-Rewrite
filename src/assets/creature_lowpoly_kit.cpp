@@ -298,6 +298,7 @@ void shapeRest(Build& B) {
     if (B.isShaped((int)i)) continue;
     const RigPart& r = B.M.parts[i];
     if (r.vox.is_object() || r.vox.is_array()) continue;   // (a voxel list keeps its voxels)
+    if (r.parent >= 0 && startsAny(r.name, {"v_ring", "v_band"})) continue;   // (hugging what it goes round, after: buildLowPoly)
     Part* P = B.part(r.name);
     if (!P) continue;
     const std::string& n = r.name;

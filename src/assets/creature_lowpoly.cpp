@@ -525,6 +525,25 @@ bool buildLowPolyCreature(const RigModel& M, const std::vector<CreaturePics>& pi
   if (sp->anyOfRig) { own = pics; lpc::importPictures(M, own); }
   lpc::Build B(M, sp->anyOfRig ? own : pics, hidden, out);
   sp->shape(B);
+  // a look's ring or band round a body, a neck or a limb (a cow's white belt, a bell's collar, a ghoul's wraps) left
+  // unshaped by its species: a rounded band hugging what it goes round (as a box it stood out of the rounded body, a
+  // white slab through the cow)
+  lpc::sm::shapeTrappings(B, true);   // (hugging what it goes round: creature_lowpoly_trappings.cpp band)
+  for (const RigPart& rp : M.parts) {
+    if (rp.name.rfind("v_ring", 0) != 0 && rp.name.rfind("v_band", 0) != 0) continue;
+    const int idx = M.find(rp.name);
+    if (idx < 0 || B.isShaped(idx)) continue;
+    lpc::Part* T = B.part(rp.name);
+    if (!T) continue;
+    const vec3 e = T->mx - T->mn, h = e * 0.5f;
+    lpc::Loft L;
+    L.axis = e.x <= e.y && e.x <= e.z ? 0 : e.y <= e.z ? 1 : 2;   // (round its thinnest way: the band's width)
+    const int u = L.axis == 0 ? 2 : 0, v = L.axis == 1 ? 2 : 1;
+    L.bevU = h[u] * 0.46f; L.bevV = h[v] * 0.46f; L.round = 1;
+    L.ownBox = true; L.mn = T->mn; L.mx = T->mx; L.keepPicture = true;
+    L.keys = {{0, 0.97f, 0.97f}, {0.2f, 1, 1}, {0.8f, 1, 1}, {1, 0.97f, 0.97f}};
+    T->loft(L);
+  }
   if (!M.lowPolyAs.empty()) lpc::finishKitCreature(B);   // (a kit creature: the parts the kit put on it that its plan's shaper doesn't know)
   finishParts(B, out);
   if (sp->babyHead > 0 && sp->babyLegs > 0) lpc::babyTransforms(M, sp->babyHead, sp->babyLegs, out.baby);

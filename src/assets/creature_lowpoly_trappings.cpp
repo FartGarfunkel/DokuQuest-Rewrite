@@ -60,6 +60,44 @@ void drape(Part& T, const Part* P, const Frame& F, float thick, int n) {
     T.flat(q, col, F.up);
   }
 }
+// a band round what it goes round (a cow's white belt, a collar, a wrap): a strap hugging the surface under it, found by
+// looking in at it from all round its thin axis, standing a little proud of it
+bool band(Part& T, const Part* P, const Frame& F) {
+  if (!P) return false;
+  const vec3 e = T.mx - T.mn, c = (T.mn + T.mx) * 0.5f;
+  const int ax = e.x <= e.y && e.x <= e.z ? 0 : e.y <= e.z ? 1 : 2, u = (ax + 1) % 3, v = (ax + 2) % 3;
+  constexpr int N = 24;
+  const float off = 0.28f, rad = std::max(e[u], e[v]) * 2.f + 20.f;
+  std::vector<vec3> ring[2]; int ok = 0;
+  for (int side = 0; side < 2; side++) for (int i = 0; i < N; i++) {
+    const float a = 6.2831853f * i / N;
+    vec3 dirL(0); dirL[u] = std::cos(a); dirL[v] = std::sin(a);
+    vec3 p = c; p[ax] = side ? T.mx[ax] - 0.05f : T.mn[ax] + 0.05f;
+    const vec3 o = p + dirL * rad;
+    const vec3 qo = vec3(F.to * vec4(o, 1)), qd = glm::normalize(vec3(F.to * vec4(-dirL, 0)));
+    const float s = P->hit(qo, qd);
+    vec3 hitL;
+    if (s < 0) { hitL = c + dirL * vec3(e * 0.5f); hitL[ax] = p[ax]; }
+    else { hitL = vec3(F.from * vec4(qo + qd * s, 1)); ok++; }
+    ring[side].push_back(hitL + dirL * off);
+  }
+  if (ok < 2 * N) return false;   // (it doesn't go round anything: the loft instead)
+  const int f = 0;
+  for (int i = 0; i < N; i++) {
+    const int j = (i + 1) % N;
+    const vec3 q[4] = {ring[0][i], ring[0][j], ring[1][j], ring[1][i]};
+    const vec3 mid = (q[0] + q[1] + q[2] + q[3]) * 0.25f;
+    T.flat(q, shadeCol(colAt(T, f, mid), (i & 1) ? 0.95f : 1.f), glm::normalize(mid - c));
+    // (its edges: a thin rim folded back in to the surface)
+    for (int sd = 0; sd < 2; sd++) {
+      const vec3 a = ring[sd][i], b = ring[sd][j], in = -glm::normalize(a - c) * off;
+      const vec3 r[4] = {a, b, b + in, a + in};
+      vec3 n(0); n[ax] = sd ? 1.f : -1.f;
+      T.flat(r, shadeCol(colAt(T, f, a), 0.85f), n);
+    }
+  }
+  return true;
+}
 // barnacles: little cones, open at the top, standing on the surface
 void barnacles(Part& T, const Part* P, const Frame& F) {
   const int k = upAxis(F), a = (k + 1) % 3, b = (k + 2) % 3, f = upFace(F);
@@ -221,9 +259,10 @@ void flight(Part& T) {
 }
 } // namespace
 
-void shapeTrappings(Build& B) {
+void shapeTrappings(Build& B, bool onlyBands) {
   for (const RigPart& rp : B.M.parts) {
     if (rp.name.rfind("v_", 0) != 0 || rp.parent < 0) continue;
+    if (onlyBands && rp.name.rfind("v_ring", 0) != 0 && rp.name.rfind("v_band", 0) != 0) continue;
     if (B.isShaped(B.M.find(rp.name))) continue;   // (shaped already: a kit creature's plan shaper may have called this first)
     const RigPart& par = B.M.parts[rp.parent];
     Part* T = B.part(rp.name);
@@ -243,6 +282,7 @@ void shapeTrappings(Build& B) {
     else if (tx.find("fern") != std::string::npos) fern(*T, P, F);
     else if (tx.find("cobweb") != std::string::npos) cobweb(*T, P, F);
     else if (tx.find("lily") != std::string::npos) lilyPad(*T, P, F);
+    else if ((rp.name.rfind("v_ring", 0) == 0 || rp.name.rfind("v_band", 0) == 0) && band(*T, P, F)) {}
     else if (rp.name.rfind("v_sac", 0) == 0) eggSac(*T, P, F);
     else if (rp.name.rfind("v_crest", 0) == 0) crestBlade(*T, P, F);
     // the creature kit's other parts: shoulder crystals pointed; back plates and sails blades along the back; a cap of
