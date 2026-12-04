@@ -12,10 +12,21 @@
 //     the drawn hull fills them: each cut back to the rooms' open space, in boxes an eighth of a block across, worked out
 //     once per cell and kept (a cell clear of every room stays a whole block);
 //   - where the drawn hull has one of those cells and the world has something else there (a fitting set in a wall's cell,
-//     or nothing at all: a room drawn wider than its saved cells), that cell's cut is solid as well;
+//     or nothing at all: a room drawn wider than its saved cells, a hole in the deck), that cell's cut is solid as well;
+//     a way through is left alone (an air curtain, a ladder down an old keel's shaft, a trapdoor);
+//   - a cell the drawn rooms reach into that the modules left empty (a sloping wall or ceiling reaching past the cells
+//     round it) counts as one of the hull's cells: solid outside the rooms, so nothing slips out between them;
+//   - the column of space over a room's floor is the room's from the floor up; where a wall leans out from the floor (a
+//     chamfer, the glass's sides) the floor's edge is the wall all the way up: an upright body meets its foot, and can't
+//     climb the slope in eighth-of-a-block steps. A room's floor drawn a hair over the deck (within 0.15) is the deck's;
+//   - no hull cell is a ledge to hang from and pull up onto (sim/player.cpp ledgeSurface): the sliver of a top a wall's
+//     cell keeps would lift you out through the glass;
 //   - anyone in the drawn rooms, or on the design's room cells, is aboard (sim/suit.cpp: the ship's gravity, air and
-//     warmth). Out past the hull (on its roof, under its belly) is open space as before: the hull's outside is unchanged.
-// Nothing new is sent between host and guests: both make it from the same blocks and the same record.
+//     warmth; client/ship_audio.cpp: the ship's music, not space's). Out past the hull (on its roof, under its belly) is
+//     open space as before: the hull's outside is unchanged.
+// Nothing new is sent between host and guests: both make it from the same blocks and the same record (a guest's level
+// keeps its own, made by the same level system). Saved ships keep their cells: the cut is made over whatever stands there.
+// Checked by tools/playtests/ship_collide.json and ship_collide_flood.json (client/test_script.cpp aboardFlood).
 #pragma once
 #include "common/common.h"
 #include "gen/ship_volume.h"

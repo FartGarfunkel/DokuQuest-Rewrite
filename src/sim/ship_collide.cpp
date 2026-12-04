@@ -11,6 +11,7 @@
 #include "world/shapes.h"
 #include "world/dims.h"
 #include "core/registry.h"
+#include "sim/blockinfo.h"
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -21,8 +22,11 @@ namespace {
 
 BlockId g_hull = 0, g_glass = 0, g_canopy = 0;
 bool hullBlock(BlockId b) { return b && (b == g_hull || b == g_glass || b == g_canopy); }
-std::vector<u8> g_shipPart;   // per block: a ship's own part ("hull": its cells, the hatch's air curtain, a builder's plates)
-bool shipPart(BlockId b) { return b < g_shipPart.size() && g_shipPart[b]; }
+// per block: left to itself where the drawn hull has one of its cells: a ship's own part ("hull": its cells, the hatch's air
+// curtain, a builder's plates), or a way through (nothing solid, a ladder, a trapdoor: an old keel's ladder down through
+// the deck, a hatch)
+std::vector<u8> g_ownWay;
+bool ownWay(BlockId b) { return b < g_ownWay.size() && g_ownWay[b]; }
 
 // ---- the cut: a cell less the rooms' open space, column by column (an eighth of a block across), each column's solid
 // runs in 64ths of its height; columns alike joined along x, then rows alike along z
@@ -53,8 +57,9 @@ bool hullCellBoxes(BlockId id, u8, ivec3 at, int purpose, std::vector<ShapeBox>&
 }
 
 // the drawn hull's cells where the world has something else (a fitting set in a wall's cell; nothing, where a room was
-// drawn narrower than its saved cells): solid as drawn all the same. A ship's own part there is left to itself (the hull's
-// cells cut above; the floor hatch's air curtain, open to walk down through; a plate a builder set)
+// drawn narrower than its saved cells, or a hole in the deck): solid as drawn all the same. A ship's own part there is left
+// to itself (the hull's cells cut above; the floor hatch's air curtain, open to walk down through; a plate a builder set),
+// and so is a way through (a ladder down a shaft in the deck)
 void hullExtraBoxes(const World& w, double minX, double minY, double minZ, double maxX, double maxY, double maxZ, std::vector<DBox>& out) {
   if (!w.shipHull || w.shipHull->solid.empty()) return;
   const std::shared_ptr<ShipHull> H = w.shipHull;
@@ -62,7 +67,8 @@ void hullExtraBoxes(const World& w, double minX, double minY, double minZ, doubl
   const int z0 = (int)std::floor(minZ), z1 = (int)std::floor(maxZ - 1e-7);
   if ((i64)(x1 - x0 + 1) * (y1 - y0 + 1) * (z1 - z0 + 1) > 4096) return;   // (no body sweeps that far in a tick)
   for (int y = y0; y <= y1; y++) for (int z = z0; z <= z1; z++) for (int x = x0; x <= x1; x++) {
-    if (!H->solid.count(ShipHull::key(x, y, z)) || shipPart(w.getBlock(x, y, z))) continue;
+    if (!H->solid.count(ShipHull::key(x, y, z))) continue;
+    if (const BlockId b = w.getBlock(x, y, z); b != AIR && ownWay(b)) continue;
     const ShipHull::Cut& c = H->cut(ivec3(x, y, z));
     auto add = [&](const DBox& d) { if (!(d.x1 <= minX || d.x0 >= maxX || d.y1 <= minY || d.y0 >= maxY || d.z1 <= minZ || d.z0 >= maxZ)) out.push_back(d); };
     if (c.full) { add({(double)x, (double)y, (double)z, x + 1.0, y + 1.0, z + 1.0}); continue; }
@@ -74,6 +80,7 @@ void hullExtraBoxes(const World& w, double minX, double minY, double minZ, doubl
 void refresh(World& w, const ShipAssembly& A) {
   std::string sig = shipAssemblyToJson(A).dump();
   if (w.shipHull && w.shipHull->sig == sig) return;
+  const double t0 = nowSeconds();
   auto H = std::make_shared<ShipHull>();
   H->sig = std::move(sig);
   const int base = dimBase(DIM_OVERWORLD);
@@ -85,6 +92,26 @@ void refresh(World& w, const ShipAssembly& A) {
     if (c.air || c.doorway) H->rooms.insert(key);
     else if (hullBlock(reg().blockId(c.key))) H->solid.insert(key);
   }
+  // the rooms' envelope: a cell the drawn rooms reach into that the modules left empty (a room's cells are laid with a
+  // margin, so a sloping wall or ceiling reaches a little past the cells round it: over the bridge's side glass) is solid
+  // outside the rooms as well, as if it were one of the hull's cells; else, the cells round it cut back, a body could
+  // slip out through the gap between the drawn wall and the cells. (Every cut round the rooms worked out now and kept:
+  // none waits for a body to touch it)
+  size_t boxes = 0, most = 0;
+  if (!H->vol.empty()) {
+    const ShipVolume& V = H->vol;
+    for (int y = (int)std::floor(V.lo.y) - 1; y <= (int)std::ceil(V.hi.y); y++)
+      for (int z = (int)std::floor(V.lo.z) - 1; z <= (int)std::floor(V.hi.z) + 1; z++)
+        for (int x = (int)std::floor(V.lo.x + 0.5f) - 1; x <= (int)std::floor(V.hi.x + 0.5f) + 1; x++) {
+          const ivec3 at(x, H->deckY + y, z);
+          const ShipHull::Cut& c = H->cut(at);
+          boxes += c.boxes.size(); most = std::max(most, c.boxes.size());
+          if (last.count({x, SHIP_DECK_Y + y, z})) continue;   // (one of the modules' own: as they laid it)
+          if (!c.full) H->solid.insert(ShipHull::key(at.x, at.y, at.z));
+        }
+  }
+  DQ_LOG("ship hull (realm %d): %zu rooms, %zu room cells, %zu solid cells, cut in %zu boxes (at most %zu a cell), %.1f ms", w.realm,
+         H->vol.rooms.size() + H->vol.bays.size(), H->rooms.size(), H->solid.size(), boxes, most, (nowSeconds() - t0) * 1000);
   w.shipHull = std::move(H);
 }
 
@@ -186,8 +213,11 @@ void registerShipCollide() {
   const Registry& R = reg();
   g_hull = R.blockId("sk_hull_cell"); g_glass = R.blockId("sk_glass_cell"); g_canopy = R.blockId("sk_canopy");
   for (BlockId b : {g_hull, g_glass, g_canopy}) if (b) setPlacedShapes(b, &hullCellBoxes);
-  g_shipPart.assign(R.blocks.size(), 0);
-  for (size_t b = 0; b < g_shipPart.size(); b++) g_shipPart[b] = R.block((BlockId)b).has("hull") ? 1 : 0;
+  g_ownWay.assign(R.blocks.size(), 0);
+  for (size_t b = 1; b < g_ownWay.size(); b++) {
+    const BlockDef& d = R.block((BlockId)b);
+    g_ownWay[b] = d.has("hull") || !R.tSolid[b] || (binfo((BlockId)b).f & BF::Climb) || d.has("trapdoor") ? 1 : 0;
+  }
   setExtraBoxes(&hullExtraBoxes);
   registerLevelSystem([](Level&) { return std::make_shared<ShipCollideSystem>(); });
 }

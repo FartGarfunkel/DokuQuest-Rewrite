@@ -67,6 +67,10 @@ bool ledgeSurface(const World& w, int x, int cy, int z, float& surf) {
   }
   BlockId id = w.getBlockPhys(x, cy, z);
   if (!reg().tSolid[id] || bhas(id, BF::Scaffold)) return false;
+  // (a ship's invisible hull and glass cells: the hull drawn over them has no ledge to pull up on. Cut back to it
+  //  (sim/ship_collide.h), a wall's cell keeps a sliver of a top, and pulled up over it you came out through the glass)
+  static const BlockId hullCell = reg().blockId("sk_hull_cell"), glassCell = reg().blockId("sk_glass_cell"), canopyCell = reg().blockId("sk_canopy");
+  if (id && (id == hullCell || id == glassCell || id == canopyCell)) return false;
   float h = blockTopAt(w, x, cy, z, id);
   if (h < 0.75f) return false;
   float s = cy + h;
