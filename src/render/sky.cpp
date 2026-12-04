@@ -371,7 +371,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.sunDir = roundSun != vec3(0) ? roundSun : glm::normalize(vec3(std::cos(ang), sh, 0.25f));
       if (roundSun != vec3(0)) {   // (rising out of a round planet's air: the sky goes to space's black and its stars)
         const float alt = (float)(g_cam.y - (dimBase(DIM_OVERWORLD) + SEA_LEVEL));
-        const float k = smoothstepf(700.f, 2600.f, alt);
+        const float k = smoothstepf(300.f, 1100.f, alt);   // (the air ends about a kilometre up: the open-space reference's 600..1276 for its planets)
         if (k > 0) {
           e.zenith = mixc(e.zenith, rgb(0x000003), k); e.horizon = mixc(e.horizon, rgb(0x02030b), k);
           e.fog = mixc(e.fog, rgb(0x000000), k); e.stars = std::max(e.stars, k); e.sunGlow *= 1 - k;
@@ -664,7 +664,7 @@ void SkyRenderer::computeFrame(const Level& clv, FrameCtx& f, int rd, bool prima
   // eye: the land straight under you stays in view, and from orbit there's none)
   if (g_roundRadius > 0 && !e.underwater && realm == REALM_MAIN) {
     const float alt = std::max(0.f, (float)(f.cam.pos.y - (dimBase(DIM_OVERWORLD) + SEA_LEVEL)) - 60.f);
-    fr += vec2(alt * 1.4f, alt * 3.2f);
+    fr += vec2(alt * 2.5f, alt * 6.f);   // (thinning fast: from a few hundred up the whole land below is clear)
   }
   const float dtSky = primary && skyT > 0 ? (float)std::clamp(f.time - skyT, 0.0, 0.25) : 0.f;
   if (e.emberFog && !e.underwater) {   // linear from the camera to the render distance (512 at most); the Old World closer

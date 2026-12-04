@@ -1030,7 +1030,13 @@ double shipDistanceTo(Level& lv, const std::string& key) {
 
 const CombatState& shipCombatOf(Level& lv) { static const CombatState none; ShipFly* f = flyOf(lv); return f ? f->combat : none; }
 bool shipRoundPlanetFrame(Level& lv, double now, dmat3& T, dvec3& off, const CubeSphere*& S, int* realmOut) {
-  const ShipPose pose = shipPoseDrawn(lv, now);
+  ShipPose pose = shipPoseDrawn(lv, now);
+  if (pose.mode == FlyMode::Orbit && !pose.body.empty() && !shipInTransit(lv)) {
+    // parked in orbit (the start over the home world): the planet under her where she parks (as shipPlaceToRealm), so
+    // the real planet is seen below from the bridge
+    const dvec3 spot = glm::normalize(dvec3(-0.104, 0.966, -0.19)) * (shipFlightNums().edge.park * bodyRadiusBlocks(lv, pose.body));
+    pose.mode = FlyMode::Space; pose.q = glm::dquat(1, 0, 0, 0); pose.p = landToFlight(lv.info, pose.body) * spot;
+  }
   if (pose.mode != FlyMode::Space || pose.body.empty()) return false;
   const int realm = realmOfBody(pose.body);
   if (realmOut) *realmOut = realm;

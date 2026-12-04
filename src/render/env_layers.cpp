@@ -239,6 +239,8 @@ void WeatherFxLayer::particleWeather(GameSession& s, WeatherSystem* W, double dt
   int sky = w.getLight(ifloor(p.x), ifloor(p.y + 1.6f), ifloor(p.z)) >> 4;
   int d = skyLandOf(s.frame.dim);
   bool open = (d == DIM_OVERWORLD || d == DIM_SKYLANDS) && sky >= 13 && pl.realm == REALM_MAIN;
+  // (high over a round planet the air thins out: no wind, no gusts, past the clouds' height)
+  if (open && pl.pos.y > dimBase(DIM_OVERWORLD) + SEA_LEVEL + 260) open = false;
   if (gustSound && open) s.level->fx->soundUi(pl.id, "gust");
   if (W && open && gust > 0.05f) {
     float dx = -std::sin(W->windDir), dz = -std::cos(W->windDir), sp = 7 + gust * 6;
