@@ -546,6 +546,8 @@ void runStep(App& a, const json& st1) {
     if (st.value("rel", false)) { ivec3 b = at(st); p->pos = vec3(b) + vec3(0.5f, 0, 0.5f); }
     else p->pos = vec3(st.value("x", p->pos.x), st.value("y", p->pos.y), st.value("z", p->pos.z));
     p->vel = vec3(0); p->hasFallStart = false; p->fallDist = 0;   // (a jump across, not a fall)
+  } else if (op == "fly" && p) {   // fly{on}: flying (creative's), as a double jump sets it
+    p->flying = st.value("on", true);
   } else if (op == "give" && p) {
     ItemStack gs(st.value("item", "stone"), st.value("n", 1), st.value("d", 0));
     if (st.contains("tag") && st["tag"].is_object()) gs.tag = st["tag"];   // e.g. {"en":{"sharp":3},"gx":900}

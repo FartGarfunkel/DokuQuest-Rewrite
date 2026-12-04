@@ -39,6 +39,8 @@ BlockId World::getBlockPhys(int x, int y, int z) const {
   sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (y < 0) return AIR;            // the void under the End
   if (y >= WORLD_H) return AIR;
+  // (a round planet: the open air over its land is never loaded, and is air, not a roof: you fly on up into space)
+  if (sphere.chunks > 0 && dimBase(dimOfY(y)) > dimBase(DIM_OVERWORLD)) return AIR;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c) return reg().blockId("stone");
   return c->get(x & 15, y & 255, z & 15);

@@ -111,8 +111,10 @@ private:
   // (the reached sections are a flat grid round the camera's section, not a hash set: walking 40 sections out into a
   // set cost 11 ms a frame on an i5-6300U)
   std::vector<u8> reachGrid; SectionKey reachAt{}; int reachR = 0; bool reachAll = false; size_t reachN = 0;
+  int reachFace = -1;   // (a round planet: the camera's face; the walk keeps to it, every other face's sections pass)
   bool reached(const SectionKey& k) const {
     if (reachAll) return true;
+    if (reachFace >= 0 && CubeSphere::faceOfX(k.cx * 16) != reachFace) return true;
     const int W = 2 * reachR + 1, dx = k.cx - reachAt.cx + reachR, dz = k.cz - reachAt.cz + reachR;
     if (dx < 0 || dz < 0 || dx >= W || dz >= W || k.sy < 0 || k.sy >= SECS) return false;
     return reachGrid[((size_t)dz * W + dx) * SECS + k.sy] != 0;

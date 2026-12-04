@@ -354,6 +354,9 @@ void WorldRenderer::submit(const SectionKey& k, ThreadPool& pool, float pri, boo
 // shut away behind rock and isn't drawn.
 void WorldRenderer::caveWalk(const FrameCtx& f, int band) {
   reachAll = false; reachN = 0;
+  const bool round = f.planet.chunks > 0 && w;   // (a round planet: the walk keeps to the camera's own face, drawn bent: render/planet_bend.h)
+  const PlanetView pv = round ? planetView(f) : PlanetView();
+  reachFace = round ? CubeSphere::faceOfX((int)std::floor(f.cam.pos.x)) : -1;
   const glm::dvec3 cp = f.cam.pos;
   const SectionKey start{band, (int)std::floor(cp.x / 16), (int)std::floor((std::floor(cp.y) - dimBase(band)) / 16), (int)std::floor(cp.z / 16)};
   if (start.sy < 0 || start.sy >= SECS) { reachAll = true; return; }
@@ -376,10 +379,11 @@ void WorldRenderer::caveWalk(const FrameCtx& f, int band) {
       if (cur.from >= 0 && !(vis & (1u << sectionVisPair(cur.from, d)))) continue;
       SectionKey n{band, cur.k.cx + DX[d], cur.k.sy + DY[d], cur.k.cz + DZ[d]};
       if (n.sy < 0 || n.sy >= SECS || std::abs(n.cx - start.cx) > R || std::abs(n.cz - start.cz) > R) continue;
+      if (round && !w->sphere.inFace(n.cx * 16 + 8, n.cz * 16 + 8)) continue;   // (past a seam: the next face is drawn by the frustum alone)
       u8& seen = at(n);
       if (seen) continue;
-      const vec3 rel = vec3(glm::dvec3(n.cx * 16.0, dimBase(band) + n.sy * 16.0, n.cz * 16.0) - f.cam.origin);
-      if (!f.cam.frustum.box(rel, rel + vec3(16))) continue;
+      if (round) { const vec3 rel = planetBendCPU(f, glm::dvec3(n.cx * 16.0 + 8, dimBase(band) + n.sy * 16.0 + 8, n.cz * 16.0 + 8), &pv); if (!f.cam.frustum.sphere(rel, 15.f)) continue; }
+      else { const vec3 rel = vec3(glm::dvec3(n.cx * 16.0, dimBase(band) + n.sy * 16.0, n.cz * 16.0) - f.cam.origin); if (!f.cam.frustum.box(rel, rel + vec3(16))) continue; }
       seen = 1; reachN++;
       q.push_back({n, (int8_t)(d ^ 1), (u8)(cur.dirs | (1 << d))});
     }
@@ -618,7 +622,7 @@ void WorldRenderer::drawPass(const FrameCtx& f, int pass) {
     // cave culling: not through a portal's window (its own view), and not when switched off (DQ_NO_CAVE_CULL)
     static const bool noCull = std::getenv("DQ_NO_CAVE_CULL") != nullptr;
     const bool round = f.planet.chunks > 0;   // (a round planet: sections where they're drawn on the sphere, render/planet_bend.h)
-    const bool cull = !clip && !noCull && band >= 0 && band < DIM_COUNT && !round;   // (the walk doesn't cross a face's seam yet)
+    const bool cull = !clip && !noCull && band >= 0 && band < DIM_COUNT;
     if (cull) caveWalk(f, band);
     const PlanetView pv = round ? planetView(f) : PlanetView();
     for (auto& [k, m] : meshes) {

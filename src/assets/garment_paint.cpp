@@ -1,6 +1,8 @@
 // assets/garment_paint.cpp — the clothes compositor (see garment_paint.h). Every cut is a small pattern over the skin's
 // boxes (the standard 64x64 layout): which rows of which faces it covers, its seams, hems, cuffs, buttons and laces, in its
 // three colours with the cloth's own weave (a hash per texel: the same every time, so a dressed skin caches by what's worn).
+#include <cstdio>
+#include <cstdlib>
 #include "assets/garment_paint.h"
 #include "common/noise.h"
 #include "assets/look_parts.h"

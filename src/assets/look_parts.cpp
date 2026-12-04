@@ -1,6 +1,7 @@
 // assets/look_parts.cpp — a made character's chosen parts (see look_parts.h): the lists, the peoples, the record in the
 // skin's corner, the pictures the parts are painted with, and the pieces, built in planes with the low-poly kit
 // (assets/item_lowpoly_kit.h) and painted texel for texel.
+#include <cmath>
 #include "assets/look_parts.h"
 #include "assets/item_lowpoly_kit.h"
 #include "assets/char_lowpoly.h"
@@ -504,12 +505,20 @@ void belt(Build& B, int kind) {
   if (kind <= 0) return;
   Kit& K = B.K;
   const int L = B.region(R_LEATHER), M = B.region(R_METAL);
-  const float y0 = kind == 3 ? 2.0f : 2.55f, y1 = kind == 3 ? 4.1f : 3.75f;
-  // round the waist: the torso there is about 7.6 across and 4.6 deep (its front a ridge), clothes and a coat over it
+  // a strap, not a slab: a narrow band (a sash a little wider), hugging the waist (the torso there about 7.4 across and 4.3
+  // deep with clothes over it) as a rounded oval, its edges rolled; seen from above it's a loop round the body, not a
+  // box with flat sides
+  const float y0 = kind == 3 ? 2.45f : 2.75f, y1 = kind == 3 ? 3.85f : 3.55f;
   auto ring = [&](float y, float grow) {
     Sec s; s.c = vec3(0, y, 0.1f); s.a = vec3(1, 0, 0); s.d = vec3(0, 0, 1); s.t = (y - y0) / (y1 - y0);
-    const float hx = 4.25f + grow, hz = 2.75f + grow;
-    s.pts = {{hx, -hz * 0.45f}, {hx * 0.86f, -hz}, {0, -hz - 0.35f}, {-hx * 0.86f, -hz}, {-hx, -hz * 0.45f}, {-hx, hz * 0.45f}, {-hx * 0.86f, hz}, {hx * 0.86f, hz}, {hx, hz * 0.45f}};
+    const float hx = 4.0f + grow, hz = 2.42f + grow;
+    s.pts.clear();
+    for (int i = 0; i < 20; i++) {   // (round: a superellipse, fuller than an oval at the hips, the front a little flatter)
+      const float a = (float)i / 20 * 6.2831853f, c = std::cos(a), sn = std::sin(a);
+      const float k = 0.72f;   // (exponent: < 1 squarer, 1 an oval)
+      const float x = (c < 0 ? -1.f : 1.f) * std::pow(std::fabs(c), k) * hx, z = (sn < 0 ? -1.f : 1.f) * std::pow(std::fabs(sn), k) * hz;
+      s.pts.push_back({x, z});
+    }
     return s;
   };
   if (kind == 4) {   // a rope: two twists round, a knot at the side and its ends
@@ -518,29 +527,29 @@ void belt(Build& B, int kind) {
     K.ball(vec3(2.6f, y0 + 0.4f, -3.0f), vec3(0.55f), L, 2, 6);
     return;
   }
-  K.loft({ring(y0, 0), ring(y0 + 0.15f, 0.12f), ring(y1 - 0.15f, 0.12f), ring(y1, 0)}, {L}, false, false);
+  K.loft({ring(y0, 0.02f), ring(y0 + 0.12f, 0.13f), ring(y1 - 0.12f, 0.13f), ring(y1, 0.02f)}, {L}, false, false);
   if (kind == 3) {   // a sash: knotted at the left hip, its two ends hanging
-    K.ball(vec3(-3.3f, (y0 + y1) * 0.5f, -2.5f), vec3(0.9f, 0.8f, 0.6f), L, 2, 6);
-    for (float d : {-0.4f, 0.5f}) lock(B, L, vec3(-3.3f + d, y0, -2.7f), vec3(-3.6f + d * 2, y0 - 3.4f, -2.9f), 0.6f, 0.5f, 0.15f, 0.12f, vec3(1, 0, 0));
+    K.ball(vec3(-3.1f, (y0 + y1) * 0.5f, -1.9f), vec3(0.7f, 0.65f, 0.5f), L, 2, 8);
+    for (float d : {-0.35f, 0.4f}) lock(B, L, vec3(-3.1f + d, y0, -2.05f), vec3(-3.35f + d * 1.6f, y0 - 2.8f, -2.25f), 0.5f, 0.4f, 0.12f, 0.1f, vec3(1, 0, 0));
     return;
   }
   // a buckle: a metal frame on the front, its prong across, the strap's end through it and out past it
-  const float yc = (y0 + y1) * 0.5f, zf = -3.25f;
-  for (float x : {-0.95f, 0.95f}) K.box(vec3(x, yc, zf), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.18f, 0.78f, 0.16f), 0.04f, M);
-  for (float y : {y0 - 0.12f, y1 + 0.12f}) K.box(vec3(0, y, zf), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(1.13f, 0.16f, 0.16f), 0.04f, M);
-  K.box(vec3(-0.2f, yc, zf - 0.08f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.75f, 0.1f, 0.07f), 0.02f, M);   // the prong
-  K.box(vec3(1.8f, yc, zf + 0.05f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.75f, (y1 - y0) * 0.42f, 0.12f), 0.05f, L);   // the strap's end
+  const float yc = (y0 + y1) * 0.5f, zf = -2.62f;
+  for (float x : {-0.8f, 0.8f}) K.box(vec3(x, yc, zf), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.14f, 0.55f, 0.12f), 0.04f, M);
+  for (float y : {y0 - 0.08f, y1 + 0.08f}) K.box(vec3(0, y, zf), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.94f, 0.12f, 0.12f), 0.04f, M);
+  K.box(vec3(-0.15f, yc, zf - 0.06f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.6f, 0.08f, 0.06f), 0.02f, M);   // the prong
+  K.box(vec3(1.6f, yc, zf + 0.08f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.65f, (y1 - y0) * 0.4f, 0.08f), 0.04f, L);   // the strap's end
   // loops on the trousers holding it, front and back and at the hips
   for (vec2 p : {vec2(-2.4f, -1.f), vec2(2.4f, -1.f), vec2(-4.0f, 0.f), vec2(4.0f, 0.f), vec2(0, 1.f)}) {
-    const vec3 c(p.x, yc, p.y < 0 ? -3.05f : p.y > 0 ? 2.95f : 0.f);
+    const vec3 c(p.x, yc, p.y < 0 ? -2.45f : p.y > 0 ? 2.45f : 0.f);
     const vec3 n = p.y < 0 ? vec3(0, 0, -1) : p.y > 0 ? vec3(0, 0, 1) : vec3(p.x > 0 ? 1.f : -1.f, 0, 0);
-    if (p.y == 0) K.box(vec3(p.x * 1.07f, yc, 0), vec3(0, 0, 1), vec3(0, 1, 0), vec3(1, 0, 0), vec3(0.25f, (y1 - y0) * 0.68f, 0.12f), 0.03f, L);
-    else K.box(c + n * 0.05f, vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.25f, (y1 - y0) * 0.68f, 0.12f), 0.03f, L);
+    if (p.y == 0) K.box(vec3(p.x * 1.03f, yc, 0), vec3(0, 0, 1), vec3(0, 1, 0), vec3(1, 0, 0), vec3(0.2f, (y1 - y0) * 0.7f, 0.08f), 0.03f, L);
+    else K.box(c + n * 0.05f, vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.2f, (y1 - y0) * 0.7f, 0.08f), 0.03f, L);
   }
   if (kind == 2) {   // a pouch at the right hip: its body, its flap, a stud
-    K.box(vec3(3.1f, y0 - 0.9f, -2.75f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.95f, 1.1f, 0.55f), 0.2f, L);
-    K.box(vec3(3.1f, y0 - 0.15f, -3.25f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(1.0f, 0.45f, 0.12f), 0.08f, L);
-    K.box(vec3(3.1f, y0 - 0.45f, -3.4f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.18f, 0.18f, 0.06f), 0.03f, M);
+    K.box(vec3(3.0f, y0 - 0.9f, -2.2f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.95f, 1.1f, 0.55f), 0.2f, L);
+    K.box(vec3(3.0f, y0 - 0.15f, -2.7f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(1.0f, 0.45f, 0.12f), 0.08f, L);
+    K.box(vec3(3.0f, y0 - 0.45f, -2.85f), vec3(1, 0, 0), vec3(0, 1, 0), vec3(0, 0, 1), vec3(0.18f, 0.18f, 0.06f), 0.03f, M);
   }
 }
 

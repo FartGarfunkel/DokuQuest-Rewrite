@@ -588,7 +588,10 @@ void ccPaintOverOwn(const CharLook& L, const SkinImage& own, SkinImage& out) {
   out = own;
   for (int i = 0; i < 4096; i++) {
     int y = i >> 6, x = i & 63;
-    if (acc[i] || (y >= 16 && y < 18 && x >= 56)) std::memcpy(out.px.data() + i * 4, painted.px.data() + i * 4, 4);
+    // (the spare corner: the gear's look in rows 16-17 and the made character's parts in rows 20-23 (assets/look_parts.h:
+    // its belt, hair, ears...). Only the gear's was carried over: an own skin's character lost its 3D belt and wore a flat
+    // painted strip round a box instead)
+    if (acc[i] || (y >= 16 && y < 18 && x >= 56) || (y >= 20 && y < 24 && x >= 56)) std::memcpy(out.px.data() + i * 4, painted.px.data() + i * 4, 4);
   }
 }
 
