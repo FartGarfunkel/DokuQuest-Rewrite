@@ -5,7 +5,7 @@ Release notes for the C++ versions of DokuQuest, newest first. The release workf
 GitHub release notes. Keep it in step with `assets/news/news.dqn` (the launcher's news). Patch notes never
 mention Herobrine and every entry ends with "Removed Herobrine."
 
-## Unreleased (draft for the owner: not released until it has been played)
+## 1.0.0-alpha.43 (December 2026)
 
 **The sky, as it really turns:**
 - The sun's path follows the year: it rides higher and the days run longer in summer, lower and shorter in winter. Night falls when the sun is really down.
