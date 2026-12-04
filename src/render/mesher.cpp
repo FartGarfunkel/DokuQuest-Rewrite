@@ -227,7 +227,9 @@ static bool liquidLayer(const MeshInput& in, int x, int y, int z) {
   const BlockId id = in.ids[i];
   if (!R.tLiquid[id] || R.tPortal[id]) return false;
   const u8 m = in.meta[i];
-  if ((m & 15) == 0 || (m & 8)) return false;
+  if ((m & 15) == 0) return false;
+  // (a fall: only under its own water. One with nothing of it over it has run down a step of the land and lies on it like
+  // the rest of the stream; drawn as a fall's box it stood off a cave's slope, a lattice of panes hung in the air)
   if (R.tLiquid[in.ids[MeshInput::idx(x, y + 1, z)]] == R.tLiquid[id]) return false;
   return landInside(in.dens[MeshInput::idx(x, y - 1, z)]);
 }   // (below: what grows out of whatever surface it is on)
