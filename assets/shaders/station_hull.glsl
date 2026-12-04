@@ -13,6 +13,7 @@ uniform vec3 uSunCol;       // its colour (the system's light)
 uniform float uFar;         // 1: in the sky (no fog; the depth band)
 uniform vec2 uFarRange;     // in the sky: the nearest and farthest it reaches from the eye (in what uModel makes of it)
 uniform float uLit;         // in the sky: its fill light (the light where it hangs)
+uniform vec4 uAirHaze;      // seen from a round world's ground: its air's colour over it (a: how much)
 uniform float uFog;         // 0: no fog (out in space round its own rooms)
 
 #ifdef VERTEX
@@ -57,7 +58,7 @@ void main() {
   // (in the sky: a depth between 0.99999 and 0.9999985, by how far along its own depth: past every land, short of the sky)
   gl_FragDepth = uFar > 0.5 ? 0.99999 + 0.0000085 * vT : gl_FragCoord.z;
   vec3 v = vRel - uCamFrac;
-  if (vCol.a > 0.75) { fragColor = vec4(uFar > 0.5 || uFog < 0.5 ? DQ_GRADE(vCol.rgb) : DQ_GRADE(applyFog(vCol.rgb, length(v), v)), 1.0); return; }
+  if (vCol.a > 0.75) { fragColor = vec4(uFar > 0.5 || uFog < 0.5 ? DQ_GRADE(mix(vCol.rgb, uAirHaze.rgb, uAirHaze.a)) : DQ_GRADE(applyFog(vCol.rgb, length(v), v)), 1.0); return; }
   vec3 n = cross(dFdx(vRel), dFdy(vRel));
   n = dot(n, n) > 0.0 ? normalize(n) : vec3(0.0, 1.0, 0.0);
   if (dot(n, v) > 0.0) n = -n;
@@ -72,6 +73,6 @@ void main() {
   if (uFar > 0.5) lit = vec3(fill * uLit) + uSunCol * (0.85 * sun);
   else lit = lightingAt(vLight.x, vLight.y, false, vRel, n) * (vec3(fill) + uSunCol * (0.78 * sun));
   c *= vShade * lit;
-  fragColor = vec4(uFar > 0.5 || uFog < 0.5 ? DQ_GRADE(c) : DQ_GRADE(applyFog(c, length(v), v)), 1.0);
+  fragColor = vec4(uFar > 0.5 || uFog < 0.5 ? DQ_GRADE(mix(c, uAirHaze.rgb, uAirHaze.a)) : DQ_GRADE(applyFog(c, length(v), v)), 1.0);
 }
 #endif

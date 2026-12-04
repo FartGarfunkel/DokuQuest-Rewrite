@@ -62,7 +62,19 @@ public:
     const ShipPose pose = shipPoseDrawn(*s.level, nowSeconds());
     ShipXform X;
     const int realm = f.cam.realm;
-    const bool aboard = realm == REALM_SHIP, outside = !aboard && (shipOuterXform(*s.level, X, &pose) || shipParkedOverXform(*s.level, X, &pose)) && X.realm == realm;
+    const bool flownIn = realm != REALM_SHIP && shipOuterXform(*s.level, X, &pose);
+    const bool parked = !flownIn && realm != REALM_SHIP && shipParkedOverXform(*s.level, X, &pose);
+    const bool aboard = realm == REALM_SHIP, outside = !aboard && (flownIn || parked) && X.realm == realm;
+    haze = vec4(0);
+    if (outside && parked) {   // hanging over the planet, seen from below through its air: the sky's own colour over it,
+      // thicker the more air lies between (the eye low and the hull far), none once the eye is out of the air
+      // (the open-space reference's far ships and stations fading into the haze of a planet's sky)
+      const SkyEnv& E = currentSkyEnv();
+      const double eyeAlt = f.cam.pos.y - (dimBase(DIM_OVERWORLD) + SEA_LEVEL), dist = glm::length(X.p - f.cam.pos);
+      const float inAir = 1.f - glm::smoothstep(120.f, 450.f, (float)eyeAlt);
+      const float a = inAir * std::clamp((float)dist / 500.f, 0.f, 1.f) * 0.72f;
+      haze = vec4(glm::mix(E.horizon, E.zenith, 0.55f), a);
+    }
     if (!aboard && !outside) { if (f.portalDepth == 0) model = nullptr; return; }
     if (frameNo++ % 60 == 0 || design.empty()) {   // (the rule shipAssembly shows another assembly's outside: a showcase of parts on the test pad)
       design = shipDesignOf(*s.level);
@@ -114,9 +126,11 @@ public:
     drawModelClear(f, m);
   }
   // the body and its moving parts (or far off its silhouette) at m
+  vec4 haze{0};   // (the air between the eye and the hull, when it hangs over the planet: drawModel)
   void drawModel(const FrameCtx& f, const mat4& m) {
     const hull::Model* M = model;
     setup(f);
+    shader.set("uAirHaze", haze);
     GLboolean cull = glIsEnabled(GL_CULL_FACE);
     glEnable(GL_DEPTH_TEST); glDepthMask(GL_TRUE); glEnable(GL_CULL_FACE); glCullFace(GL_BACK);
     shader.set("uModel", m); shader.set("uPlume", 0.f);

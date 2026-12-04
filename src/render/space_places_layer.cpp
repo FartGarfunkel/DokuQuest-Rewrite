@@ -77,6 +77,15 @@ private:
     s.app.tileTex.bind(shader);
     shader.set("uViewProj", f.cam.viewProj);
     shader.set("uCamFrac", vec3(f.cam.pos - f.cam.origin));
+    {   // (from a round world's ground, through its air: the sky's colour laid over it, gone once the eye is out of the air)
+      vec4 haze(0);
+      if (s.level && f.cam.realm == REALM_MAIN && s.level->world(REALM_MAIN).sphere.chunks > 0) {
+        const SkyEnv& E = currentSkyEnv();
+        const float eyeAlt = (float)(f.cam.pos.y - (dimBase(DIM_OVERWORLD) + SEA_LEVEL));
+        haze = vec4(glm::mix(E.horizon, E.zenith, 0.55f), 0.8f * (1.f - glm::smoothstep(120.f, 450.f, eyeAlt)) * std::clamp(E.day, 0.f, 1.f));
+      }
+      shader.set("uAirHaze", haze);
+    }
     shader.set("uSunK", 1.f); shader.set("uSunCol", sunCol);
     shader.set("uFar", far ? 1.f : 0.f); shader.set("uFarRange", range); shader.set("uLit", lit);
     shader.set("uFog", 0.f);   // (no fog out in space)

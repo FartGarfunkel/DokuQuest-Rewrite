@@ -7,6 +7,7 @@
 
 uniform mat4 uViewProj;
 uniform mat4 uModel;
+uniform vec4 uAirHaze;      // the air between the eye and the hull (rgb its colour, a how much): seen from the ground hanging over the planet
 uniform vec3 uCamFrac;      // the camera inside its block (fog distance)
 uniform float uSunK;        // how much the sun lights (1 in space; by its height on a land)
 uniform vec3 uSunCol;       // its colour (the system's light)
@@ -67,7 +68,7 @@ vec4 tile(vec2 uv, float layer) {
 void main() {
   vec3 v = vRel - uCamFrac;
   if (uPlume > 0.0) { fragColor = vec4(DQ_GRADE(vCol.rgb * vShade * uPlume), 1.0); return; }   // (a plume: added to what's behind)
-  if (vCol.a > 0.75) { fragColor = vec4(DQ_GRADE(applyFog(vCol.rgb, length(v), v)), 1.0); return; }
+  if (vCol.a > 0.75) { fragColor = vec4(DQ_GRADE(mix(applyFog(vCol.rgb, length(v), v), uAirHaze.rgb, uAirHaze.a)), 1.0); return; }
   // the plane's own normal (flat: the facets read), turned to the eye
   vec3 n = cross(dFdx(vRel), dFdy(vRel));
   n = dot(n, n) > 0.0 ? normalize(n) : vec3(0.0, 1.0, 0.0);
@@ -95,10 +96,10 @@ void main() {
     float s = fract((vUV.x + vUV.y * 0.6) * 0.22);
     float band = smoothstep(0.0, 0.03, s) * (1.0 - smoothstep(0.05, 0.09, s));
     vec3 g = vCol.rgb * (0.55 + 0.45 * lit) + vec3(0.10 + 0.22 * band);
-    fragColor = vec4(DQ_GRADE(applyFog(g, length(v), v)), clamp(0.10 + 0.32 * glance * glance + 0.16 * band, 0.0, 0.6));
+    fragColor = vec4(DQ_GRADE(mix(applyFog(g, length(v), v), uAirHaze.rgb, uAirHaze.a)), clamp(0.10 + 0.32 * glance * glance + 0.16 * band, 0.0, 0.6));
     return;
   }
   c *= vShade * lit;
-  fragColor = vec4(DQ_GRADE(applyFog(c, length(v), v)), 1.0);
+  fragColor = vec4(DQ_GRADE(mix(applyFog(c, length(v), v), uAirHaze.rgb, uAirHaze.a)), 1.0);
 }
 #endif
