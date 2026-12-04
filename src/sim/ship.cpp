@@ -23,6 +23,7 @@
 #include "sim/shipcomp.h"
 #include "sim/ship_mind.h"
 #include "sim/blockfx.h"
+#include "gen/ship_shell.h"
 #include "sim/content.h"
 #include "gen/generator.h"
 #include "core/registry.h"
@@ -50,11 +51,25 @@ namespace {
 
 constexpr double BEAM_OUT = 1.0;   // the beam's charge, the reference's teleport out time (seconds)
 constexpr float BEAM_IN = 1.0f;    // unhurt on arriving, the reference's beam in (seconds)
+constexpr float PAD_TOP = 0.125f;   // the teleporter pad's plate over the deck (data/shapes.json sk_teleporter_pad: two pixels)
 bool shipWorld(const Level& lv) { return lv.info.rules.is_object() && lv.info.rules.value("shipStart", false); }
 
 // the world's ship: its design's layout (gen/ship_designs.cpp); where you stand coming aboard (on the pad)
 const ShipLayout& layout(Level& lv) { lv.world(REALM_SHIP); return shipLayoutOf(lv); }   // (moved with the rows the builder moved)
-vec3 padStand(Level& lv) { return layout(lv).stand() + vec3(0, (float)dimBase(DIM_OVERWORLD), 0); }
+// where you stand beamed aboard (and wake): on the pad itself, a plate in the deck two pixels up (you stand on it to use
+// it, the reference's way); a design without a pad, the spot its layout gives
+vec3 padStand(Level& lv) {
+  const ShipLayout& L = layout(lv);
+  const int b = dimBase(DIM_OVERWORLD);
+  if (L.pad.y < -100) return L.stand() + vec3(0, (float)b, 0);
+  return vec3(L.pad.x + 0.5f, (float)(b + L.pad.y) + PAD_TOP, L.pad.z + 0.5f);
+}
+}  // namespace
+// standing on a teleporter pad at cell c (global y): your feet over its plate
+bool standingOnPad(const Player& p, ivec3 c) {
+  return std::fabs(p.pos.x - (c.x + 0.5f)) < 0.62f && std::fabs(p.pos.z - (c.z + 0.5f)) < 0.62f && p.pos.y > c.y - 0.05f && p.pos.y < c.y + 0.75f;
+}
+namespace {
 }  // namespace
 vec3 shipRealmMiddle(Level& lv) { const ShipLayout& Ly = layout(lv); return vec3(Ly.lo + Ly.hi) * 0.5f + vec3(0.5f, (float)dimBase(DIM_OVERWORLD), 0.5f); }
 namespace {
@@ -104,6 +119,15 @@ bool shipPower(Level& lv) { return shipRec(lv).value("power", false); }
 int shipLevel(Level& lv) { return shipRec(lv).value("level", 0); }   // repairs done (after the breaker)
 // a repair's burnt-out panel aboard this world's ship (band-local; none: far off, never matched)
 ivec3 spotOf(Level& lv, const Repair& r) { const auto& F = layout(lv).faults; auto it = F.find(r.key); return it == F.end() ? ivec3(0, -1000, 0) : it->second; }
+// what a repair's panel becomes mended there: its "fixed" block ("@hull" the design's plating); a machine that stands on
+// the deck (the nav table) mends into a mended panel where its burnt panel is set in a wall, above the deck (the starter
+// corvette's nav, beside the hull's: gen/ship_designs.cpp)
+BlockId fixedAt(Level& lv, const Repair& r, ivec3 spot) {
+  const ShipLayout& Ly = layout(lv);
+  if (r.fixed == "@hull") return reg().blockId(Ly.hullBlock);
+  if (spot.y > SHIP_DECK_Y && !r.fixed.empty() && !shipMountOf(r.fixed) && reg().blockId("sk_mended_panel")) return reg().blockId("sk_mended_panel");
+  return reg().blockId(r.fixed);
+}
 // the drive (its panel in the engine room; a ship without one: the stern), where its sounds come from
 vec3 drivePos(Level& lv) {
   const ShipLayout& L = layout(lv);
@@ -354,7 +378,7 @@ void finishRepair(Level& lv, Player& p, const Repair& r) {
   const ShipLayout& Ly = layout(lv);
   const ivec3 spot = spotOf(lv, r);
   const vec3 at = vec3(spot.x + 0.5f, b + spot.y + 0.5f, spot.z + 0.5f);
-  const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);   // ("@hull": the design's own plating)
+  const BlockId fixed = fixedAt(lv, r, spot);   // ("@hull": the design's own plating)
   setKeepingPlace(w, spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
   shipRec(lv)["level"] = r.n;
   if (r.key == "couplings") {   // full power: the last lamps
@@ -509,7 +533,7 @@ void upgradeKit(Level& lv) {
   for (const Repair& r : repairs()) {
     if (r.n > shipLevel(lv) || r.fixed.empty() || r.fixed == "@hull") continue;
     const ivec3 s = spotOf(lv, r), g(s.x, b + s.y, s.z);
-    const BlockId c = w.getBlock(g.x, g.y, g.z), now = reg().blockId(r.fixed);
+    const BlockId c = w.getBlock(g.x, g.y, g.z), now = fixedAt(lv, r, s);
     if (now && c != now && (c == oldA || c == oldB || c == oldC)) setKeepingPlace(w, g.x, g.y, g.z, now, roomFacing(w, g));
   }
   if (Ly.key != "scout") return;
@@ -785,7 +809,7 @@ struct ShipSystem : LevelSystem {
           p.data["padWake"] = true;
           p.data["bedFrom"] = {p.pos.x, p.pos.y, p.pos.z};
           p.data["bedHead"] = {Ly.pad.x, Ly.pad.y + dimBase(DIM_OVERWORLD), Ly.pad.z, 4};
-          p.data["bedBag"] = true; p.data["bedMoved"] = false; p.data["sleepT"] = 0.0;
+          p.data["bedBag"] = true; p.data["bedLift"] = PAD_TOP + 0.02f; p.data["bedMoved"] = false; p.data["sleepT"] = 0.0;
           p.data["ship"]["wakeT"] = 5.0;
           p.pitch = 80.f;   // (on your back: the first thing you see, the ceiling)
         }
@@ -999,18 +1023,24 @@ bool shipUse(UseCtx& u) {
     powerOn(lv, p, true);
     return true;
   }
-  // the teleporter pad, stood on (or looked at, close by): down to the world below (whatever's in hand); with sneak held,
-  // the next place it can set you down
+  // the airlock's ramp button: lets the ramp down landed, folds it up again (sim/ship_cross.cpp)
+  if (u.hasHit() && p.realm == REALM_SHIP && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("rampButton")) {
+    if (lv.isRemote()) return true;
+    shipRampButton(lv, p);
+    return true;
+  }
+  // the teleporter pad, stood on and used (looking down at it): its menu of where it can set you down (the reference's
+  // way: you step onto the pad to use it)
   if (u.hasHit() && reg().block(u.world().getBlock(u.hit.x, u.hit.y, u.hit.z)).has("teleporter")) {
     if (lv.isRemote()) return true;
     if (isStationRealm(p.realm) || isDerelictRealm(p.realm)) {   // a station's docking pad, a derelict's: back aboard the ship, if it's still here
       if (orbitRealm(lv) != p.realm || underWay(lv)) { lv.fx->message(p.id, isDerelictRealm(p.realm) ? "Your ship isn't alongside" : "Your ship isn't docked here"); return true; }
-      if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam back to your ship"); return true; }
+      if (!standingOnPad(p, u.hit)) { lv.fx->message(p.id, "Step onto the pad to beam back to your ship"); return true; }
       startCharge(lv, p, "up");
       return true;
     }
     if (p.realm != REALM_SHIP) { lv.fx->message(p.id, "This pad answers only aboard your ship"); return true; }
-    if (glm::distance(p.pos, vec3(u.hit) + vec3(0.5f, 0.5f, 0.5f)) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return true; }
+    if (!standingOnPad(p, u.hit)) { lv.fx->message(p.id, "Step onto the pad to use it"); return true; }
     if (!shipMindAwake(lv)) { lv.fx->message(p.id, "The teleporter won't answer: the ship's systems are down. Reboot its mind at the wall terminal beside the pad"); shipSound(lv, "ship_ui_deny", p.pos, 8, 0.8f); return true; }
     if (underWay(lv)) { lv.fx->message(p.id, "The teleporter is off while the ship is under way"); return true; }
     if (!shipBeamInRange(lv)) { lv.fx->message(p.id, "The teleporter can't reach the world from out here: bring the ship nearer"); return true; }   // (free flight, far out: sim/ship_fly.h)
@@ -1332,8 +1362,7 @@ void shipPadBeam(Level& lv, Player& p, int choice) {
   if (lv.isRemote() || p.realm != REALM_SHIP || !shipWorld(lv) || !p.data.contains("ship") || p.data["ship"].contains("charge")) return;
   const json at = p.data["ship"].value("padAt", json());
   if (!at.is_array() || at.size() < 3) return;
-  const vec3 pad(at[0].get<float>() + 0.5f, at[1].get<float>() + 0.5f, at[2].get<float>() + 0.5f);
-  if (glm::distance(p.pos, pad) > 2.5f) { lv.fx->message(p.id, "Stand on the pad to beam down"); return; }
+  if (!standingOnPad(p, ivec3(at[0].get<int>(), at[1].get<int>(), at[2].get<int>()))) { lv.fx->message(p.id, "Step onto the pad to beam down"); return; }
   if (!shipMindAwake(lv) || underWay(lv) || !shipBeamInRange(lv) || shipField(lv)) { lv.fx->message(p.id, "The teleporter can't reach the world from here"); return; }
   if (!p.carrying.is_null() && shipLevel(lv) < 4) { lv.fx->message(p.id, "The teleporter can't take what you're carrying: the cargo beam is out (repair 4)"); return; }
   const auto T = beamTargets(lv, p);
@@ -1394,7 +1423,7 @@ int shipDebugRepair(Level& lv, Player* p, int upTo) {
   for (const Repair& r : repairs()) {   // each panel mended as if fitted by hand
     if (r.n > upTo || r.n <= shipLevel(lv)) continue;
     const ivec3 spot = spotOf(lv, r);
-    const BlockId fixed = reg().blockId(r.fixed == "@hull" ? Ly.hullBlock : r.fixed);
+    const BlockId fixed = fixedAt(lv, r, spot);
     if (spot.y > -1000) setKeepingPlace(w, spot.x, b + spot.y, spot.z, fixed ? fixed : reg().blockId("iron_block"), fixed ? roomFacing(w, ivec3(spot.x, b + spot.y, spot.z)) : 0);
     shipRec(lv)["level"] = r.n;
     if (r.key == "couplings") for (size_t i = Ly.mainLamps; i < Ly.lamps.size(); i++) w.setBlock(Ly.lamps[i].x, b + Ly.lamps[i].y, Ly.lamps[i].z, lit);

@@ -643,6 +643,17 @@
    "turns": false
   },
   {
+   "key": "sk_ramp_button",
+   "group": "console",
+   "glow": true,
+   "model": "sk_ramp_button",
+   "container": 0,
+   "seat": 0,
+   "helm": false,
+   "seals": false,
+   "turns": false
+  },
+  {
    "key": "sk_status_screen",
    "group": "console",
    "glow": true,

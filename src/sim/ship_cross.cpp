@@ -80,9 +80,10 @@ void standClear(World& w, Player& p) {
 }
 
 // the airlock's floor hatch (the reference's airlock: in flight its ramp is folded up into the floor and the ship sealed;
-// landed the ramp is let down and a force field covers the opening): its cells an air curtain while landed, the hull's
-// solid cells otherwise (the folded ramp drawn as the floor over them: assets/ship_parts/engines.cpp airlockStern).
-// Only the host's ship: a guest gets the blocks from it.
+// landed the ramp is let down and a force field covers the opening): its cells an air curtain while landed with the ramp
+// let down at its button (the record's "ramp"; taken up again at lift-off), the hull's solid cells otherwise (the folded
+// ramp drawn as the floor over them: assets/ship_parts/engines.cpp airlockStern). Only the host's ship: a guest gets the
+// blocks from it.
 void hatchSeal(Level& lv) {
   if (lv.isRemote()) return;
   const ShipLayout& L = shipLayoutOf(lv);
@@ -90,7 +91,11 @@ void hatchSeal(Level& lv) {
   static BlockId curtain = 0, shut = 0;
   if (!curtain) { curtain = reg().blockId("sk_air_curtain"); shut = reg().blockId("sk_hull_cell"); }
   if (!curtain || !shut) return;
-  const BlockId want = shipPoseOf(lv).mode == FlyMode::Landed ? curtain : shut;
+  const bool landed = shipPoseOf(lv).mode == FlyMode::Landed;
+  json& rec = lv.info.data["ship"];
+  if (!rec.is_object()) rec = json::object();
+  if (!landed && rec.value("ramp", false)) rec["ramp"] = false;   // (off the ground: folded up, shut till it's let down again)
+  const BlockId want = landed && rec.value("ramp", false) ? curtain : shut;
   World& w = lv.world(REALM_SHIP);
   const int base = dimBase(DIM_OVERWORLD);
   for (const ivec3& c : L.doorways) {
@@ -100,7 +105,42 @@ void hatchSeal(Level& lv) {
   }
 }
 
+// the hatch's first cell below the deck (false: the design's way out is no hatch)
+bool hatchCell(const ShipLayout& L, ivec3& out) {
+  for (const ivec3& c : L.doorways) if (c.y < SHIP_DECK_Y) { out = c; return true; }
+  return false;
+}
+
 }  // namespace
+
+bool shipRampHatch(Level& lv) { ivec3 c; return hatchCell(shipLayoutOf(lv), c); }
+bool shipRampOpen(Level& lv) {
+  ivec3 c;
+  if (!hatchCell(shipLayoutOf(lv), c)) return true;   // (a doorway in a wall: open whenever it's landed)
+  static BlockId curtain = 0;
+  if (!curtain) curtain = reg().blockId("sk_air_curtain");
+  const World& w = lv.world(REALM_SHIP);
+  const int y = dimBase(DIM_OVERWORLD) + c.y;
+  return w.isLoaded(c.x, y, c.z) && w.getBlock(c.x, y, c.z) == curtain;
+}
+void shipRampButton(Level& lv, Player& p) {
+  if (lv.isRemote() || !lv.fx) return;
+  const vec3 at = p.pos + vec3(0, 1.2f, 0);
+  FxRealmScope fr(lv, REALM_SHIP);
+  if (shipPoseOf(lv).mode != FlyMode::Landed) {
+    lv.fx->message(p.id, "The ramp only lets down on the ground: land first (or beam down from the teleporter pad)");
+    lv.fx->sound("ship_ui_deny", at, 8, 0.8f);
+    return;
+  }
+  json& rec = lv.info.data["ship"];
+  if (!rec.is_object()) rec = json::object();
+  const bool open = !rec.value("ramp", false);
+  rec["ramp"] = open;
+  hatchSeal(lv);
+  lv.fx->message(p.id, open ? "The ramp lets down" : "The ramp folds up: the airlock's sealed");
+  lv.fx->sound("ship_ui_confirm", at, 8, 0.8f);
+  lv.fx->sound(open ? "ship_ramp_down" : "ship_ramp_up", at, 30, 0.8f);
+}
 
 void shipCrossing(Level& lv, Player& p, float dt) {
   (void)dt;
@@ -111,17 +151,18 @@ void shipCrossing(Level& lv, Player& p, float dt) {
     if (s0.realm != p.realm || (s0.mode != FlyMode::Landed && s0.mode != FlyMode::Air)) return;
   }
   shipCrossingOf(lv, p, REALM_SHIP, shipPoseOf(lv), shipLayoutOf(lv), shipFootprint(lv),
-                 [&lv](dvec3 q, double& oy, double& gy) { return shipOuterGroundAt(lv, q, oy, gy); });
+                 [&lv](dvec3 q, double& oy, double& gy) { return shipOuterGroundAt(lv, q, oy, gy); }, shipRampOpen(lv));
 }
 
-void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const ShipLayout& L, const ShipFootprint& fp, const ShipGroundAt& groundAt) {
+void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const ShipLayout& L, const ShipFootprint& fp, const ShipGroundAt& groundAt, bool rampOpen) {
   if (p.dead || p.riding || p.sleeping) return;
   if (s.realm < 0 || (s.mode != FlyMode::Landed && s.mode != FlyMode::Air)) return;
   if (p.realm != shipRealm && p.realm != s.realm) return;
   ShipXform X;
   X.on = true; X.realm = s.realm; X.p = s.p; X.R = s.turn(); X.anchor = fp.anchor;
   const bool landed = s.mode == FlyMode::Landed;
-  const Ramp ramp = rampOf(L, fp, landed, groundAt);
+  Ramp ramp = rampOf(L, fp, landed, groundAt);
+  if (!rampOpen) ramp.has = false;   // (its hatch shut: no way aboard or off by it; the hull solid all round)
   const double body = ramp.has && !ramp.aft && !ramp.belly ? std::fabs(ramp.xOut - fp.anchor.x) : std::max(std::fabs(fp.lo.x), std::fabs(fp.hi.x));
   if (p.realm == shipRealm) {
     if (!landed) return;   // (in flight the rooms are shut: a spacewalk keeps to the old rules round the hull)

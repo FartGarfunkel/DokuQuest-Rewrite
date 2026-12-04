@@ -81,7 +81,13 @@ void shipCrossing(Level& lv, Player& p, float dt);
 // groundAt: a point of the ship's rooms to its place in the world (oy) and the land's top under it (gy): the ramp's foot let
 // down to uneven land as it's drawn
 using ShipGroundAt = std::function<bool(glm::dvec3 shipPt, double& outerY, double& groundY)>;
-void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const struct ShipLayout& L, const ShipFootprint& fp, const ShipGroundAt& groundAt = {});
+void shipCrossingOf(Level& lv, Player& p, int shipRealm, const ShipPose& s, const struct ShipLayout& L, const ShipFootprint& fp, const ShipGroundAt& groundAt = {}, bool rampOpen = true);
+// the airlock's floor hatch and its ramp, let down landed at the button on the airlock's wall (sk_ramp_button) and folded
+// up again at lift-off: whether the design's way out is such a hatch, whether it's open now (its cells, as a guest sees
+// them too; true for a doorway in a wall), and the button pressed (the host's: a guest's use reaches it as the host's)
+bool shipRampHatch(Level& lv);
+bool shipRampOpen(Level& lv);
+void shipRampButton(Level& lv, Player& p);
 // the top of the ramp aboard (the doorway's sill, just inside), facing down it: false if the design has no ramp
 bool shipRampTop(Level& lv, vec3& at, float& yaw);
 

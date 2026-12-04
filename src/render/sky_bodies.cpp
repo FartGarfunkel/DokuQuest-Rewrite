@@ -268,6 +268,7 @@ struct GalaxyPoints {
     const mat3 toSky = glm::transpose(e.starRot);
     glUniformMatrix3fv(shader.loc("uToSky"), 1, GL_FALSE, &toSky[0][0]);
     shader.set("uPx", vec2(2.f / std::max(1, vp[2]), 2.f / std::max(1, vp[3])));
+    shader.set("uBelow", e.space && glm::length(e.globeDir) > 1e-4f ? vec4(glm::normalize(e.globeDir), e.globeDist) : vec4(0));   // (none behind the world below)
     shader.set("uK", std::min(1.f, e.stars) * (e.space || e.spaceGrad ? 1.f : 0.8f) * (1.f - std::clamp(e.mist, 0.f, 1.f)));
     mesh.draw();
   }
@@ -298,7 +299,12 @@ public:
     shader.set("uPaint", 15); shader.set("uClouds", 11); shader.set("uNoise", 12);
     glActiveTexture(GL_TEXTURE0 + 12); glBindTexture(GL_TEXTURE_2D, spaceNoiseTexture());
     shader.set("uLightCol", e.sysLight); shader.set("uNight", e.sysLight * 0.05f);
-    shader.set("uDayAir", e.bodyDay); shader.set("uThick", e.bodyThick); shader.set("uHaze", e.bodyHaze);
+    // in space (aboard in orbit, the waystation, free flight; the title screen's ship) no air lies between you and a body:
+    // each is whole and solid, nothing of the sky behind showing through it (the owner, 2026-12-03: see-through planets).
+    // A land's day light, air and weather only wash and fade them seen from that land's ground
+    const bool vac = e.space;
+    const float dayAir = vac ? 0.f : e.bodyDay, thick = vac ? 0.f : e.bodyThick, vis = vac ? 1.f : std::clamp(e.bodyVis, 0.f, 1.f);
+    shader.set("uDayAir", dayAir); shader.set("uThick", thick); shader.set("uHaze", vac ? vec3(0) : e.bodyHaze);
     shader.set("uBelow", e.space ? vec4(glm::normalize(e.globeDir), e.globeDist) : vec4(0));
     const float pix = 2.f / std::max(1.f, f.cam.proj[1][1] * (float)std::max(1, viewportH()));   // (radians a pixel)
     const double clock = std::fmod(f.time, 100000.0);
@@ -327,10 +333,10 @@ public:
       shader.set("uAirCol", L.air); shader.set("uAirThick", L.airThick);
       shader.set("uRing", L.rings ? vec4(L.ringIn, L.ringOut, L.ringAlpha, 1) : vec4(0));
       shader.set("uRingA", L.ringCol[0]); shader.set("uRingB", L.ringCol[1]);
-      shader.set("uFade", g.ground ? 1.f : std::clamp(e.bodyVis, 0.f, 1.f));   // (behind rain cloud, mist, a storm: faded out; the ground never)
+      shader.set("uFade", g.ground ? 1.f : vis);   // (behind rain cloud, mist, a storm: faded out; the ground never; in space never)
       shader.set("uSolid", g.ground ? 1 : 0);
       shader.set("uFogCol", e.fog);
-      shader.set("uDayAir", e.bodyDay); shader.set("uThick", e.bodyThick);
+      shader.set("uDayAir", dayAir); shader.set("uThick", thick);
       // the picture's level: about a texel a pixel across its face
       const float rpx = g.angRadius / std::max(pix, 1e-6f);
       shader.set("uLod", std::max(0.f, std::log2((float)PW / std::max(1.f, 4.f * rpx))));

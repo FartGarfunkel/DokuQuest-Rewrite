@@ -191,6 +191,24 @@ void beacon(Kit& K, bool lit) {   // on a wall at -z, its dome at about two thir
   upright(K, vec3(0, y - 0.155f, -0.415f), vec3(0.1f, 0.025f, 0.008f), 0.f, hazard);                      // a hazard plate under it
 }
 
+// the ramp's button (sim/ship.cpp: lets the airlock's ramp down landed, takes it up again): on a wall at -z, at a hand's
+// height; a plate in a hazard frame, a big amber push button in its collar, a lit arrow under it pointing down the ramp
+void rampButton(Kit& K) {
+  const Mat M(K); const Lights L = lights(K);
+  const int hazard = patch(K, "sk_skin_hazard", 0.f, 0.f, 0.4f, 0.5f, voxRGBA(242, 194, 0));
+  const float y = 0.05f;
+  upright(K, vec3(0, y, -0.465f), vec3(0.17f, 0.23f, 0.035f), 0.012f, M.dark);                             // the wall plate
+  upright(K, vec3(0, y, -0.425f), vec3(0.14f, 0.2f, 0.006f), 0.f, hazard);                                 // its hazard frame
+  upright(K, vec3(0, y, -0.417f), vec3(0.11f, 0.17f, 0.006f), 0.004f, M.light);                            // the face
+  K.shaft(vec3(0, y + 0.06f, -0.415f), vec3(0, y + 0.06f, -0.385f), 0.075f, 0.075f, M.dark, 12);          // the button's collar
+  K.shaft(vec3(0, y + 0.06f, -0.39f), vec3(0, y + 0.06f, -0.345f), 0.058f, 0.054f, L.amber, 12);          // the button, lit
+  for (float s : {-1.f, 1.f}) {   // the arrow under it, pointing down
+    const vec3 a = glm::normalize(vec3(1.f, s, 0.f));
+    K.box(vec3(0.028f * s, y - 0.1f, -0.408f), a, glm::cross(Z, a), Z, vec3(0.04f, 0.009f, 0.006f), 0.f, L.green);
+  }
+  upright(K, vec3(0, y - 0.155f, -0.41f), vec3(0.06f, 0.008f, 0.005f), 0.f, L.green);                      // (its stroke)
+}
+
 void hangingLantern(Kit& K) {   // from the ceiling over its cell (its top at the cell's top)
   const Mat M(K); const Lights L = lights(K);
   const int core = K.paint(glowP(voxRGBA(255, 184, 88))), iron = tilePaint(K, "sk_skin_dark", vec4(0, 0, 4, 4), voxRGBA(43, 48, 54));
@@ -518,6 +536,7 @@ void statusKioskP(Kit& K) { statusKiosk(K); }
 void wallTerminalP(Kit& K) { wallTerminal(K); }
 void beaconOnP(Kit& K) { beacon(K, true); }
 void beaconOffP(Kit& K) { beacon(K, false); }
+void rampButtonP(Kit& K) { rampButton(K); }
 void hangingLanternP(Kit& K) { hangingLantern(K); }
 void mugsP(Kit& K) { mugs(K); }
 void datapadP(Kit& K) { datapad(K); }

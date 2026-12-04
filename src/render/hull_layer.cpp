@@ -48,6 +48,7 @@ public:
   void update(GameSession& s, double dt) override {
     if (!model) return;
     deploy = std::clamp(deploy + (landed ? 1.f : -1.f) * (float)dt / 2.2f, 0.f, 1.f);
+    rampDep = std::clamp(rampDep + (landed && rampOpen ? 1.f : -1.f) * (float)dt / 2.2f, 0.f, 1.f);   // (a hatch's ramp: at its button)
     plume += (burn - plume) * std::min(1.f, (float)dt * 6.f);
     plumeLen += (burnLen - plumeLen) * std::min(1.f, (float)dt * 6.f);
     clock += dt;
@@ -77,7 +78,7 @@ public:
     if (M != model || stamp != tilesStamp) { model = M; tilesStamp = stamp; build(ts); lightAt = 0; }
     World& w = s.level->world(REALM_SHIP);   // (its own cells' light, wherever it's seen from)
     const int base = dimBase(DIM_OVERWORLD);
-    if (frameNo >= lightAt) { lightAt = frameNo + 30; relight(w, base); landed = pose.mode == FlyMode::Orbit ? groundUnder(w, base) : pose.gear > 0.5f; }
+    if (frameNo >= lightAt) { lightAt = frameNo + 30; relight(w, base); landed = pose.mode == FlyMode::Orbit ? groundUnder(w, base) : pose.gear > 0.5f; rampOpen = shipRampOpen(*s.level); }
     // the plumes: full under way and in the pulse drive, with the thrust in flight, an idle burn once the drive's mended
     // the drive shows its thrust (sim/ship_flight.h ShipPose::thr): a faint idle glow coasting, the flame's length and
     // light with the thrust, a long flare boosting and in the pulse drive; out landed, docked or powered down
@@ -108,7 +109,7 @@ public:
     const TileSet& ts = app->tiles;
     const std::string stamp = ts.packName + "#" + std::to_string(ts.count);
     if (&M != model || stamp != tilesStamp) { model = &M; tilesStamp = stamp; build(ts); }   // (its corners lit as under the open sky: build's)
-    deploy = deployK; burn = burnK; plume = burnK; burnLen = plumeLen = 1; farView = false; visible = true; clock += dt;
+    deploy = deployK; rampDep = deployK; burn = burnK; plume = burnK; burnLen = plumeLen = 1; farView = false; visible = true; clock += dt;
     drawModel(f, m);
     drawModelClear(f, m);
   }
@@ -127,11 +128,12 @@ public:
         if (!movers[i]->mesh.indexCount()) continue;
         const std::string& n = M->movers[i].name;
         const bool liftPart = n == "lift" || n == "lift_rams";   // (the lift follows a ride: sim/ship_lift.h)
-        const float dp = liftPart && shipLiftAt() >= 0.f ? 0.35f + 0.65f * (1.f - shipLiftAt()) : deploy;
+        const bool rampPart = n == "ramp";
+        const float dp = liftPart && shipLiftAt() >= 0.f ? 0.35f + 0.65f * (1.f - shipLiftAt()) : rampPart ? std::min(deploy, rampDep) : deploy;
         shader.set("uModel", m * hull::Model::moverMatrix(M->movers[i], dp));
         // the gear and the ramp let down to the land as it lies under them (landed on uneven ground: legReach)
         const bool gear = n.find("leg") != std::string::npos || n.find("gear") != std::string::npos || n.find("wheel") != std::string::npos || n.find("skid") != std::string::npos;
-        const float k = std::clamp((deploy - 0.6f) / 0.4f, 0.f, 1.f) * legOn;
+        const float k = std::clamp(((rampPart ? std::min(deploy, rampDep) : deploy) - 0.6f) / 0.4f, 0.f, 1.f) * legOn;
         shader.set("uLeg", gear ? vec3(legKeel, legFoot, k) : vec3(0));
         shader.set("uRampA", n == "ramp" && k > 0 ? vec4(M->hinge, rampReach) : vec4(0));
         { const vec3 rd = glm::length(M->rampDir) > 0.5f ? M->rampDir : vec3((float)M->rampSide, 0, 0);
@@ -217,8 +219,8 @@ private:
   Part body, plumes, farMesh, glass;
   std::vector<std::unique_ptr<Part>> movers;
   u64 frameNo = 0, lightAt = 0;
-  bool landed = false;
-  float deploy = 0, burn = 0, plume = 0, burnLen = 1, plumeLen = 1;   // the landing: 0 in flight (all stowed), 1 landed; the plumes' burn
+  bool landed = false, rampOpen = true;
+  float deploy = 0, rampDep = 0, burn = 0, plume = 0, burnLen = 1, plumeLen = 1;   // the landing: 0 in flight (all stowed), 1 landed; the plumes' burn
   double clock = 0;
   vec3 rel{0};
   mat4 place{1};   // (this frame's: the model to the camera's space, aboard or at the ship's pose)

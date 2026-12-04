@@ -51,7 +51,7 @@ void tabletClip(lpi::Kit& K); void tabletStrap(lpi::Kit& K);   // the carabiner 
 const std::vector<dq::PropScreen>& helmScreens();
 // the computers, screens, lights and clutter (assets/prop_computers.cpp)
 void shipComputerP(lpi::Kit& K); void crtMonitorP(lpi::Kit& K); void keyboardStandP(lpi::Kit& K); void statusKioskP(lpi::Kit& K);
-void wallTerminalP(lpi::Kit& K); void beaconOnP(lpi::Kit& K); void beaconOffP(lpi::Kit& K); void hangingLanternP(lpi::Kit& K);
+void wallTerminalP(lpi::Kit& K); void beaconOnP(lpi::Kit& K); void beaconOffP(lpi::Kit& K); void rampButtonP(lpi::Kit& K); void hangingLanternP(lpi::Kit& K);
 void mugsP(lpi::Kit& K); void datapadP(lpi::Kit& K); void toolboxP(lpi::Kit& K); void cableCoilP(lpi::Kit& K); void burntPanelP(lpi::Kit& K);
 // the stations' fittings (assets/prop_station.cpp)
 void railingP(lpi::Kit& K); void shopCounterP(lpi::Kit& K); void kioskTerminalP(lpi::Kit& K); void jobBoardP(lpi::Kit& K);
