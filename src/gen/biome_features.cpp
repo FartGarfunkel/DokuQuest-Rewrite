@@ -870,6 +870,9 @@ bool BiomeFeatures::placeConf(int fi, Ctx& c, Rng& r, int x, int y, int z) const
     case F_FALLEN: {   // (the Dappled Forest's fallen hollow poplar logs: three to five lying end to end, some with shelf fungus)
       static const BlockId plain = R.blockId("hollow_poplar_log"), fungus = R.blockId("hollow_poplar_log_fungus");
       if (!plain) return false;
+      // (not on Smooth land: a row of cube logs there sat in a trench the land drew round them; the owner's rule, no
+      // blocks in the land but what's built: villages, structures, the player's own)
+      if (c.b.landOn) return false;
       const int dir = r.nextInt(2), len = 3 + r.nextInt(3);
       // (down through the ground cover - leaf litter, petals, grass - to the earth: the log lies on the ground, the cover goes)
       for (BlockId u = c.get(x, y - 1, z); y > 1 && u != OUT && u != AIR && R.tReplaceable[u] && !R.tSolid[u]; u = c.get(x, y - 1, z)) y--;
