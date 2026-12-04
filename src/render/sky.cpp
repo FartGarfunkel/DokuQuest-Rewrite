@@ -1,5 +1,6 @@
 // render/sky.cpp — see sky.h. Ports the computeEnv chain of the original (game.js base, then
 // weather.js, skies.js, seamless.js, theend.js and riftarc.js) and the sky pass (renderer.js + gl.js skyFS).
+#include "render/clouds.h"
 #include <algorithm>
 #include "gen/space_bodies.h"
 #include "gen/asteroids.h"
@@ -552,6 +553,7 @@ const SkyEnv& currentSkyEnv() { return g_env; }
 SkyEnv computeSkyEnv(Level& lv, int dim, int realm, glm::dvec3 camPos, bool blend) {
   g_cam = camPos;
   g_roundRadius = lv.world(REALM_MAIN).sphere.chunks > 0 ? lv.world(REALM_MAIN).sphere.radius : 0;
+  g_cloudRound = g_roundRadius;
   SkyEnv e = landEnv(lv, landOf(dim), realm, g_settings);   // (the Underworld and the open sky: the Overworld's)
   e.galaxySeed = (i32)lv.info.seed;
   if (isUnderworld(dim) && realm == REALM_MAIN) {
