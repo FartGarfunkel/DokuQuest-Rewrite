@@ -338,7 +338,16 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       float t = (float)(lv.info.time / DAY_LEN), ang = t * TAU, sh = std::sin(ang);
       // the home system's sky (sim/celestial.h): the sun's height from its real place (higher in summer, the days longer),
       // an eclipse dimming the day
-      SkyView sv; const bool real = realSkyOn(lv);
+      SkyView sv; bool real = realSkyOn(lv);
+      // a round planet (world/cube_sphere.h): the sun stays put in space and the planet turns under it, so it's day on
+      // one side of the world and night on the other; here, the sun as it stands over this spot
+      const CubeSphere& PS = lv.world(REALM_MAIN).sphere;
+      vec3 roundSun(0);
+      if (PS.chunks > 0 && realm == REALM_MAIN) {
+        const glm::dvec3 sunSpace = glm::normalize(glm::dvec3(std::cos(ang), 0.35, std::sin(ang)));
+        roundSun = vec3(glm::normalize(glm::inverse(PS.frameAt(g_cam)) * sunSpace));
+        sh = roundSun.y; real = false;
+      }
       if (real) { sv = homeSkyView(lv); sh = homeSunHeight(lv); }
       // (a partial eclipse barely dims the day; near totality it falls to dusk and the stars come out)
       float dayF = smoothstepf(-0.2f, 0.25f, sh) * (1.f - 0.88f * std::pow(sv.eclipse, 2.5f)), sunset = clampv(1 - std::abs(sh) / 0.32f, 0.f, 1.f);
@@ -347,7 +356,7 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
       e.horizon = mixc(mixc(rgb(0x0b1222), rgb(0xb9d6f5), dayF), rgb(0xff8c4a), sunset * 0.65f);
       e.fog = mixc(mixc(rgb(0x0a101c), rgb(0xb3d0ee), dayF), rgb(0xe88a5a), sunset * 0.4f);
       e.stars = 1 - dayF; e.showSun = true;
-      e.sunDir = glm::normalize(vec3(std::cos(ang), sh, 0.25f));
+      e.sunDir = roundSun != vec3(0) ? roundSun : glm::normalize(vec3(std::cos(ang), sh, 0.25f));
       e.sunGlow = vec3(sunset * 0.9f, sunset * 0.45f, sunset * 0.15f);
       if (real) {
         e.realSky = true; e.moonPhase = sv.moonPhase; e.sunDir = sv.sunDir; e.moonDir = sv.moonDir; e.moonSize = sv.moonSize; e.eclipse = sv.eclipse; e.lunarEclipse = sv.lunarEclipse;
