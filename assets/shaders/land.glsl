@@ -24,7 +24,7 @@ out vec3 vGrass;                        // the climate's grass tint here
 out vec3 vW;                            // the triangle's corner weights
 flat out uvec3 vMat;
 void main() {
-  vec3 rel = uOrigin + aPos;
+  vec3 rel = uPlanetOn != 0 ? planetBend(uOrigin, aPos) : uOrigin + aPos;
   vRel = rel;
   vWorld = rel + uWorldOrigin;
   vN = aNrm.xyz;

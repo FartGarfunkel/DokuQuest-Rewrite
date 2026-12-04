@@ -578,7 +578,7 @@ void DistantTerrain::draw(const FrameCtx& f, const SkyEnv& env, const TileTextur
       int size = tileSize(t->L);
       double wx = (double)t->tx * size, wz = (double)t->tz * size;
       vec3 rel((float)(wx - o.x), (float)(-o.y), (float)(wz - o.z));
-      if (!f.cam.frustum.box(vec3(rel.x, t->minY - 0.6f + rel.y, rel.z), vec3(rel.x + size, t->maxY + 1 + rel.y, rel.z + size))) continue;
+      if (f.planet.chunks == 0 && !f.cam.frustum.box(vec3(rel.x, t->minY - 0.6f + rel.y, rel.z), vec3(rel.x + size, t->maxY + 1 + rel.y, rel.z + size))) continue;   // (a round planet: drawn bent, the flat box no guide)
       glUniform3fv(locO, 1, &rel[0]);
       glUniform1f(locS, size / 32768.f);
       glUniform1f(locC, (float)cellSize(t->L));

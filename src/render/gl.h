@@ -52,6 +52,7 @@ public:
   void set(const char* n, const vec3& v) { glUniform3fv(loc(n), 1, &v.x); }
   void set(const char* n, const vec4& v) { glUniform4fv(loc(n), 1, &v.x); }
   void set(const char* n, const mat4& m) { glUniformMatrix4fv(loc(n), 1, GL_FALSE, &m[0][0]); }
+  void set(const char* n, const mat3& m) { glUniformMatrix3fv(loc(n), 1, GL_FALSE, &m[0][0]); }
   GLuint id() const { return prog; }
   bool ok() const { return prog != 0; }
 private:

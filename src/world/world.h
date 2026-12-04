@@ -2,6 +2,7 @@
 // block access in world coordinates (y 0..1023 across the stacked dimensions), block entities,
 // change notification for meshing/lighting/mods, and saving.
 #pragma once
+#include "world/cube_sphere.h"
 #include "world/chunk.h"
 #include "gen/generator.h"
 #include "common/threadpool.h"
@@ -61,7 +62,11 @@ public:
 
   // ---- chunk access ----
   Chunk* chunk(int dim, int cx, int cz) const;
-  Chunk* chunkAtBlock(int x, int y, int z) const { return inWorldY(y) ? chunk(dimOfY(y), x >> 4, z >> 4) : nullptr; }
+  // a round planet's layout (world/cube_sphere.h; off: a flat world). Every block coordinate past a face's edge is read
+  // and written on the face it's really on
+  CubeSphere sphere{0, 0, 0};
+  void sphereFix(int& x, int& z) const { if (sphere.chunks > 0 && !sphere.inFace(x, z)) { int t; sphere.remapXZ(x, z, x, z, t); } }
+  Chunk* chunkAtBlock(int x, int y, int z) const { sphereFix(x, z); return inWorldY(y) ? chunk(dimOfY(y), x >> 4, z >> 4) : nullptr; }
   bool isLoaded(int x, int y, int z) const { return chunkAtBlock(x, y, z) != nullptr; }
   const std::unordered_map<ChunkKey, std::unique_ptr<Chunk>, ChunkKeyHash>& chunks() const { return map; }
 

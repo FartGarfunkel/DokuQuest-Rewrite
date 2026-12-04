@@ -32,6 +32,37 @@ uniform float uSea;           // storm swell on open water
 uniform float uMinLight;      // light floor
 uniform vec3 uAmbient;        // max(night blue, day scalar). Item previews set this to 1.
 uniform int uEyeFluid;        // camera in 0 air, 1 water, 2 lava
+// a round planet (world/cube_sphere.h): the world's flat face-local cells drawn where they are on the sphere, round the
+// camera's own spot (render/planet_bend.h). uRoundPlanet: radius, datum y, a face's side in cells, a face's lane in x
+uniform int uPlanetOn;
+uniform vec4 uRoundPlanet;
+uniform vec3 uCamBlock;                 // the camera's integer block, unwrapped (exact in float to 16M)
+uniform vec3 uCamSphere;                // its point on the sphere (the planet's centre at 0)
+uniform mat3 uPlanetInvJ;               // the sphere's frame there back to the camera's cells (near it: as the flat world)
+vec3 planetDir(int f, float a, float b) {
+  float ta = tan(clamp(a, -1.9, 1.9) * 0.78539816), tb = tan(clamp(b, -1.9, 1.9) * 0.78539816);
+  vec3 n, u, v;
+  if (f == 0) { n = vec3(1, 0, 0); u = vec3(0, 0, -1); }
+  else if (f == 1) { n = vec3(-1, 0, 0); u = vec3(0, 0, 1); }
+  else if (f == 2) { n = vec3(0, 1, 0); u = vec3(1, 0, 0); }
+  else if (f == 3) { n = vec3(0, -1, 0); u = vec3(1, 0, 0); }
+  else if (f == 4) { n = vec3(0, 0, 1); u = vec3(1, 0, 0); }
+  else { n = vec3(0, 0, -1); u = vec3(-1, 0, 0); }
+  v = cross(u, n);
+  return normalize(n + u * ta + v * tb);
+}
+// a section's origin (relative to the camera's block) and a point in it, to where it's drawn relative to that block
+vec3 planetBend(vec3 secRel, vec3 p) {
+  vec3 sec = uCamBlock + secRel;
+  float L = uRoundPlanet.w;
+  int f = int(floor(sec.x / L));
+  float i0 = sec.x - float(f) * L;
+  if (i0 >= uRoundPlanet.z + (L - uRoundPlanet.z) * 0.5) { f += 1; i0 -= L; }   // (the far half of a lane: the next face's negative side)
+  f = clamp(f, 0, 5);
+  float i = i0 + p.x, j = sec.z + p.z, y = sec.y + p.y;   // (past an edge: the face's own grid carried on round the sphere)
+  vec3 S = planetDir(f, i / uRoundPlanet.z * 2.0 - 1.0, j / uRoundPlanet.z * 2.0 - 1.0) * (uRoundPlanet.x + y - uRoundPlanet.y);
+  return uPlanetInvJ * (S - uCamSphere);
+}
 uniform vec3 uBlockLightColor;
 
 // tile pages (see TileTextures): layer < uPageSize in the first array, the rest in the second

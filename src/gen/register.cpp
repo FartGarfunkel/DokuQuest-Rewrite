@@ -12,6 +12,7 @@ void registerFlatWorldGen();   // gen/world_types.cpp
 void registerDriftWorldGen();  // gen/drift.cpp
 void registerShipWorldGen();   // gen/ship_realm.cpp
 void registerPlanetWorldGen();   // gen/planet_gen.cpp
+void registerSphereWorldGen();   // gen/sphere_gen.cpp
 void registerStationWorldGen();   // gen/station_realm.cpp
 void registerDerelictWorldGen();   // gen/derelict_realm.cpp
 void registerWorldTypes() {
@@ -21,6 +22,7 @@ void registerWorldTypes() {
   registerFlatWorldGen();       // "flat" (gen/world_types.cpp); amplified, islands, winter, hell, floating: OverworldGen
   registerDriftWorldGen();      // "drift": the Drift, the side realm REALM_DRIFT (gen/drift.cpp)
   registerShipWorldGen();       // "ship": your ship in orbit, the side realm REALM_SHIP (gen/ship_realm.cpp)
+  registerSphereWorldGen();     // "round": a round planet (gen/sphere_gen.cpp, world/cube_sphere.h)
   registerPlanetWorldGen();     // "planet": the home system's other worlds, a realm each (gen/planet_gen.cpp, data/space/bodies.json)
   registerStationWorldGen();    // "station": the waystation in home orbit (gen/station_realm.cpp)
   registerDerelictWorldGen();   // "derelict": a derelict freighter's rooms (gen/derelict_realm.cpp)

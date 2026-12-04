@@ -266,6 +266,7 @@ void GameSession::update(double dt) {
     cam.aspect = vh > 0 ? (float)vw / vh : 1.f;
     cam.farZ = std::max(1024.f, (float)app.settings.farTerrain + 512.f);
     cam.update();
+    frame.planet = world().sphere;   // (a round planet: drawn round)
     frame.time = app.time; frame.width = vw; frame.height = vh;
     const bool photo = photoMode().active && !split();
     const double realTime = level->info.time;

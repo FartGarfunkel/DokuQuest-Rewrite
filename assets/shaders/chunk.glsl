@@ -41,7 +41,7 @@ void main() {
   vec3 origin = uOrigin;
 #endif
   vec3 p = vec3(float(aV.x & 16383u), float((aV.x >> 14u) & 16383u), float(aV.y & 16383u)) / 256.0 - 16.0;
-  vec3 rel = uUseModel != 0 ? (uModel * vec4(p, 1.0)).xyz : origin + p;
+  vec3 rel = uUseModel != 0 ? (uModel * vec4(p, 1.0)).xyz : uPlanetOn != 0 ? planetBend(origin, p) : origin + p;
   vec3 world = rel + uWorldOrigin;
   float sw = float((aV.w >> 24u) & 127u);
   // the tint: the climate where the vertex stands (filtered: a corner takes the four columns round it), then its colour

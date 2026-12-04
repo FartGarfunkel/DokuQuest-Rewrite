@@ -34,6 +34,19 @@ void FrameCtx::apply(Shader& s) const {
   s.set("uSea", sea);
   s.set("uMinLight", minLight);
   s.set("uEyeFluid", eyeFluid);
+  {   // a round planet: where the camera's block is on the sphere, and the sphere's frame there back to cells
+    s.set("uPlanetOn", planet.chunks > 0 ? 1 : 0);
+    if (planet.chunks > 0) {
+      const glm::dvec3 o = cam.origin;
+      const int L = FACE_STRIDE * 16, f = std::clamp((int)std::floor(o.x / L), 0, SPHERE_FACES - 1);
+      const double i = o.x - (double)f * L, j = o.z;
+      const glm::dvec3 C = planet.spherePoint(f, i, j, o.y);
+      const glm::dvec3 Ji = planet.spherePoint(f, i + 1, j, o.y) - C, Jy = planet.spherePoint(f, i, j, o.y + 1) - C, Jj = planet.spherePoint(f, i, j + 1, o.y) - C;
+      const glm::dmat3 J(Ji, Jy, Jj);
+      s.set("uRoundPlanet", vec4((float)planet.radius, (float)planet.datumY, (float)planet.side(), (float)L));
+      s.set("uCamBlock", vec3(o)); s.set("uCamSphere", vec3(C)); s.set("uPlanetInvJ", mat3(glm::inverse(J)));
+    }
+  }
   s.set("uAmbient", rgbAmbient(daylight));
   s.set("uBlockLightColor", blockLightColor);
   // coloured block light: the volume round the camera (render/light_colour_layer.cpp) on unit 12

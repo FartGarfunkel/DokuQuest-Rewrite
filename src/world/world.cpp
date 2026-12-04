@@ -30,11 +30,13 @@ Chunk* World::chunk(int dim, int cx, int cz) const {
 }
 
 BlockId World::getBlock(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return AIR;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   return c ? c->get(x & 15, y & 255, z & 15) : AIR;
 }
 BlockId World::getBlockPhys(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (y < 0) return AIR;            // the void under the End
   if (y >= WORLD_H) return AIR;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
@@ -42,16 +44,19 @@ BlockId World::getBlockPhys(int x, int y, int z) const {
   return c->get(x & 15, y & 255, z & 15);
 }
 u8 World::getMeta(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return 0;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   return c ? c->getMeta(x & 15, y & 255, z & 15) : 0;
 }
 u8 World::getCarve(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return 0;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   return c ? c->getCarve(x & 15, y & 255, z & 15) : 0;
 }
 bool World::setCarve(int x, int y, int z, u8 carve, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return false;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c) return false;
@@ -62,11 +67,13 @@ bool World::setCarve(int x, int y, int z, u8 carve, u32 flags) {
   return true;
 }
 u8 World::getCoat(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return 0;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   return c ? c->getCoat(x & 15, y & 255, z & 15) : 0;
 }
 bool World::setCoat(int x, int y, int z, u8 coat, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return false;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c) return false;
@@ -76,11 +83,13 @@ bool World::setCoat(int x, int y, int z, u8 coat, u32 flags) {
   return true;
 }
 u8 World::getLight(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return 0xF0;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   return c ? c->getLight(x & 15, y & 255, z & 15) : 0xF0;
 }
 bool World::openToSky(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return y >= WORLD_H;
   const int dim = dimOfY(y);
   if (!skyTopLevel(dim)) return false;
@@ -101,11 +110,13 @@ int World::surfaceY(int x, int z, int dim) const {
 }
 
 bool World::placedAt(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return false;
   const Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   return c && !c->placed.empty() && c->placed.count((u16)colIdx(x & 15, y & 255, z & 15));
 }
 void World::setPlacedAt(int x, int y, int z, bool on) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c) return;
@@ -113,6 +124,7 @@ void World::setPlacedAt(int x, int y, int z, bool on) {
   if (on ? c->placed.insert(i).second : c->placed.erase(i) > 0) { c->modified = true; c->dirty = true; }
 }
 bool World::setBlock(int x, int y, int z, BlockId id, u8 meta, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return false;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c) return false;
@@ -164,6 +176,7 @@ bool World::setBlock(int x, int y, int z, BlockId id, u8 meta, u32 flags) {
 
 // ---- attachments ----
 const std::vector<Attachment>* World::attachments(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return nullptr;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c || c->attach.empty()) return nullptr;
@@ -171,6 +184,7 @@ const std::vector<Attachment>* World::attachments(int x, int y, int z) const {
   return it == c->attach.end() || it->second.empty() ? nullptr : &it->second;
 }
 void World::attachChanged(int x, int y, int z, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   Chunk* c = chunkAtBlock(x, y, z);
   if (!c) return;
   if (!(flags & SetFlags::NoModify)) { c->modified = true; c->dirty = true; }
@@ -180,6 +194,7 @@ void World::attachChanged(int x, int y, int z, u32 flags) {
   if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; for (auto& s : systems) s->onAttachmentsChanged(*this, x, y, z); changeFlags = pf; }
 }
 bool World::addAttachment(int x, int y, int z, BlockId id, u8 meta, u32 flags, json be) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   Chunk* c = chunkAtBlock(x, y, z);
   if (!c || !id) return false;
   auto& v = c->attach[colIdx(x & 15, y & 255, z & 15)];
@@ -189,6 +204,7 @@ bool World::addAttachment(int x, int y, int z, BlockId id, u8 meta, u32 flags, j
   return true;
 }
 bool World::setAttachmentMeta(int x, int y, int z, int slot, u8 meta, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   Chunk* c = chunkAtBlock(x, y, z);
   if (!c) return false;
   auto it = c->attach.find(colIdx(x & 15, y & 255, z & 15));
@@ -198,6 +214,7 @@ bool World::setAttachmentMeta(int x, int y, int z, int slot, u8 meta, u32 flags)
   return true;
 }
 bool World::removeAttachment(int x, int y, int z, int slot, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   Chunk* c = chunkAtBlock(x, y, z);
   if (!c) return false;
   auto it = c->attach.find(colIdx(x & 15, y & 255, z & 15));
@@ -208,6 +225,7 @@ bool World::removeAttachment(int x, int y, int z, int slot, u32 flags) {
   return true;
 }
 void World::setAttachments(int x, int y, int z, std::vector<Attachment> parts, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   Chunk* c = chunkAtBlock(x, y, z);
   if (!c) return;
   const int i = colIdx(x & 15, y & 255, z & 15);
@@ -217,6 +235,7 @@ void World::setAttachments(int x, int y, int z, std::vector<Attachment> parts, u
   attachChanged(x, y, z, flags);
 }
 json* World::attachmentEntity(int x, int y, int z, int slot) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   Chunk* c = chunkAtBlock(x, y, z);
   if (!c) return nullptr;
   auto it = c->attach.find(colIdx(x & 15, y & 255, z & 15));
@@ -225,9 +244,11 @@ json* World::attachmentEntity(int x, int y, int z, int slot) {
 }
 void World::attachmentEntityChanged(int x, int y, int z) { attachChanged(x, y, z, 0); }
 bool World::setMeta(int x, int y, int z, u8 meta, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   return setBlock(x, y, z, getBlock(x, y, z), meta, flags);
 }
 json* World::blockEntity(int x, int y, int z, bool create) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   Chunk* c = chunkAtBlock(x, y, z);
   if (!c) return nullptr;
   int i = colIdx(x & 15, y & 255, z & 15);
@@ -238,6 +259,7 @@ json* World::blockEntity(int x, int y, int z, bool create) {
   return &(c->blockEntities[i] = json::object());
 }
 void World::setBlockEntity(int x, int y, int z, json e) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   Chunk* c = chunkAtBlock(x, y, z);
   if (!c) return;
   int i = colIdx(x & 15, y & 255, z & 15);
@@ -246,6 +268,7 @@ void World::setBlockEntity(int x, int y, int z, json e) {
   for (auto& s : systems) s->onBlockEntityChanged(*this, x, y, z);
 }
 void World::blockEntityChanged(int x, int y, int z) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   markModified(x, y, z);
   for (auto& s : systems) s->onBlockEntityChanged(*this, x, y, z);
 }
@@ -258,6 +281,7 @@ void World::markSectionDirty(int dim, int cx, int sy, int cz, bool urgent) {
   if (urgent) urgentSecs.push_back(k); else dirtySecs.insert(k);
 }
 void World::markBlockDirty(int x, int y, int z, bool urgent) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   int d = dimOfY(y), cx = x >> 4, cz = z >> 4, sy = (y & 255) >> 4;
   markSectionDirty(d, cx, sy, cz, urgent);
   int lx = x & 15, ly = y & 15, lz = z & 15;
@@ -269,6 +293,7 @@ void World::markBlockDirty(int x, int y, int z, bool urgent) {
   if (ly == 15) markSectionDirty(d, cx, sy + 1, cz, urgent);
 }
 void World::markLandDirty(int x, int y, int z, bool urgent) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   // a section's land surface reads its cells and one more on every side: the sections of the cells x-1..x+1 (each axis)
   int xs[2], ys[2], zs[2]; int nx = 0, ny = 0, nz = 0;
   xs[nx++] = x >> 4; if ((x & 15) == 0) xs[nx++] = (x - 1) >> 4; else if ((x & 15) == 15) xs[nx++] = (x + 1) >> 4;
@@ -280,11 +305,13 @@ void World::markLandDirty(int x, int y, int z, bool urgent) {
   }
 }
 i8 World::getDens(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return LAND_OPEN;
   const Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   return c ? c->dens(x & 15, y & 255, z & 15) : LAND_OPEN;
 }
 void World::setDens(int x, int y, int z, i8 v, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c || c->dens(x & 15, y & 255, z & 15) == v) return;
@@ -294,6 +321,7 @@ void World::setDens(int x, int y, int z, i8 v, u32 flags) {
   if (!(flags & SetFlags::NoNotify)) { u32 pf = changeFlags; changeFlags = flags; for (auto& s : systems) s->onLandChanged(*this, x, y, z); changeFlags = pf; }
 }
 const PlaceRec* World::placeRec(int x, int y, int z) const {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return nullptr;
   const Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c || c->placeRecs.empty()) return nullptr;
@@ -301,6 +329,7 @@ const PlaceRec* World::placeRec(int x, int y, int z) const {
   return it == c->placeRecs.end() ? nullptr : &it->second;
 }
 void World::setPlaceRec(int x, int y, int z, PlaceRec r, u32 flags) {
+  sphereFix(x, z);   // (a round planet: past a face's edge is the next face: world/cube_sphere.h)
   if (!inWorldY(y)) return;
   Chunk* c = chunk(dimOfY(y), x >> 4, z >> 4);
   if (!c) return;
@@ -334,6 +363,9 @@ bool World::hasNeighbours(const Chunk& c) const {
 }
 
 void World::requestChunk(int dim, int cx, int cz, float priority) {
+  if (sphere.chunks > 0 && !sphere.inFace(cx * 16 + 8, cz * 16 + 8)) {   // (a round planet: past a face's edge, the next face's chunk)
+    int x = cx * 16 + 8, z = cz * 16 + 8; sphereFix(x, z); cx = x >> 4; cz = z >> 4;
+  }
   ChunkKey k{dim, cx, cz};
   if (map.count(k) || inFlight.count(k)) return;
   inFlight.insert(k);
@@ -441,6 +473,9 @@ void World::stream(const std::vector<StreamAnchor>& anchors, double budgetMs) {
         int d2 = dx * dx + dz * dz;
         if (d2 > (R + 1) * (R + 1)) continue;
         ChunkKey k{bd, pcx + dx, pcz + dz};
+        if (sphere.chunks > 0 && !sphere.inFace(k.cx * 16 + 8, k.cz * 16 + 8)) {   // (a round planet: past an edge, the next face's)
+          int x = k.cx * 16 + 8, z = k.cz * 16 + 8; sphereFix(x, z); k.cx = x >> 4; k.cz = z >> 4;
+        }
         keep.insert(k);
         if (d2 <= R * R + 1 && !map.count(k)) want.push_back({bd, k.cx, k.cz, (float)d2 + (bd == d ? 0 : 64)});
       }

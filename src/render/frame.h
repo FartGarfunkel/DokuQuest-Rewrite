@@ -2,6 +2,7 @@
 #pragma once
 #include "render/camera.h"
 #include "render/gl.h"
+#include "world/cube_sphere.h"
 
 namespace dq {
 
@@ -30,6 +31,7 @@ inline float rgbDayLuma(float daylight) {
 
 struct FrameCtx {
   Camera cam;
+  CubeSphere planet{0, 0, 0};   // a round planet's layout (chunks 0: a flat world): the world drawn round (common.glsl planetBend)
   double time = 0;           // seconds since start (animation)
   float daylight = 1;        // sky light multiplier
   vec3 sunDir{0, 1, 0};

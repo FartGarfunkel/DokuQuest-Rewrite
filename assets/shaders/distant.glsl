@@ -23,7 +23,7 @@ flat out uint vFlags;
 flat out float vTile;
 void main() {
   vec3 local = vec3(aXZ.x * uTileScale, aY / 8.0 - uDrop, aXZ.y * uTileScale);
-  vec3 p = local + uTileOrigin;
+  vec3 p = uPlanetOn != 0 ? planetBend(uTileOrigin, local) : local + uTileOrigin;   // (a round planet: drawn round, common.glsl)
   gl_Position = uViewProj * vec4(p, 1.0);
   vCol = vec4(float((aRgb >> 11u) & 31u) / 31.0, float((aRgb >> 5u) & 63u) / 63.0, float(aRgb & 31u) / 31.0, float((aPk >> 7u) & 255u) / 255.0);
   vPos = p; vRel = p - uCamFrac; vLocal = local.xz; vFlags = (aPk & 15u) | (((aPk >> 4u) & 7u) << 8u); vY = aY / 8.0; vTile = float(aTile);
