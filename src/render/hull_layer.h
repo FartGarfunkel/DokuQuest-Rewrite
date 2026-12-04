@@ -16,7 +16,7 @@ public:
   ~ShipHullPicture();
   // the model at `model` in frame f: gear and ramps stowed (in orbit), the drive's idle burn `burn` (0..1: 0.45 once
   // mended, as the game), every corner lit as under the open sky; dt runs its flicker
-  void draw(const hull::Model& M, const FrameCtx& f, const mat4& model, float burn, double dt, float deploy = 0);   // deploy: 1 gear and ramp let down (landed)
+  void draw(const hull::Model& M, const FrameCtx& f, const mat4& model, float burn, double dt, float deploy = 0, vec4 haze = vec4(0));   // haze: the air over it (render/sky.h skyAirHaze); deploy: 1 gear and ramp let down (landed)
 private:
   struct Impl;
   std::unique_ptr<Impl> impl_;

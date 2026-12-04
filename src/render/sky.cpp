@@ -595,6 +595,14 @@ void setSkyFarRange(float b) { g_farRange = b; }
 float skyFarRange() { return g_farRange; }
 const SkyEnv& currentSkyEnv() { return g_env; }
 
+vec4 skyAirHaze(const Level& lv, int realm, const glm::dvec3& eye, double dist) {
+  if (realm != REALM_MAIN || const_cast<Level&>(lv).world(REALM_MAIN).sphere.chunks <= 0) return vec4(0);
+  const SkyEnv& E = g_env;
+  const float eyeAlt = (float)(eye.y - (dimBase(DIM_OVERWORLD) + SEA_LEVEL));
+  const float a = 0.8f * (1.f - glm::smoothstep(120.f, 450.f, eyeAlt)) * std::clamp((float)dist / 500.f, 0.f, 1.f) * std::clamp(E.day, 0.f, 1.f);
+  return vec4(glm::mix(E.horizon, E.zenith, 0.55f), a);
+}
+
 SkyEnv computeSkyEnv(Level& lv, int dim, int realm, glm::dvec3 camPos, bool blend) {
   g_cam = camPos;
   g_roundRadius = lv.world(REALM_MAIN).sphere.chunks > 0 ? lv.world(REALM_MAIN).sphere.radius : 0;

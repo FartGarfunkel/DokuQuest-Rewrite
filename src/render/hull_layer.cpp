@@ -340,6 +340,6 @@ void registerHullLayer() { registerRenderLayer([](GameSession& s) { return std::
 struct ShipHullPicture::Impl { HullLayer layer; explicit Impl(App* a) : layer(a) {} };
 ShipHullPicture::ShipHullPicture(App& a) : impl_(std::make_unique<Impl>(&a)) {}
 ShipHullPicture::~ShipHullPicture() = default;
-void ShipHullPicture::draw(const hull::Model& M, const FrameCtx& f, const mat4& model, float burn, double dt, float deploy) { impl_->layer.drawStandalone(M, f, model, burn, dt, deploy); }
+void ShipHullPicture::draw(const hull::Model& M, const FrameCtx& f, const mat4& model, float burn, double dt, float deploy, vec4 haze) { impl_->layer.haze = haze; impl_->layer.drawStandalone(M, f, model, burn, dt, deploy); impl_->layer.haze = vec4(0); }
 
 } // namespace dq

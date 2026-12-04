@@ -1,6 +1,7 @@
 // render/visitor_hull_layer.cpp — travellers' own ships in this world (sim/visitor_ships.h), drawn as the world's own ship
 // is (render/hull_layer.cpp: the same model, shader and pictures): aboard one, round its rooms; in the world it stands in or
 // flies over, at its pose there, its gear let down once it has landed. One picture per ship (each its own assembly).
+#include "render/sky.h"
 #include "render/hull_layer.h"
 #include "render/gl.h"
 #include <algorithm>
@@ -53,7 +54,8 @@ public:
       if (!pic) pic = std::make_unique<ShipHullPicture>(*app);
       const bool flying = pose.mode == FlyMode::Air;
       const float burn = flying ? std::clamp(0.5f + std::fabs(pose.speed) / 60.f, 0.5f, 1.f) : pose.mode == FlyMode::Landed ? 0.12f : 0.45f;
-      pic->draw(*M, f, place, burn, frameDt, std::clamp(pose.gear, 0.f, 1.f));
+      const vec4 haze = s.player->realm == realm ? vec4(0) : skyAirHaze(lv, f.cam.realm, f.cam.pos, glm::length(mid));   // (through the air, as everything in the sky)
+      pic->draw(*M, f, place, burn, frameDt, std::clamp(pose.gear, 0.f, 1.f), haze);
     }
   }
 private:

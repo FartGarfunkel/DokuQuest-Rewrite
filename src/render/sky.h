@@ -90,4 +90,7 @@ private:
 const SkyEnv& currentSkyEnv();   // the last computed sky (prefer skyOf(frame))
 inline const SkyEnv& skyOf(const FrameCtx& f) { return f.sky ? *f.sky : currentSkyEnv(); }
 
+// the air between the eye and something in a round world's sky (a ship, a traveller's ship, a station...): rgb the sky's
+// colour, a how much to lay over it (more the farther through the air, by day; none once the eye is out of the air)
+vec4 skyAirHaze(const class Level& lv, int realm, const glm::dvec3& eye, double dist);
 } // namespace dq
