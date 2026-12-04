@@ -155,6 +155,8 @@ void shapeLean(Build& B, const Lean& s) {
   shapeBiped(B);   // (the rest as any two-legged one's: its eyes, a hood, a skirt, a beard, a crown...)
 }
 void shapeEnderman(Build& B) { Lean s; s.waist = 0.56f; s.hand = 1.35f; s.foot = 2.2f; s.skull = 0.74f; shapeLean(B, s); }
+// the imported bosses' and spirits' bodies on the kit (tools/port/home_beasts.py): a person's build, lean
+void shapeHumanoid(Build& B) { Lean s; s.waist = 0.74f; s.hand = 1.12f; s.foot = 1.45f; s.skull = 0.84f; shapeLean(B, s); }
 
 } // namespace
 
@@ -173,6 +175,7 @@ void bipedSpecies(std::vector<Species>& out) {
     out.push_back(s);
   }
   out.push_back(sm::on("biped", "enderman", 1700, shapeEnderman));    // (lean, long-limbed: its crystal and end-stone looks too)
+  out.push_back(sm::on("biped", "humanoid", 2600, shapeHumanoid));    // (a kit body's plan only: the bosses on the kit)
 }
 
 } // namespace dq::lpc::mon
