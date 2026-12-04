@@ -76,9 +76,10 @@ void seat(Kit& K, bool captain) {
 
 // the helm's three monitors: the middle one big (the system map), the sides turned in (the status, the power)
 struct Mon { vec3 c; float yaw, lean; vec2 half; int kind; };
-const Mon MONS[3] = {{vec3(0, 0.5f, -0.24f), 0.f, 0.17f, vec2(0.27f, 0.18f), 3},
-                     {vec3(-0.36f, 0.4f, -0.16f), 0.5f, 0.12f, vec2(0.13f, 0.11f), 1},
-                     {vec3(0.36f, 0.4f, -0.16f), -0.5f, 0.12f, vec2(0.13f, 0.11f), 2}};
+// (the sides clear of the middle's bezel with a gap: at +-0.36 their turned-in edges ran into it, the screens overlapping)
+const Mon MONS[3] = {{vec3(0, 0.5f, -0.24f), 0.f, 0.17f, vec2(0.26f, 0.175f), 3},
+                     {vec3(-0.48f, 0.4f, -0.14f), 0.45f, 0.12f, vec2(0.13f, 0.11f), 1},
+                     {vec3(0.48f, 0.4f, -0.14f), -0.45f, 0.12f, vec2(0.13f, 0.11f), 2}};
 void monFrame(const Mon& m, vec3& F, vec3& R, vec3& U) {
   F = glm::normalize(vec3(std::sin(m.yaw), std::sin(m.lean), std::cos(m.yaw)));   // (its face's way)
   R = glm::normalize(glm::cross(Y, F)); U = glm::cross(F, R);
