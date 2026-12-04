@@ -618,6 +618,41 @@ void spaceToAir(const ShipFlightNums& N, ShipPose& s, double R, const GlobeMark&
   s.mode = FlyMode::Air; s.phase = FlyPhase::Entry; s.t = 0; s.realm = realm; s.gear = 0; s.landHold = 0;
 }
 
+// a round planet's frame at a flat place: east (+x cells), up, south (+z cells), square
+static dmat3 roundBasis(const CubeSphere& S, const dvec3& flat) {
+  const dmat3 J = S.frameAt(flat);
+  const dvec3 u = glm::normalize(S.spaceOf(flat));
+  dvec3 e = J[0] - u * glm::dot(J[0], u); e = glm::normalize(e);
+  const dvec3 so = glm::cross(e, u);   // (x x y = z as the world's axes)
+  return dmat3(e, u, so);
+}
+void airToSpaceRound(const ShipFlightNums& N, ShipPose& s, const CubeSphere& S) {
+  const dvec3 flat(s.p.x, (double)S.datumY, s.p.z);
+  const dmat3 B = roundBasis(S, flat);
+  const dmat3 L = airTurn(s.yaw, s.pitch, s.roll);
+  s.v = vec3(B * dvec3(s.v));
+  s.q = glm::normalize(glm::quat_cast(B * L));
+  s.p = glm::normalize(S.spaceOf(flat)) * (S.radius + (double)N.edge.exitAlt);   // (straight up over the spot it left)
+  s.mode = FlyMode::Space; s.phase = FlyPhase::Exit; s.t = 0;
+  s.speed = std::max(0.f, s.speed);
+  s.climb = 0; s.aimY = s.aimP = 0; s.realm = -1; s.landHold = 0; s.gear = 0;
+}
+void spaceToAirRound(const ShipFlightNums& N, ShipPose& s, const CubeSphere& S, int realm, int bandBase) {
+  const dvec3 flat = S.flatOf(glm::normalize(s.p) * S.radius);   // (the spot right under the ship)
+  const dmat3 B = roundBasis(S, flat), Bt = glm::transpose(B);
+  const dmat3 L = Bt * glm::mat3_cast(s.q);
+  const dvec3 f = L * dvec3(0, 0, -1);
+  const vec3 vl = vec3(Bt * dvec3(s.v));
+  s.yaw = (float)std::atan2(-f.x, -f.z);
+  s.pitch = std::clamp((float)std::asin(std::clamp(f.y, -1.0, 1.0)), rad(N.air.pitchMin), rad(N.air.pitchMax));
+  s.roll = 0;
+  s.p = dvec3(flat.x, (double)(bandBase + N.edge.entryY), flat.z);
+  s.v = vl;
+  s.speed = std::clamp(glm::dot(vl, vec3(f)), 0.f, N.air.boostTopHigh);
+  s.climb = 0; s.aimY = s.aimP = 0;
+  s.mode = FlyMode::Air; s.phase = FlyPhase::Entry; s.t = 0; s.realm = realm; s.gear = 0; s.landHold = 0;
+}
+
 void orbitToSpace(const ShipFlightNums& N, ShipPose& s, double R) {
   s.p = glm::normalize(dvec3(-0.104, 0.966, -0.19)) * (N.edge.park * std::max(1.0, R));   // (the old orbit view's place)
   s.q = dquat(1, 0, 0, 0); s.v = vec3(0); s.speed = 0; s.aimY = s.aimP = 0;

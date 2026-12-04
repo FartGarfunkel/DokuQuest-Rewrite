@@ -1,5 +1,6 @@
 // render/sky.cpp — see sky.h. Ports the computeEnv chain of the original (game.js base, then
 // weather.js, skies.js, seamless.js, theend.js and riftarc.js) and the sky pass (renderer.js + gl.js skyFS).
+#include <algorithm>
 #include "gen/space_bodies.h"
 #include "gen/asteroids.h"
 #include "gen/derelict_realm.h"
@@ -35,7 +36,8 @@ vec3 rgb(u32 hex) { return vec3(((hex >> 16) & 255) / 255.f, ((hex >> 8) & 255) 
 vec3 mixc(vec3 a, vec3 b, float t) { return a + (b - a) * t; }
 vec3 grey(vec3 c, float k) { float l = (c.x + c.y + c.z) / 3; return mixc(c, vec3(l), k); }
 
-glm::dvec3 g_cam(0);   // where the sky is seen from (computeSkyEnv / computeFrame set it)
+glm::dvec3 g_cam(0);
+double g_roundRadius = 0;   // (a round home world's radius: world/cube_sphere.h; 0 flat)   // where the sky is seen from (computeSkyEnv / computeFrame set it)
 // the classic Nether (gen/nether_lands.h): each land its own haze, and light enough to find your way across it
 // the classic Nether's fog ramp (textures/colormap/fog/nether.png) by temperature, and each land's mean temperature
 vec3 emberFogRamp(float t) {
@@ -94,7 +96,8 @@ void emberNetherEnv(Level& lv, SkyEnv& e, const Settings* st) {
 void addGroundGlobe(SkyEnv& e, const SystemSkyView& V) {
   if (V.here < 0 || !V.sys) return;
   const SysBody& me = V.sys->bodies[V.here];
-  const double r = std::max(100.0, me.radius * SPACE_BLOCKS_PER_UNIT);
+  double r = std::max(100.0, me.radius * SPACE_BLOCKS_PER_UNIT);
+  if (me.key == "home" && g_roundRadius > 0) r = g_roundRadius;   // (a round home world: its real size)
   const double alt = std::max(2.0, g_cam.y - (dimBase(DIM_OVERWORLD) + 64.0));
   SkyGlobe g; g.dir = vec3(0, -1, 0); g.light = e.sunDir; g.pole = V.herePole; g.spin = 0; g.lit = 1; g.look = &me.look; g.ground = true;
   g.angRadius = (float)std::asin(std::clamp(r / (r + alt), 0.0, 0.99995));
@@ -251,6 +254,13 @@ SkyEnv baseEnv(Level& lv, int dim, int realm, const Settings* st) {
     if (V.here >= 0) {
       const SysBody& me = V.sys->bodies[V.here];
       e.belowLook = &me.look; e.belowPole = V.herePole; e.belowSpin = (float)((me.look.seed % 628) / 100.0);
+    }
+    // a round home world (world/cube_sphere.h): the planet itself is drawn from its own land (render/round_globe_layer.cpp),
+    // not its painted picture
+    if (lv.world(REALM_MAIN).sphere.chunks > 0) {
+      const bool homeBelow = V.here >= 0 && V.sys->bodies[V.here].key == "home";
+      if (homeBelow) { e.belowLook = nullptr; e.globeDist = 0; e.globeDir = vec3(0); }
+      e.globes.erase(std::remove_if(e.globes.begin(), e.globes.end(), [](const SkyGlobe& g) { return g.look && g.look->key == "home"; }), e.globes.end());
     }
     if (realm == REALM_SHIP && sr.is_object() && sr.contains("travel") && !turned) tripSky(lv.info, e);
     return e;
@@ -529,6 +539,7 @@ const SkyEnv& currentSkyEnv() { return g_env; }
 
 SkyEnv computeSkyEnv(Level& lv, int dim, int realm, glm::dvec3 camPos, bool blend) {
   g_cam = camPos;
+  g_roundRadius = lv.world(REALM_MAIN).sphere.chunks > 0 ? lv.world(REALM_MAIN).sphere.radius : 0;
   SkyEnv e = landEnv(lv, landOf(dim), realm, g_settings);   // (the Underworld and the open sky: the Overworld's)
   e.galaxySeed = (i32)lv.info.seed;
   if (isUnderworld(dim) && realm == REALM_MAIN) {

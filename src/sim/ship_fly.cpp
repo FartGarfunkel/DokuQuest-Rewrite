@@ -43,7 +43,16 @@ std::string orbitKeyOf(Level& lv) { return shipRecOf(lv).value("orbit", std::str
 int bandBase() { return dimBase(DIM_OVERWORLD); }
 
 // a body's size in blocks (its radius in the system's units, at the flight's scale); a body the model doesn't know: 1,000
+int realmOfBody(const std::string& key);
+// a round planet's layout when the body's realm is one (world/cube_sphere.h), else null
+const CubeSphere* roundOf(Level& lv, int realm) {
+  if (realm < 0 || realm == REALM_SHIP) return nullptr;
+  const World* w = lv.worldIfOpen(realm);
+  if (!w && realm == REALM_MAIN) w = &lv.world(REALM_MAIN);
+  return w && w->sphere.chunks > 0 ? &w->sphere : nullptr;
+}
 double bodyRadiusBlocks(Level& lv, const std::string& key) {
+  if (const CubeSphere* S = roundOf(lv, realmOfBody(key))) return S->radius;   // (a round planet: its real size)
   dvec3 c; dmat3 M; double r = 0;
   if (placeSkyFrame(lv.info, key, c, M, r)) return std::max(50.0, r * shipFlightNums().blocksPerUnit);
   return 30769;
@@ -201,6 +210,7 @@ struct ShipFly : LevelSystem {
     for (size_t i = 0; i < S->bodies.size() && i < P.size(); i++) {
       const SysBody& b = S->bodies[i];
       SpaceBody sb; sb.key = b.key; sb.c = M * (P[i] - c0) * bpu; sb.r = b.radius * bpu;
+      if (const CubeSphere* RS = roundOf(lv, realmOfBody(b.key))) sb.r = RS->radius;   // (a round planet: its real size)
       sb.landable = realmOfBody(b.key) >= 0 || b.key == "home";
       out.push_back(sb);
     }
@@ -487,7 +497,8 @@ struct ShipFly : LevelSystem {
   void leave() {
     const int realm = pose.realm;
     GlobeMark& m = marks[realm];
-    airToSpace(shipFlightNums(), pose, bodyRadiusBlocks(lv, pose.body), m);
+    if (const CubeSphere* S = roundOf(lv, realm)) airToSpaceRound(shipFlightNums(), pose, *S);   // (a round planet: exact)
+    else airToSpace(shipFlightNums(), pose, bodyRadiusBlocks(lv, pose.body), m);
     poseTurned(pose, landToFlight(lv.info, pose.body));   // (over the land as it turns now -> the system's still frame)
     pulseLatch = true;
     say("Out of the air: in space over " + shipOrbitName(lv), "rare");
@@ -657,7 +668,8 @@ struct ShipFly : LevelSystem {
     if (realm < 0 || realm == REALM_SHIP) { pose.entryBody.clear(); return; }
     lv.world(realm);
     poseTurned(pose, glm::transpose(landToFlight(lv.info, key)));   // (the system's still frame -> over the land as it turns now)
-    spaceToAir(shipFlightNums(), pose, bodyRadiusBlocks(lv, key), marks[realm], realm, bandBase());
+    if (const CubeSphere* S = roundOf(lv, realm)) spaceToAirRound(shipFlightNums(), pose, *S, realm, bandBase());
+    else spaceToAir(shipFlightNums(), pose, bodyRadiusBlocks(lv, key), marks[realm], realm, bandBase());
     pose.body = key; pose.entryBody.clear();
     say("Into " + shipOrbitName(lv) + "'s air", "rare");
     sound("ship_hull_creak", 40, 0.9f);
@@ -679,7 +691,8 @@ bool shipLandBelow(Level& lv, int& realm, glm::dvec3& at, const ShipPose* pose) 
   const double R = bodyRadiusBlocks(lv, s.body), alt = glm::length(s.p) - R;
   if (alt < 0 || alt > 3000) return false;
   poseTurned(s, glm::transpose(landToFlight(lv.info, s.body)));
-  spaceToAir(shipFlightNums(), s, R, f->marks[realm], realm, bandBase());
+  if (const CubeSphere* S = roundOf(lv, realm)) spaceToAirRound(shipFlightNums(), s, *S, realm, bandBase());
+  else spaceToAir(shipFlightNums(), s, R, f->marks[realm], realm, bandBase());
   at = s.p;
   return true;
 }
@@ -1006,6 +1019,16 @@ double shipDistanceTo(Level& lv, const std::string& key) {
 }
 
 const CombatState& shipCombatOf(Level& lv) { static const CombatState none; ShipFly* f = flyOf(lv); return f ? f->combat : none; }
+bool shipRoundPlanetFrame(Level& lv, double now, dmat3& T, dvec3& off, const CubeSphere*& S) {
+  const ShipPose pose = shipPoseDrawn(lv, now);
+  if (pose.mode != FlyMode::Space || pose.body.empty()) return false;
+  S = roundOf(lv, realmOfBody(pose.body));
+  if (!S) return false;
+  const dmat3 LF = landToFlight(lv.info, pose.body);
+  off = shipFrameToRealm(lv, dvec3(0), pose);
+  T = shipFrameTurn(pose) * LF;
+  return true;
+}
 dmat3 shipFrameTurn(const ShipPose& s) { return s.mode == FlyMode::Space ? glm::transpose(dmat3(glm::mat3_cast(s.q))) : dmat3(1); }
 dvec3 shipFrameToRealm(Level& lv, dvec3 frameP, const ShipPose& s) { return shipFootprint(lv).anchor + shipFrameTurn(s) * (frameP - s.p); }
 bool shipCombatOwnsRaid(Level& lv) {

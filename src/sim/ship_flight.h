@@ -12,6 +12,7 @@
 // world, outer = R(yaw, pitch, roll) * (ship - anchor) + p.
 // This file is the model alone (no world: the ground comes through a probe), stepped by sim/ship_fly.cpp and the tests.
 #pragma once
+#include "world/cube_sphere.h"
 #include "common/common.h"
 #include "common/fs.h"
 #include <glm/gtc/quaternion.hpp>
@@ -195,6 +196,10 @@ void globeBasis(double lam, double phi, glm::dvec3& east, glm::dvec3& up, glm::d
 void airToSpace(const ShipFlightNums& N, ShipPose& s, double radiusBlocks, GlobeMark& mark);
 // into the air from space: the ship put at entryY over the land under it (the mark keeps the land where it was)
 void spaceToAir(const ShipFlightNums& N, ShipPose& s, double radiusBlocks, const GlobeMark& mark, int realm, int bandBase);
+// the same for a round planet (world/cube_sphere.h): the land frame is the planet's own space (its centre at 0), so the
+// handover is exact: out of the air over the very spot below, into the air over the very spot under the ship
+void airToSpaceRound(const ShipFlightNums& N, ShipPose& s, const CubeSphere& S);
+void spaceToAirRound(const ShipFlightNums& N, ShipPose& s, const CubeSphere& S, int realm, int bandBase);
 // parked in orbit: its place over the body (the old orbit view's), level in the land frame
 void orbitToSpace(const ShipFlightNums& N, ShipPose& s, double radiusBlocks);
 
