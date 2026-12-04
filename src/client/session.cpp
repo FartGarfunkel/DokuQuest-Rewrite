@@ -177,6 +177,9 @@ void GameSession::update(double dt) {
   checkJoin();                                      // Start on a free controller joins split screen
   // a new spawn inside the ground (the start point is chosen from the terrain's plan, before the cliffs, trees and buildings are
   // in): once its chunk is here, up to the first place with two free blocks over something solid
+  // (only the land spawn: a newcomer moved aboard the ship, lying on its teleporter pad, stands on the pad's plate, not
+  // in the ground; lifted, they woke on the cabin roof outside the hull, weightless and freezing, sim/ship.cpp)
+  if (freshSpawnT >= 0 && player && (player->realm != REALM_MAIN || player->sleeping)) freshSpawnT = -1;
   if (freshSpawnT >= 0 && player) {
     freshSpawnT += dt;
     World& w = world();

@@ -46,7 +46,8 @@ void multitoolCycleMode(Level& lv, Player& p) {
   if (m.charge < 0) m.charge = statsOf(h).chargeMax;
   setMultitoolSpec(h, m);
   const MtMode& M = multitoolModes()[(size_t)m.mode];
-  say(lv, p, M.name + ": " + M.does);
+  (void)M;   // (what each mode does is in How to Play: the owner, 2026-12-03, "all this pop ups ... can be in the how to play
+  // guide"; the one in use shows over the charge bar)
   sfx(lv, "mt_mode", eyeOf(p), 0.6f, 1.f);
 }
 

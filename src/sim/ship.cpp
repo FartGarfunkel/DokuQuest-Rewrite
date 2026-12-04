@@ -791,6 +791,18 @@ struct ShipSystem : LevelSystem {
     if (!lv.info.data.value("ship", json::object()).value("kitV2", false) && shipLoaded(lv)) upgradeKit(lv);
     if (!lv.info.data.value("ship", json::object()).value("fitV1", false) && shipLoaded(lv)) upgradeFit(lv);
     if (!lv.info.data.value("ship", json::object()).value("navV1", false) && shipLoaded(lv)) upgradeNav(lv);
+    if (!lv.info.data.value("ship", json::object()).value("spawnV1", false)) {
+      // a world whose spawn the start's "out of the ground" lift moved onto the cabin roof (the newcomer lying on the pad
+      // read as buried: client/session.cpp): its land spawn chosen again, the same one the seed gave it
+      shipRec(lv)["spawnV1"] = true;
+      const ShipLayout& Ly = layout(lv);
+      const vec3 sp = lv.info.spawn;
+      if (Ly.pad.y > -100 && sp.x == Ly.pad.x + 0.5f && sp.z == Ly.pad.z + 0.5f && sp.y > (float)(dimBase(DIM_OVERWORLD) + Ly.pad.y)) {
+        lv.info.spawn.y = -1;
+        chooseWorldSpawn(lv);
+        DQ_LOG("ship: the world spawn off the cabin roof, back to the land (%.1f %.1f %.1f)", lv.info.spawn.x, lv.info.spawn.y, lv.info.spawn.z);
+      }
+    }
     for (auto& e : lv.entities()) {
       if (!e || e->removed || !e->isPlayer()) continue;
       Player& p = *static_cast<Player*>(e.get());
