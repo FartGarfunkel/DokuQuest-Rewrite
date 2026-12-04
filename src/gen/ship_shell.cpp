@@ -3,6 +3,7 @@
 #include "gen/canopy_bay.h"
 #include "gen/module_shape.h"
 #include "gen/ship_realm.h"
+#include "gen/ship_volume.h"
 #include <cmath>
 
 namespace dq {
@@ -13,6 +14,7 @@ std::string gets(const json& j, const char* k, const std::string& d) { return j.
 
 struct Out {
   std::vector<ShellCell>& v;
+  ShipVolume* vol = nullptr; ivec3 off{0};   // (the rooms gathered, and where this module's frame stands: a side room's offset)
   void set(int x, int y, int z, const std::string& key, u8 meta = 0, bool doorway = false) { ShellCell c; c.p = ivec3(x, y, z); c.key = key; c.meta = meta; c.doorway = doorway; v.push_back(c); }
   void air(int x, int y, int z) { ShellCell c; c.p = ivec3(x, y, z); c.air = true; v.push_back(c); }
 };
@@ -32,10 +34,12 @@ void ops(Out& o, const json& T, int z0, int hw, int roof, const json& params) {
         }
       }
       o.set(0, D, bz, "sk_canopy_bay", 0);
+      if (o.vol) o.vol->addBay(bz);
     } else if (k == "shape") {   // a module drawn as a mesh inside and out (gen/module_shape.h): under it the deck, the room's
       // air, the invisible light-tight cells round it and the cells under its glass, laid from its measured shape
       mshape::Shape S;
       if (params.contains("shape") && mshape::shapeFrom(params["shape"], (float)z0, S)) {
+        if (o.vol) o.vol->addRoom(S, o.off);
         const mshape::Cells C = mshape::cellsOf(S);
         const bool curtain = op.value("curtainDoor", false);   // (the stern airlock's: its doorway the way aboard, its air kept in)
         for (const ivec3& c : C.air) {
@@ -81,9 +85,9 @@ void ops(Out& o, const json& T, int z0, int hw, int roof, const json& params) {
 
 } // namespace
 
-std::vector<ShellCell> shipShell(const ShipAssembly& a) {
+std::vector<ShellCell> shipShell(const ShipAssembly& a, ShipVolume* vol) {
   std::vector<ShellCell> v;
-  Out o{v};
+  Out o{v, vol};
   const int D = SHIP_DECK_Y;
   // the shells first, nose to tail
   for (size_t i = 0; i < a.spine.size(); i++) {
@@ -115,7 +119,7 @@ std::vector<ShellCell> shipShell(const ShipAssembly& a) {
   for (const PlacedModule& m : a.mounts) {
     ShipBranch br;
     if (!shipBranchOf(a, m, br) || !m.def->interior.is_object()) continue;
-    std::vector<ShellCell> mine; Out mo{mine};
+    std::vector<ShellCell> mine; Out mo{mine, vol, ivec3(br.dx, br.dy, 0)};
     json bp = m.params;   // (standing alone off its host, its ends closed: no neighbour's bulkhead meets them)
     if (bp.contains("shape") && bp["shape"].is_object()) { bp["shape"]["open"] = json::array({false, false}); bp["shape"]["sealBack"] = true; }
     ops(mo, m.def->interior, br.z, m.def->halfWidth, m.def->roof, bp);

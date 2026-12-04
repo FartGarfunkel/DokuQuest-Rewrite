@@ -16,6 +16,7 @@
 #include "common/noise.h"
 #include <functional>
 #include <tuple>
+#include <set>
 
 namespace dq {
 
@@ -392,6 +393,26 @@ void scout(Design& d, bool c9 = false, bool corvette = false) {
   K.faults();
   // every fitting on a wall or hung from the ceiling set onto the modules' real surfaces
   if (haveA) K.flushFittings(A);
+  // the sky kept out where a fitting stands in one of the hull's invisible cells (a lamp hung in the ceiling's row, a terminal
+  // in a wall's): those cells are light-tight, a fitting isn't, and past it the cell outside the room was left open (the
+  // corvette's cabin has nothing over its ceiling's row), so the sky shone straight down through the cabin's lamps into the
+  // room. The open cell over each such fitting, outside the rooms, is closed with a hull cell (invisible, under the hull
+  // drawn; the sky comes from above, so sideways it's no more than a glass pane's)
+  if (haveA) {
+    std::set<std::tuple<int, int, int>> room, walls;
+    for (const ShellCell& c : shipShell(A)) {
+      const auto k = std::make_tuple(c.p.x, c.p.y, c.p.z);
+      if (c.air || c.doorway) { room.insert(k); walls.erase(k); } else { walls.insert(k); room.erase(k); }
+    }
+    const BlockId hull = K.B("sk_hull_cell");
+    std::vector<ivec3> close;
+    for (const auto& [x, y, z] : walls) {
+      const BlockId b = K.at(x, y, z);
+      if (!b || reg().block(b).opaque || reg().block(b).key == "sk_glass_cell" || reg().block(b).key == "sk_canopy") continue;
+      if (K.at(x, y + 1, z) == AIR && !room.count(std::make_tuple(x, y + 1, z))) close.push_back(ivec3(x, y + 1, z));
+    }
+    for (const ivec3& n : close) K.set(n.x, n.y, n.z, hull, 0);
+  }
   K.finish();
 }
 

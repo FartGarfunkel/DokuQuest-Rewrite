@@ -53,13 +53,13 @@ void octantBoxes(u8 m, std::vector<ShapeBox>& out) {
     out.push_back(ShapeBox(x, y, z, x + 8, y + 8, z + 8));
   }
 }
-bool shellCellBoxes(BlockId, u8 meta, ivec3, int purpose, std::vector<ShapeBox>& out) {
+bool shellCellBoxes(BlockId, u8 meta, ivec3, int purpose, std::vector<ShapeBox>& out, const World*) {
   if (purpose == ShapePurpose::Draw) return false;
   octantBoxes(meta, out);
   return true;
 }
 std::vector<std::string> g_shellOf;   // block id -> its shell ("dome", "hull", ...)
-bool shellBlockBoxes(BlockId id, u8 meta, ivec3, int purpose, std::vector<ShapeBox>& out) {
+bool shellBlockBoxes(BlockId id, u8 meta, ivec3, int purpose, std::vector<ShapeBox>& out, const World*) {
   if (purpose == ShapePurpose::Draw) return false;
   if (purpose == ShapePurpose::Select) { out.push_back(ShapeBox(0, 0, 0, 16, 16, 16)); return true; }
   octantBoxes(farShellOctants(id < g_shellOf.size() ? g_shellOf[id] : std::string(), meta & 15, -0.5f, 0.f, -0.5f), out);

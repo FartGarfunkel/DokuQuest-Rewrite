@@ -243,7 +243,7 @@ std::mutex g_drawnMx;
 std::unordered_map<std::string, std::vector<std::pair<vec3, vec3>>> g_drawn;   // (setFallenDrawnBoxes)
 std::string drawnKey(const std::string& kind, int dim, int pose, int jitter) { return kind + "#" + std::to_string(dim) + "#" + std::to_string(pose) + "#" + std::to_string(jitter); }
 
-bool remainsBoxes(BlockId id, u8 meta, ivec3 at, int purpose, std::vector<ShapeBox>& out) {
+bool remainsBoxes(BlockId id, u8 meta, ivec3 at, int purpose, std::vector<ShapeBox>& out, const World*) {
   const std::string kind = reg().block(id).str("remains");
   const FallenKind* K = fallenKind(kind);
   if (!K) return false;

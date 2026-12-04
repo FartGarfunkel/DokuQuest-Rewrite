@@ -37,9 +37,11 @@
 namespace dq {
 
 struct ShellCell { ivec3 p{0}; std::string key; u8 meta = 0; bool air = false, doorway = false; };
+struct ShipVolume;   // (gen/ship_volume.h)
 
-// the cells an assembly's modules lay (band-local, the deck at SHIP_DECK_Y), in order: later over earlier
-std::vector<ShellCell> shipShell(const ShipAssembly& a);
+// the cells an assembly's modules lay (band-local, the deck at SHIP_DECK_Y), in order: later over earlier. vol: the rooms
+// they're laid round, gathered as the hull draws them (each measured module's and side room's at its place, a canopy bay's)
+std::vector<ShellCell> shipShell(const ShipAssembly& a, ShipVolume* vol = nullptr);
 
 // ---- the rooms' real surfaces (the owner, 2026-12-02: fittings floated off the walls). A measured module's room is its
 // inner loft at 7/6 blocks a metre, so its walls, chamfers and ceiling stand off the cells' faces; a fitting set against

@@ -44,6 +44,10 @@
 #include "sim/ship.h"
 #include "sim/ship_hold.h"
 #include "sim/suit.h"
+#include "sim/ship_collide.h"
+#include <deque>
+#include <set>
+#include <tuple>
 #include "sim/air_lines.h"
 #include "sim/physics.h"
 #include "gen/ship_realm.h"
@@ -222,6 +226,33 @@ static json resolveFind(App& a, const json& st0) {
   if (!frac) { st["x"] = at.x + (int)std::lround(off[0].get<float>()); st["y"] = at.y + (int)std::lround(off[1].get<float>()); st["z"] = at.z + (int)std::lround(off[2].get<float>()); }   // (a cell that far from it: a fitting set down beside another)
   for (const char* k : {"propOpen", "blockEntity", "container"}) if (st.value(k, json()) == "found") st[k] = json::array({at.x, at.y, at.z});   // (an expect on what was found)
   return st;
+}
+
+// (ship collision's checks, sim/ship_collide.h) is (x, y, z) one of a ship's invisible hull cells: the world's, or the drawn
+// hull's where the world has something else
+static bool shipHullCellAt(const World& w, const ShipHull* H, int x, int y, int z) {
+  const std::string& k = reg().block(w.getBlock(x, y, z)).key;
+  return k == "sk_hull_cell" || k == "sk_glass_cell" || (H && H->solid.count(ShipHull::key(x, y, z)));
+}
+// the signed gap from a body's face toward d (across: x, z) to the hull as drawn (gen/ship_volume.h insideDrawn), the least
+// over the face from "from" over the feet: + short of it, - into it; 99 none
+static float shipHullGapAhead(const World& w, const ShipHull& H, vec3 pos, float hw, float h, vec2 d, float* atY = nullptr, float from = 0.06f) {
+  const vec2 side(-d.y, d.x);
+  float best = 99.f;
+  for (int k = 0; k <= 20; k++) for (float sd : {-0.995f, -0.5f, 0.f, 0.5f, 0.995f}) {
+    // (from "from" over the feet, where a wall leaning out from the floor meets them; to the top, where a sloping ceiling
+    // meets the top's corner)
+    const float hy = from + (h - from - 0.005f) * (float)k / 20.f;
+    const vec2 o = vec2(pos.x, pos.z) + d * hw + side * (sd * hw);
+    for (float t = -0.25f; t <= 4.f; t += 0.01f) {
+      const vec3 wp(o.x + d.x * t, pos.y + hy, o.y + d.y * t);
+      if (shipHullCellAt(w, &H, ifloor(wp.x), ifloor(wp.y), ifloor(wp.z)) && !H.vol.insideDrawn(H.hullOf(wp))) {
+        if (t < best) { best = t; if (atY) *atY = hy; }
+        break;
+      }
+    }
+  }
+  return best;
 }
 
 void runStep(App& a, const json& st1) {
@@ -549,8 +580,10 @@ void runStep(App& a, const json& st1) {
     double sb = 0, ss = 0; int n = 0, bmin = 15, bmax = 0;
     for (int x = std::min(a0.x, a1.x); x <= std::max(a0.x, a1.x); x++) for (int y = std::min(a0.y, a1.y); y <= std::max(a0.y, a1.y); y++) for (int z = std::min(a0.z, a1.z); z <= std::max(a0.z, a1.z); z++) {
       if (w.getBlock(x, y, z) != AIR) continue;
+      if (st.value("rooms", false) && (!w.shipHull || !w.shipHull->rooms.count(ShipHull::key(x, y, z)))) continue;   // (rooms: the ship's room cells alone)
       const u8 l = w.getLight(x, y, z); const int b = l & 15, k = l >> 4;
       sb += b; ss += k; n++; bmin = std::min(bmin, b); bmax = std::max(bmax, b);
+      if (st.contains("listSky") && k >= st.value("listSky", 15)) DQ_LOG("test light %s: sky %d at %d %d %d", st.value("tag", std::string()).c_str(), k, x, y, z);   // (listSky: n, each air cell with that much sky light or more)
     }
     DQ_LOG("test light %s: %d air cells, block light mean %.2f (least %d, most %d), sky light mean %.2f", st.value("tag", std::string()).c_str(), n, n ? sb / n : 0.0, bmin, bmax, n ? ss / n : 0.0);
   } else if (op == "growTree" && s) {   // growTree{species, x, y, z, size, seed}: a tree of that kind grown whole there (its foot at x y z)
@@ -1052,6 +1085,29 @@ void runStep(App& a, const json& st1) {
       char buf[160]; std::snprintf(buf, sizeof buf, "player near %s (off by %.2f, at %.2f %.2f %.2f)", st["pos"].dump().c_str(), d, p->pos.x, p->pos.y, p->pos.z);
       result(d <= r, buf);
     }
+    if (st.contains("near") && p) {   // near: [x, y, z] a world point (floats, not a cell), within "within" across and up
+      const vec3 c(st["near"][0].get<float>(), st["near"][1].get<float>(), st["near"][2].get<float>());
+      const float d = glm::distance(vec2(p->pos.x, p->pos.z), vec2(c.x, c.z)) + std::fabs(p->pos.y - c.y), r = st.value("within", 0.2f);
+      result(d <= r, strFormat("player near %.2f %.2f %.2f (off by %.2f, at %.2f %.2f %.2f)", c.x, c.y, c.z, d, p->pos.x, p->pos.y, p->pos.z));
+    }
+    // "hullGap": max — from the player's body to the ship's hull as drawn (gen/ship_volume.h insideDrawn: the rooms' walls,
+    // glass, ceilings), straight ahead (or along "dir" [dx, dz]), the least over its height and width; logs it
+    if (st.contains("hullGap") && p && s) {
+      const World& w = s->level->world(p->realm);
+      const std::shared_ptr<ShipHull> H = w.shipHull;
+      if (!H) result(false, "hullGap: no ship hull in this realm");
+      else {
+        vec2 d = st.contains("dir") ? vec2(st["dir"][0].get<float>(), st["dir"][1].get<float>()) : vec2(-std::sin(p->yaw), -std::cos(p->yaw));
+        d = glm::normalize(d);
+        float bestY = 0;
+        const float best = shipHullGapAhead(w, *H, p->pos, p->w, p->h, d, &bestY);
+        const float want = st.value("hullGap", 0.1f);
+        // (and the eye in the open: not inside a light-tight cell, where the view and the hand would go dark)
+        const ivec3 e(ifloor(p->pos.x), ifloor(p->pos.y + p->eye), ifloor(p->pos.z));
+        const BlockDef& eb = reg().block(w.getBlock(e.x, e.y, e.z));
+        result(best <= want && !eb.opaque, strFormat("hull %.2f ahead of the body (at %.2f up; want <= %.2f), the eye in %s, at %.2f %.2f %.2f", best, bestY, want, eb.key.c_str(), p->pos.x, p->pos.y, p->pos.z));
+      }
+    }
     if (st.contains("minY") && p) {
       float want = st.value("minY", 0.f) + (st.value("rel", false) ? (float)R.anchor.y : 0.f);
       char buf[120]; std::snprintf(buf, sizeof buf, "player at least at y %.1f (got %.2f)", want, p->pos.y);
@@ -1380,6 +1436,167 @@ void runStep(App& a, const json& st1) {
         if (++n % 12 == 0) { DQ_LOG("list:%s", out.c_str()); out.clear(); }
       }
     if (st.value("count", false)) DQ_LOG("count %s: %d", st.value("tag", std::string()).c_str(), n); else DQ_LOG("list:%s", out.c_str());
+  } else if (op == "hullSpans" && s && p) {   // the ship's drawn rooms at points [[x, z]...] (world): their open spans, sections
+    const std::shared_ptr<ShipHull> H = s->level->world(p->realm).shipHull;
+    if (H && st.contains("at")) for (const auto& q : st["at"]) {
+      const vec3 h = H->hullOf(vec3(q[0].get<float>(), 0.f, q[1].get<float>()));
+      DQ_LOG("test: hull at %.2f %.2f (hull x %.2f): %s", q[0].get<float>(), q[1].get<float>(), h.x, H->vol.describe(h.x, h.z).c_str());
+    }
+  } else if (op == "boxes" && s && p) {   // boxes{from, to}: the collision boxes a body meets in that box (world), each with its cell's block
+    const World& w = s->level->world(p->realm);
+    // (or "around": r, the player's body grown by r each way)
+    const float r = st.value("around", -1.f);
+    const vec3 a0 = r >= 0 ? p->pos - vec3(p->w + r, r, p->w + r) : vec3(st["from"][0].get<float>(), st["from"][1].get<float>(), st["from"][2].get<float>());
+    const vec3 a1 = r >= 0 ? p->pos + vec3(p->w + r, p->h + r, p->w + r) : vec3(st["to"][0].get<float>(), st["to"][1].get<float>(), st["to"][2].get<float>());
+    DQ_LOG("test: boxes round %.3f %.3f %.3f (hang %d climb %d ground %d fly %d vel %.2f %.2f %.2f g %.2f)", p->pos.x, p->pos.y, p->pos.z, (int)(bool)p->hang, (int)(bool)p->climb, (int)p->onGround, (int)p->flying, p->vel.x, p->vel.y, p->vel.z, placeGravity(*s->level, *p));
+    std::vector<DBox> bs;
+    gatherBoxes(w, a0.x, a0.y, a0.z, a1.x, a1.y, a1.z, bs);
+    for (const DBox& b : bs) {
+      const BlockId id = w.getBlock(ifloor((float)(b.x0 + b.x1) * 0.5f), ifloor((float)(b.y0 + b.y1) * 0.5f), ifloor((float)(b.z0 + b.z1) * 0.5f));
+      DQ_LOG("test: box %.3f %.3f %.3f .. %.3f %.3f %.3f (%s)", b.x0, b.y0, b.z0, b.x1, b.y1, b.z1, reg().block(id).key.c_str());
+    }
+  } else if (op == "aboardFlood" && s && p) {   // every spot a body can get to aboard from where you stand (walking: a step
+    // up of 0.6, a jump up of 1.2, a drop of up to 8, down a holo-tube to the deck under it; on a grid "step" across; a drop to
+    // nothing is a way out of the ship), and at each pressed against what's round it
+    // (slid a step each way): the ship's gravity, air and warmth there (sim/suit.h). Where it's pressed against one of the
+    // hull's invisible cells, how far the body stops from the hull as drawn (gen/ship_volume.h insideDrawn: + short of it,
+    // - into it). Passes when every spot is aboard and every gap is within "gap" (0.15) and no deeper in than "into" (0.15)
+    const World& w = s->level->world(p->realm);
+    const std::shared_ptr<ShipHull> H = w.shipHull;
+    const float stp = st.value("step", 0.25f), hw = p->w - 0.001f, h = p->h - 0.002f, q = 1.f / 64.f;
+    const float wantGap = st.value("gap", 0.15f), wantInto = st.value("into", 0.15f);
+    const vec3 keep = p->pos;
+    auto fits = [&](float x, float y, float z) { return !collides(w, x - hw, y + 0.001, z - hw, x + hw, y + h, z + hw); };
+    auto grounded = [&](float x, float y, float z) { return collides(w, x - hw, y - 0.03, z - hw, x + hw, y - 0.0005, z + hw); };
+    // (from a top, the first fit going down no lower than fitMin, then down onto the floor under it, no lower than dropMin;
+    //  -inf: no floor that far down, a way to fall out of the ship)
+    auto settle = [&](float x, float top, float fitMin, float dropMin, float z) {
+      float y = top;
+      while (!fits(x, y, z)) { y -= q; if (y < fitMin - 1e-4f) return NAN; }
+      for (; y >= dropMin - 1e-4f; y -= q) { if (!fits(x, y, z)) return NAN; if (grounded(x, y, z)) return y; }
+      return -INFINITY;
+    };
+    // (how far short of the drawn hull: from the feet, where a wall leaning out from the floor meets them; how far into it:
+    //  from a fifth up, over a floor drawn rising a little over the deck, where the cells' floor is the deck's flat top)
+    auto gapAt = [&](vec3 pos, vec2 d) { return shipHullGapAhead(w, *H, pos, hw, h, d); };
+    auto intoAt = [&](vec3 pos, vec2 d) { return shipHullGapAhead(w, *H, pos, hw, h, d, nullptr, 0.2f); };
+    auto key = [&](float x, float y, float z) { return std::make_tuple((int)std::lround(x / stp), (int)std::lround(y / q), (int)std::lround(z / stp)); };
+    std::set<std::tuple<int, int, int>> seen;
+    std::deque<vec3> todo;
+    const float y0 = settle(keep.x, keep.y + 0.5f, keep.y, keep.y - 2.f, keep.z);
+    if (!std::isnan(y0)) { todo.push_back(vec3(keep.x, y0, keep.z)); seen.insert(key(keep.x, y0, keep.z)); }
+    vec3 lo(1e9f), hi(-1e9f), rgAt(0); float raisedGap = -99; int holes = 0, ledges = 0; std::string holeAt;
+    int spots = 0, bad = 0, pressed = 0, hullPressed = 0, gapBad = 0; float worstGap = -99, worstInto = 99; vec3 wgAt(0), wiAt(0);
+    std::string first, gapFirst;
+    auto check = [&](vec3 at, const char* how) {
+      p->pos = at;
+      const float g = placeGravity(*s->level, *p);
+      const PlaceAir air = placeAir(*s->level, *p);
+      const PlaceClimate cl = placeClimate(*s->level, *p);
+      if (g < 0.99f || air != PlaceAir::Breathable || !cl.harmless)
+        if (++bad <= 10) first += strFormat(" [%s %.2f %.2f %.2f: g %g, air %s, %.0fC]", how, at.x, at.y, at.z, g, placeAirName(air), cl.temp);
+    };
+    // (a box is the hull's: in one of its cells, or its cut where the world has nothing solid; a solid fitting in a wall's
+    //  cell could be either, so it's the fitting's)
+    auto hullBox = [&](const DBox& b) {
+      const int cx = ifloor((float)(b.x0 + b.x1) * 0.5f), cy = ifloor((float)(b.y0 + b.y1) * 0.5f), cz = ifloor((float)(b.z0 + b.z1) * 0.5f);
+      const BlockId bb = w.getBlock(cx, cy, cz);
+      const std::string& bk = reg().block(bb).key;
+      return bk == "sk_hull_cell" || bk == "sk_glass_cell" || (H && H->solid.count(ShipHull::key(cx, cy, cz)) && !reg().tSolid[bb]);
+    };
+    // (stood on the hull's own floor, not up on a fitting)
+    auto onHullFloor = [&](vec3 at) {
+      static std::vector<DBox> under;
+      gatherBoxes(w, at.x - hw, at.y - 0.04, at.z - hw, at.x + hw, at.y, at.z + hw, under);
+      bool any = false;
+      for (const DBox& b : under) {
+        if (b.y1 < at.y - 0.04 || b.y1 > at.y + 0.001 || b.x1 <= at.x - hw || b.x0 >= at.x + hw || b.z1 <= at.z - hw || b.z0 >= at.z + hw) continue;
+        if (!hullBox(b)) return false;
+        any = true;
+      }
+      return any;
+    };
+    // (sim/player.cpp's: a ledge within 1 to 2.7 over the feet, room on it, and room over the body to hang from it)
+    auto tryLedge = [&](vec3 c, vec2 d) {
+      const int bx = ifloor(c.x + d.x * (hw + 0.2f)), bz = ifloor(c.z + d.y * (hw + 0.2f));
+      for (int cy = ifloor(c.y); cy <= ifloor(c.y + 2.7f); cy++) {
+        float S;
+        if (!ledgeSurface(w, bx, cy, bz, S) || S - c.y < 1.0f || S - c.y > 2.7f || !ledgeRoom(w, bx, bz, S, hw)) continue;
+        if (collides(w, c.x - hw, std::min(c.y, S - 1.75f) + 0.001, c.z - hw, c.x + hw, S + h, c.z + hw)) continue;
+        const vec3 to(d.x != 0 ? bx + 0.5f - d.x * 0.15f : c.x, S, d.y != 0 ? bz + 0.5f - d.y * 0.15f : c.z);
+        if (seen.insert(key(to.x, to.y, to.z)).second) { todo.push_back(to); ledges++; }
+        return;
+      }
+    };
+    const vec2 dirs[4] = {vec2(1, 0), vec2(-1, 0), vec2(0, 1), vec2(0, -1)};
+    while (!todo.empty() && spots < 400000) {
+      const vec3 c = todo.front(); todo.pop_front();
+      spots++; lo = glm::min(lo, c); hi = glm::max(hi, c);
+      check(c, "at");
+      // (an air curtain's doorway is the way out: stood in it you're aboard, past it out in the open, so no further)
+      static const BlockId curtain = reg().blockId("sk_air_curtain");
+      const bool atDoor = curtain && w.getBlock(ifloor(c.x), ifloor(c.y + 0.1f), ifloor(c.z)) == curtain;
+      for (const vec2& d : dirs) {
+        // pressed against what's that way: slid up to a step's length (up a step as you'd walk: a floor rising in steps isn't
+        // a wall), checked where it stops
+        vec3 at = c; moveBox(w, at, hw, h, vec3(d.x, 0, d.y) * stp, 0.6f);
+        const float moved = glm::length(vec2(at.x - c.x, at.z - c.z));
+        vec3 pressedAt(-1e9f);
+        if (moved < stp - 1e-3f) {
+          pressedAt = at;
+          pressed++;
+          check(at, "pressed");
+          // against the hull's own cells alone (every box a hair ahead of the face one of theirs: not a fitting)?
+          bool hull = false, other = false;
+          {
+            static std::vector<DBox> ahead;
+            const float fx = at.x + d.x * hw, fz = at.z + d.y * hw, sx = std::fabs(d.y) * hw, sz = std::fabs(d.x) * hw;
+            gatherBoxes(w, std::min(fx, fx + d.x * 0.02f) - sx, at.y + 0.001, std::min(fz, fz + d.y * 0.02f) - sz,
+                        std::max(fx, fx + d.x * 0.02f) + sx, at.y + h, std::max(fz, fz + d.y * 0.02f) + sz, ahead);
+            for (const DBox& b : ahead) {
+              if (b.y1 <= at.y + 0.001 || b.y0 >= at.y + h) continue;
+              if (b.x1 <= std::min(fx, fx + d.x * 0.02f) - sx || b.x0 >= std::max(fx, fx + d.x * 0.02f) + sx || b.z1 <= std::min(fz, fz + d.y * 0.02f) - sz || b.z0 >= std::max(fz, fz + d.y * 0.02f) + sz) continue;
+              (hullBox(b) ? hull : other) = true;
+            }
+          }
+          if (other) hull = false;
+          if (hull && H) {
+            hullPressed++;
+            const float gp = gapAt(at, d), in = intoAt(at, d);
+            // (stood up on a fitting, a wall bulging out over the floor's edge is out of reach: the floor's edge is the wall
+            //  all the way up, so you can't climb the wall's slope. Only the gaps stood on the hull's own floor count)
+            if (gp < 90.f && !onHullFloor(at)) { if (gp > raisedGap) { raisedGap = gp; rgAt = at; } }
+            else if (gp < 90.f) {
+              if (gp > worstGap) { worstGap = gp; wgAt = at; }
+              if (in < worstInto) { worstInto = in; wiAt = at; }
+              if (gp > wantGap || in < -wantInto) if (++gapBad <= 10) gapFirst += strFormat(" [%.2f %.2f %.2f toward %+.0f %+.0f: %.2f short, %.2f in]", at.x, at.y, at.z, d.x, d.y, gp, std::max(0.f, -in));
+            }
+          }
+        }
+        if (atDoor) continue;
+        // a ledge that way to hang from and pull yourself up onto, from here or pressed against what's that way
+        tryLedge(c, d); if (pressedAt.x > -1e8f) tryLedge(pressedAt, d);
+        // the next spot that way: walked (a step up), or jumped up onto
+        const float nx = c.x + d.x * stp, nz = c.z + d.y * stp;
+        for (float up : {0.6f, 1.25f}) {
+          float lift = up;   // (a step: as high as the headroom lets the body rise, up to 0.6; a jump needs all its 1.25)
+          while (!fits(c.x, c.y + lift, c.z) && up < 1.f && lift > 0) lift = std::max(0.f, lift - q);
+          if (!fits(c.x, c.y + lift, c.z)) break;
+          const float ny = up > 1.f ? settle(nx, c.y + lift, c.y + 0.6f, c.y + 0.6f, nz) : settle(nx, c.y + lift, c.y, c.y - 8.f, nz);
+          if (std::isinf(ny) && up < 1.f) { if (++holes <= 5) holeAt += strFormat(" [%.2f %.2f %.2f]", nx, c.y, nz); continue; }   // (a hole: nothing under it)
+          if (std::isnan(ny) || std::isinf(ny) || (up > 1.f && ny <= c.y + 0.6f)) continue;
+          if (ny > c.y && !fits(c.x, ny, c.z)) continue;
+          if (seen.insert(key(nx, ny, nz)).second) todo.push_back(vec3(nx, ny, nz));
+        }
+      }
+    }
+    p->pos = keep;
+    DQ_LOG("test: aboardFlood: over x %.2f..%.2f y %.2f..%.2f z %.2f..%.2f; stood on something, the gap at most %.3f (at %.2f %.2f %.2f)", lo.x, hi.x, lo.y, hi.y, lo.z, hi.z, raisedGap, rgAt.x, rgAt.y, rgAt.z);
+    DQ_LOG("test: aboardFlood: %d spots (%d pulled up onto a ledge), %d pressed (%d on the hull's cells): gap at most %.3f (at %.2f %.2f %.2f), into at most %.3f (at %.2f %.2f %.2f)",
+           spots, ledges, pressed, hullPressed, worstGap, wgAt.x, wgAt.y, wgAt.z, -worstInto, wiAt.x, wiAt.y, wiAt.z);
+    result(spots > 50 && bad == 0, strFormat("aboard everywhere a body gets to: %d spots and %d pressed to a wall, %d not aboard%s", spots, pressed, bad, first.c_str()));
+    result(holes == 0, strFormat("no way to fall out of the ship: %d steps onto nothing%s", holes, holeAt.c_str()));
+    if (H && !st.value("noGap", false)) result(gapBad == 0, strFormat("pressed to the hull, the body at its drawn surface: %d of %d further than %.2f or deeper in than %.2f%s", gapBad, hullPressed, wantGap, wantInto, gapFirst.c_str()));
   } else if (op == "dump" && s) {   // the blocks of a box, layer by layer (logged): "from", "to" [x,y,z]
     ivec3 a0 = at(st, "from"), a1 = at(st, "to"); World& w = s->world();
     std::map<std::string, char> leg; std::string out;

@@ -10,7 +10,7 @@
 #include "sim/tech.h"
 #include "sim/rooms.h"
 #include "sim/ship_builder.h"
-#include "gen/ship_shell.h"
+#include "sim/ship_collide.h"
 #include "gen/ship_realm.h"
 #include <unordered_set>
 #include "gen/space_bodies.h"
@@ -120,31 +120,9 @@ static bool insideShipHull(const World& w, const Player& p) {
   return true;
 }
 // inside the ship's rooms (the reference's way: each of its parts carries its own interior volume, and inside any of them
-// you're aboard — gravity and air whatever the seal): the room cells every module of the ship's assembly lays (gen/
-// ship_shell.h, side rooms and upper decks included), kept until the assembly changes
-static u64 shipCellKey(int x, int y, int z) { return ((u64)(u32)(x + 0x100000) << 42) | ((u64)(u32)(y + 0x100000) << 21) | (u64)(u32)(z + 0x100000); }
-static bool inShipInterior(Level& lv, const Player& p) {
-  static std::string sig; static std::unordered_set<u64> cells; static int age = 0;
-  if (cells.empty() || ++age >= 200) {
-    age = 0;
-    ShipAssembly A;
-    if (!shipAssemblyOf(lv, A)) return false;
-    const std::string now = shipAssemblyToJson(A).dump();
-    if (now != sig) {
-      sig = now; cells.clear();
-      for (const ShellCell& c : shipShell(A)) if (c.air || c.doorway) cells.insert(shipCellKey(c.p.x, c.p.y, c.p.z));
-    }
-  }
-  // (the cells mark a room's walkable rows: its volume runs on up to its ceiling, so a room cell under you with nothing
-  // solid between it and you is the same room; on the roof outside the ceiling's in between)
-  const int base = dimBase(DIM_OVERWORLD), x = ifloor(p.pos.x), z = ifloor(p.pos.z), fy = ifloor(p.pos.y + 0.1f);
-  const World& w = lv.world(p.realm);
-  for (int y = fy; y >= fy - 6; y--) {
-    if (y < fy && w.getBlock(x, y, z) != AIR && !cells.count(shipCellKey(x, y - base, z))) return false;
-    if (cells.count(shipCellKey(x, y - base, z))) return true;
-  }
-  return false;
-}
+// you're aboard — gravity and air whatever the seal): in the rooms as its hull draws them, or over a room cell its modules
+// lay (sim/ship_collide.h: the same hull its walls collide as, so wherever you can walk aboard is aboard)
+static bool inShipInterior(Level& lv, const Player& p) { return shipHullAboard(lv, p); }
 static bool aboardRealm(int realm) { return realm == REALM_SHIP || isStationRealm(realm) || isVisitorRealm(realm); }
 
 PlaceAir placeAir(Level& lv, const Player& p) {
@@ -161,7 +139,7 @@ PlaceAir placeAir(Level& lv, const Player& p) {
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
   if (inSealedRoom(w, head)) return PlaceAir::Breathable;
-  if (p.realm == REALM_SHIP ? inShipInterior(lv, p) : aboardRealm(p.realm) && insideShipHull(w, p)) return PlaceAir::Breathable;
+  if (p.realm == REALM_SHIP ? inShipInterior(lv, p) : aboardRealm(p.realm) && (insideShipHull(w, p) || shipHullAboard(lv, p))) return PlaceAir::Breathable;
   if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) return realmAir(X.realm); }
   if (isVisitorRealm(p.realm)) { ShipXform X; if (visitorXform(lv, visitorOwnerOf(lv, p.realm), X)) return realmAir(X.realm); }
   return PlaceAir::None;
@@ -172,7 +150,7 @@ float placeGravity(Level& lv, const Player& p) {
   if (p.realm != REALM_SHIP && !isStationRealm(p.realm) && !isVisitorRealm(p.realm)) return 1.f;
   const World& w = lv.world(p.realm);
   const ivec3 head(ifloor(p.pos.x), ifloor(p.pos.y + p.eye), ifloor(p.pos.z));
-  if (inSealedRoom(w, head) || (p.realm == REALM_SHIP ? inShipInterior(lv, p) : insideShipHull(w, p))) return 1.f;
+  if (inSealedRoom(w, head) || (p.realm == REALM_SHIP ? inShipInterior(lv, p) : insideShipHull(w, p) || shipHullAboard(lv, p))) return 1.f;
   // the ship standing on a world or flying in its air (sim/ship_fly.h): out on its ramp or its hull, that world's pull
   if (p.realm == REALM_SHIP) { ShipXform X; if (shipOuterXform(lv, X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }
   if (isVisitorRealm(p.realm)) { ShipXform X; if (visitorXform(lv, visitorOwnerOf(lv, p.realm), X)) { const BodyCard* b = bodyOfRealm(X.realm); return b ? b->gravity : 1.f; } }

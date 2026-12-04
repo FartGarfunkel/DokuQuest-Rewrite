@@ -11,6 +11,7 @@
 #include "sim/ship.h"
 #include "sim/ship_alerts.h"
 #include "sim/suit.h"
+#include "sim/ship_collide.h"
 #include "sim/air_lines.h"
 #include "sim/player.h"
 #include "gen/ship_realm.h"
@@ -59,7 +60,11 @@ void fillPlaceAudio(GameSession& s, Player& p, AudioScene& sc, double dt) {
                 : P.phase == FlyPhase::PulseExit ? 0.5f : 0.f;
       }
     }
-    A.inside = sc.skyAtHead < 15;   // under the hull's roof (out on it: the open sky of space over you)
+    // under the hull's roof (out on it: the open sky of space over you): in its rooms as they're drawn (sim/ship_collide.h, the
+    // test that gives you its gravity and air); a ship with no drawn rooms, by the sky over your head. (The sky over the
+    // head misread the corvette's cabin as open space: the sky shone down through the lamps in its ceiling's row)
+    const World* sw = lv.worldIfOpen(p.realm);
+    A.inside = sw && sw->shipHull ? shipHullAboard(lv, p) : sc.skyAtHead < 15;
     const ShipLayout& L = shipLayout(shipDesignOf(lv));
     const float b = (float)dimBase(DIM_OVERWORLD);
     auto at = [&](ivec3 c) { return vec3(c.x + 0.5f, b + c.y + 0.5f, c.z + 0.5f); };

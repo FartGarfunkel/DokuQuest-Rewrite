@@ -1,0 +1,28 @@
+{
+ "_comment": "Walking aboard as the hull is drawn (sim/ship_collide.h), any ship: from the pad, every spot a body can get to reads the ship's gravity, air and warmth, and pressed against the hull's invisible cells it stands at the drawn walls (aboardFlood). Run with the design's rules, e.g. --rule shipDesign=scout --rule shipStart=true --rule commands=true; or --world <a save> for a saved ship.",
+ "steps": [
+  {
+   "wait": 150,
+   "secs": 3,
+   "do": "expect",
+   "realm": 4
+  },
+  {
+   "wait": 5,
+   "do": "key",
+   "key": "Space",
+   "hold": 3
+  },
+  {
+   "secs": 1,
+   "do": "tpship"
+  },
+  {
+   "secs": 1,
+   "do": "aboardFlood"
+  },
+  {
+   "do": "quit"
+  }
+ ]
+}
