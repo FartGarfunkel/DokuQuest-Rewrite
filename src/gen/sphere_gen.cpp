@@ -131,7 +131,7 @@ public:
 }  // namespace
 
 void registerSphereWorldGen() {
-  WorldGen::registerType("round", [](int d, const WorldGenOptions& o) -> std::unique_ptr<DimGenerator> {
+  WorldGen::registerType("sphere_test", [](int d, const WorldGenOptions& o) -> std::unique_ptr<DimGenerator> {
     return std::make_unique<SphereGen>((u32)o.seed, o.smooth);
   });
 }

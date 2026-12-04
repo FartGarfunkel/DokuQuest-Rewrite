@@ -1,6 +1,7 @@
 // gen/realms.cpp — the side realms, in their own Worlds (stored in the Overworld band, original y kept):
 // the pocket dimension's walled rooms (worldgen.js generatePocket) and his realm (riftarc.js generateRealm).
 // World types "pocket" and "realm"; registerDefaultWorldGen() also registers "default".
+#include "gen/sphere_gen.h"
 #include "gen/dimgens.h"
 #include "gen/overworld.h"
 #include "core/init.h"
@@ -116,6 +117,22 @@ void registerDefaultWorldGen() {
       case DIM_END: return std::make_unique<EndGen>(o);
       default: return std::make_unique<VoidGen>();
     }
+  });
+  // a round planet (world/cube_sphere.h): the home world's own lands, each face of the planet its own stretch of them,
+  // its faces' land drawn together at their seams (gen/sphere_seam.h)
+  WorldGen::registerType("round", [](int d, const WorldGenOptions& o0) -> std::unique_ptr<DimGenerator> {
+    WorldGenOptions o = o0; o.worldType = "default";
+    thread_local OverworldGen* lastOw = nullptr;
+    std::unique_ptr<DimGenerator> g;
+    if (isUnderworld(d)) g = lastOw && lastOw->deep_ && dimInWorld(d) ? makeUnderworldGen(lastOw, d - DIM_UNDER1 + 1) : std::unique_ptr<DimGenerator>(std::make_unique<VoidGen>());
+    else switch (d) {
+      case DIM_OVERWORLD: { auto og = std::make_unique<OverworldGen>(o); lastOw = og.get(); g = std::move(og); break; }
+      case DIM_NETHER: g = std::make_unique<DepthsGen>(o); break;
+      case DIM_END: g = std::make_unique<EndGen>(o); break;
+      default: g = std::make_unique<VoidGen>(); break;   // (no Skylands on a round planet)
+    }
+    g->sphere = roundPlanetLayout((u32)o.seed);
+    return g;
   });
   WorldGen::registerType("pocket", [](int d, const WorldGenOptions& o) -> std::unique_ptr<DimGenerator> {
     if (d == DIM_OVERWORLD) return std::make_unique<PocketGen>(o);

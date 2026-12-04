@@ -123,7 +123,7 @@ Level::Level(LevelInfo i, const fs::path& folder, ThreadPool* pool, EventBus* ev
   o.smooth = smoothWorld(*this);   // (the side realms below stay Classic: their own generators)
   gen = std::make_shared<WorldGen>(o);
   realms[REALM_MAIN] = std::make_unique<World>(REALM_MAIN, gen, folder, pool);
-  if (info.worldType == "round") realms[REALM_MAIN]->sphere = roundPlanetLayout((u32)info.seed);   // (a round planet: world/cube_sphere.h)
+  if (info.worldType == "round" || info.worldType == "sphere_test") realms[REALM_MAIN]->sphere = roundPlanetLayout((u32)info.seed);   // (a round planet: world/cube_sphere.h)
   if (auto ej = readJson(folder / "entities.json")) for (auto& e : *ej) {
     auto ent = createEntity(e.value("type", "?")); ent->load(e); spawn(std::move(ent));
   }

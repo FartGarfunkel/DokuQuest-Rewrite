@@ -1,3 +1,4 @@
+#include "gen/sphere_seam.h"
 #include "gen/generator.h"
 #include "gen/gendefs.h"
 #include <map>
@@ -14,6 +15,7 @@ void DimGenerator::generateChunk(Chunk& c) {
   on = smoothLand;   // (GenBuf::local picks it up; GenBuf::store fills the land in)
   generate(c);
   on = was;
+  if (sphere.chunks > 0 && c.dim == DIM_OVERWORLD) sphereSeamBlend(*this, sphere, c);   // (a round planet: gen/sphere_seam.cpp)
 }
 
 void WorldGen::registerType(const std::string& t, Factory f) { std::lock_guard<std::mutex> lk(g_factMx); factories()[t] = std::move(f); }

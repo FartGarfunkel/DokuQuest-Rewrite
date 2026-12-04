@@ -2,6 +2,7 @@
 // Generators must be thread-safe for concurrent generate()/sample() calls on different chunks
 // (they run on worker threads): keep per-call state on the stack.
 #pragma once
+#include "world/cube_sphere.h"
 #include "world/chunk.h"
 #include "common/noise.h"
 
@@ -54,6 +55,9 @@ public:
   // (gen/land_density.h). Use this, not generate(), to make a chunk.
   void generateChunk(Chunk& c);
   bool smoothLand = false;   // (set by WorldGen from WorldGenOptions::smooth)
+  // a round planet's layout (world/cube_sphere.h; chunks 0: flat): its faces' land drawn together where they meet
+  // (gen/sphere_seam.cpp, after generate)
+  CubeSphere sphere{0, 0, 0};
 };
 
 struct WorldGenOptions {
