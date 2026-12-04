@@ -35,6 +35,10 @@ bool SfxLibrary::load(const std::filesystem::path& dir) {
   addNetherSounds(table);
   addShipSounds(table);
   if (!pack.load(dir / "sounds.json", dir / "sounds.bin")) DQ_WARN("audio: no resource-pack sound profiles (data/sounds.*)");
+  // more recorded effects (tools/port/sound_import.py sfx): the sounds the game had none for, the ship's; their events win
+  pack.load(dir / "sounds_more.json", dir / "sounds_more.bin");
+  // the recorded music pieces, unpacked one at a time as they play (audio/music.cpp)
+  if (!musicLib.loadPacked(dir / "music.json", dir / "music.bin")) DQ_LOG("audio: no recorded music pieces (data/music.*)");
   // imported creatures' own voices (the creature voice import: local, git-ignored): <name>_sounds.json + .bin, merged in
   { std::error_code ec;
     (void)ec;
@@ -163,6 +167,13 @@ std::vector<float> SfxLibrary::render(const SoundRef& r, int take, u32 seed, flo
       if (vol) *vol = var.vol;
       const Profile* p = pack.profile(var.file);
       std::vector<float> out = p ? pack.render(*p, seed) : std::vector<float>{};
+      // the effects brought in beside the pack's (data/sounds_more.*) start and stop on a short fade: a recording cut tight to
+      // its onset would click
+      if (var.file.rfind("more/", 0) == 0 && !out.empty()) {
+        const size_t fi = std::min(out.size() / 4, (size_t)(0.002 * SR)), fo = std::min(out.size() / 4, (size_t)(0.006 * SR));
+        for (size_t i = 0; i < fi; i++) out[i] *= (float)i / fi;
+        for (size_t i = 0; i < fo; i++) out[out.size() - 1 - i] *= (float)i / fo;
+      }
       // a creature's call carries: the packs' own are recorded at all levels (a sheep's baa a third of a cow's moo, so
       // sheep and pigs could hardly be heard across a field). A quiet call is brought up to a calling animal's loudness
       // (its loud part's level, at most x3, never past full scale); footsteps and the loud ones are left as they are.

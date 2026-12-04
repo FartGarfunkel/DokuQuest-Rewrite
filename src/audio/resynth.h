@@ -7,6 +7,8 @@
 #pragma once
 #include "audio/dsp.h"
 #include <filesystem>
+#include <map>
+#include <memory>
 #include <unordered_map>
 
 namespace dq::snd {
@@ -29,12 +31,50 @@ public:
   std::vector<float> render(const Profile& p, u32 seed) const;
   size_t count() const { return profiles.size(); }
   const std::unordered_map<std::string, std::vector<Variant>>& allEvents() const { return events; }
+  // Pieces kept packed until they play (the recorded music: data/music.json + .bin, each piece its own zlib stream,
+  // made by tools/port/sound_import.py). unpack() decodes one (any thread); pieces() lists them with the moments each
+  // plays in ("menu", "surface", "cave", "space", "world_frozen", "battle"...: audio/music.cpp).
+  bool loadPacked(const std::filesystem::path& jsonPath, const std::filesystem::path& binPath);
+  std::shared_ptr<const Profile> unpack(const std::string& name) const;
+  const std::map<std::string, std::vector<std::string>>& pieces() const { return pieceTags; }
 private:
+  friend class ProfileStream;
+  bool setFormat(const json& j);
+  static bool parse(const u8* p, size_t len, int fine, int nb, Profile& pr);
+  struct Packed { size_t off = 0, len = 0, raw = 0; };
+  std::vector<u8> packedBin;
+  std::unordered_map<std::string, Packed> packed;
+  std::map<std::string, std::vector<std::string>> pieceTags;
   std::unordered_map<std::string, Profile> profiles;
   std::unordered_map<std::string, std::vector<Variant>> events;
   int nb = 26, nfft = 2048, fine = 128; float db0 = -100;
   std::vector<float> centE;      // band centres on the ERB scale
   float xo = 1000;               // the split between the two loudness tracks
+};
+
+// A profile rendered a little at a time (a long piece: the music), the same sound render() makes in one go: each call
+// carries on where the last stopped (the noise frames' overlap, every partial's phase, the loudness blocks' neighbours),
+// so a ten-minute piece streams in a few seconds ahead of the ear without ever being held whole.
+class ProfileStream {
+public:
+  ProfileStream(const PackSounds& lib, std::shared_ptr<const Profile> p, u32 seed);
+  std::vector<float> next(u32 n);              // the next n samples (fewer at the end, none once done)
+  bool done() const { return out >= p->n; }
+  u32 length() const { return p->n; }
+  float rms() const;                           // the piece's overall loudness (from its loudness tracks)
+private:
+  void ensure(u32 R);                          // every raw sample below R complete (noise frames, partials, block energies)
+  std::shared_ptr<const Profile> p;
+  int nb, N, hs, half, B; float xo;
+  std::vector<float> centE, ws; std::vector<int> kb; std::vector<float> kw; std::vector<u8> klow; double mscale = 0;
+  Rng r;
+  std::vector<float> lo, hi; u32 base = 0;     // raw halves from sample `base` on
+  int nextFrame = 0, nframes = 0;
+  u32 partDone = 0, out = 0;
+  struct T { u32 a, b; bool low; double ph; };
+  std::vector<T> tr;
+  std::vector<double> eLo, eHi; u32 eDone = 0; // block energies (mean square), computed as each block completes
+  std::vector<float> re, im, lv;
 };
 
 } // namespace dq::snd
