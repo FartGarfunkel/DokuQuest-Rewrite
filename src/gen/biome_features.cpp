@@ -1,5 +1,6 @@
 // gen/biome_features.cpp — see biome_features.h. The features' rules follow the imported data's format (placement
 // modifiers, the feature types named on each), the randomness our own.
+#include <cstring>
 #include "gen/biome_features.h"
 #include "gen/gendefs.h"
 #include "gen/land_biomes.h"
@@ -555,6 +556,21 @@ bool BiomeFeatures::load(const fs::path& dir, const LandBiomes& biomes, u64 seed
 bool BiomeFeatures::setState(Ctx& c, int x, int y, int z, State s) const {
   if (s.id == OUT) return false;
   const Registry& R = reg();
+  // Smooth land: no building pieces laid by the land's own features (a road's mud-brick slabs at each step of its edge, a
+  // cobblestone slab, a wall, a fence): on a slope they stood as terraced rows of half blocks in the hillside. Only what's
+  // built has blocks there (villages, structures, the player's own)
+  if (c.b.landOn && s.id != AIR) {
+    static const std::vector<u8> PIECE = [] {
+      const Registry& R2 = reg(); std::vector<u8> v(R2.blocks.size() + 1, 0);
+      for (size_t i = 1; i < R2.blocks.size(); i++) {
+        const std::string& k = R2.blocks[i].key;
+        auto ends = [&](const char* e) { const size_t n = std::strlen(e); return k.size() > n && k.compare(k.size() - n, n, e) == 0; };
+        if (ends("_slab") || ends("_stairs") || ends("_wall") || ends("_fence") || ends("_fence_gate")) v[i] = 1;
+      }
+      return v;
+    }();
+    if (s.id < PIECE.size() && PIECE[s.id]) return false;
+  }
   u8 meta = s.meta;
   if (R.tWlog[s.id] && c.get(x, y, z) == water_) meta |= WLOG;
   else meta &= (u8)~WLOG;
