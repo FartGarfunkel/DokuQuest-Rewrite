@@ -5,6 +5,9 @@
 #include "audio/music.h"
 #include "audio/song.h"
 #include "world/dims.h"
+#include <deque>
+#include <mutex>
+#include <set>
 
 namespace dq::snd {
 
@@ -39,6 +42,10 @@ struct MusicSynth::Impl {
   float wet = 0.5f, wetT = 0.5f, width = 0.4f, widthT = 0.4f;   // the hall's send and width, eased to the piece's (bus 3)
   u32 seed = 1;
   void build(const AudioCmd& c, MV& v);
+  // stretches of recorded pieces (audio/resynth.h ProfileStream, rendered ahead on the worker): played from `at` on the
+  // audio clock, past the tone filter (they're whole mixes already) but through the bus, the hall and the limiter
+  struct Rec { const AudioBuffer* buf; double at; float gain; int bus; };
+  std::vector<Rec> recs;
 };
 
 MusicSynth::MusicSynth() : m(std::make_unique<Impl>()) { m->tone.setWA("lowpass", 6500, 1); m->verb.init(2.4f, 0.3f); m->verb.width = 0.4f; m->voices.reserve(128); m->waiting.reserve(512); }
@@ -46,6 +53,7 @@ MusicSynth::~MusicSynth() = default;
 
 void MusicSynth::command(const AudioCmd& c) {
   if (c.t == AudioCmd::Note) { if (m->waiting.size() < 2000) m->waiting.push_back(c); }
+  else if (c.t == AudioCmd::Piece) { if (c.buf && m->recs.size() < 64) m->recs.push_back({c.buf, c.at, c.a, std::clamp((int)c.bus, 0, 2)}); }
   else if (c.t == AudioCmd::Bus && c.bus == 3) { m->wetT = std::clamp(c.a, 0.f, 1.2f); m->widthT = std::clamp(c.b, 0.f, 1.f); }   // (the hall, for the next piece)
   else if (c.t == AudioCmd::Bus) {
     int b = std::clamp((int)c.bus, 0, 2);
@@ -54,6 +62,7 @@ void MusicSynth::command(const AudioCmd& c) {
   } else if (c.t == AudioCmd::MusicClear) {
     std::vector<AudioCmd> keep; for (auto& n : m->waiting) if (n.bus != c.bus) keep.push_back(n);
     m->waiting.swap(keep);
+    m->recs.erase(std::remove_if(m->recs.begin(), m->recs.end(), [&](const Impl::Rec& r) { return r.bus == c.bus; }), m->recs.end());
   }
 }
 
@@ -356,9 +365,15 @@ void MusicSynth::render(float* out, int n, double t0, float volume) {
       s.waiting[i] = s.waiting.back(); s.waiting.pop_back();
     } else i++;
   }
-  bool busy = !s.voices.empty();
-  static thread_local std::vector<float> mono[3];
+  bool busy = !s.voices.empty() || !s.recs.empty();
+  static thread_local std::vector<float> mono[3], rec[3];
   for (auto& b : mono) b.assign(n, 0.f);
+  for (auto& b : rec) b.assign(n, 0.f);
+  for (auto& r : s.recs) {
+    const long long s0 = std::llround((r.at - t0) * SR), len = (long long)r.buf->d.size();
+    for (int i = (int)std::max<long long>(0, s0); i < n; i++) { long long k = i - s0; if (k >= len) break; rec[r.bus][i] += r.buf->d[(size_t)k] * r.gain; }
+  }
+  s.recs.erase(std::remove_if(s.recs.begin(), s.recs.end(), [&](const Impl::Rec& r) { return std::llround((r.at - t0) * SR) + (long long)r.buf->d.size() <= n; }), s.recs.end());
   constexpr int BLK = 16;
   for (auto& v : s.voices) {
     std::vector<float>& dst = mono[std::clamp(v.bus, 0, 2)];
@@ -412,7 +427,7 @@ void MusicSynth::render(float* out, int n, double t0, float volume) {
     for (int b = 0; b < 3; b++) { if (s.bus[b] < s.busT[b]) s.bus[b] = std::min(s.busT[b], s.bus[b] + s.busStep[b]); else if (s.bus[b] > s.busT[b]) s.bus[b] = std::max(s.busT[b], s.bus[b] - s.busStep[b]); }
     if (!busy && vol <= 0) continue;
     if ((i & 63) == 0) { s.wet += (s.wetT - s.wet) * 0.002f; s.width += (s.widthT - s.width) * 0.002f; s.verb.width = s.width; }
-    float x = s.tone.run(mono[0][i] * s.bus[0] + mono[1][i] * s.bus[1] + mono[2][i] * s.bus[2]);
+    float x = s.tone.run(mono[0][i] * s.bus[0] + mono[1][i] * s.bus[1] + mono[2][i] * s.bus[2]) + rec[0][i] * s.bus[0] + rec[1][i] * s.bus[1] + rec[2][i] * s.bus[2];
     float wl, wr; s.verb.process(x, x, wl, wr);
     float L = (x * 0.72f + wl * s.wet) * vol, R = (x * 0.72f + wr * s.wet) * vol;
     // compressor: threshold -16 dB, ratio 4
@@ -750,14 +765,109 @@ struct MusicDirector::Impl {
   double fadeEnd = -1;                 // a piece fading out for a change of place (on the audio clock)
   double wait; bool playing = false, menuDone = false; double inWorldT = 0;
   struct Battle { bool on = false, dragon = false; double bpm = 140; int root = 50; std::vector<std::vector<int>> progs; std::vector<int> prog{0, 5, 3, 4};
-    std::vector<std::pair<double, double>> motif; int bar = 0; double next = 0, lost = 0; float hp = 1; } battle;
+    std::vector<std::pair<double, double>> motif; int bar = 0; double next = 0, lost = 0; float hp = 1; bool rec = false; } battle;
+  bool inWorldPrev = false;
   explicit Impl(AudioEngine::Impl& en) : e(en) { wait = 25 + rnd() * 30; }
+
+  // ---- recorded pieces (data/music.*, tools/port/sound_import.py): streamed through ProfileStream (audio/resynth.h) a
+  // few seconds ahead on the sound worker, each stretch handed to the synth to play on the music bus at its time ----
+  struct RecShared { std::mutex mx; std::deque<std::shared_ptr<AudioBuffer>> ready; std::unique_ptr<ProfileStream> st;
+    bool busy = false, failed = false, done = false; float gain = 1; };
+  struct Rec { bool on = false; std::string name; int bus = 0; std::shared_ptr<RecShared> sh; double start = -1; u64 queued = 0;
+    std::deque<std::pair<double, std::shared_ptr<AudioBuffer>>> live; } rec;
+  std::vector<std::pair<double, std::shared_ptr<AudioBuffer>>> grave;   // stretches cut off: kept until the synth has surely let go
+  std::string lastPiece; double recStopAt = -1; bool lastWasRec = false;
+  static constexpr u32 CHUNK = SR * 3;
+  // the moments a mood's recorded pieces carry (music.json "pieces"; the tool's table lists them)
+  static std::vector<std::string> pieceTags(const std::string& mood) {
+    const auto colon = mood.find(':');
+    const std::string m = mood.substr(0, colon); const bool night = colon != std::string::npos;
+    const std::string surf = night ? "surface:night" : "surface";
+    static const std::set<std::string> PLACES = {"plains", "forest", "jungle", "desert", "savanna", "frost", "peaks", "swamp", "ocean", "village",
+      "redlands", "glacier", "mossmire", "highlands", "seasonal", "thornscrub", "tundra", "meadow"};
+    if (m == "menu") return {"menu"};
+    if (m == "cave" || m == "cave2") return {"cave"};
+    if (m == "deep") return {"underwater"};
+    if (m == "depths" || m == "depths2" || m == "nether_edm") return {"nether"};
+    if (m == "end" || m == "end_edm") return {"end"};
+    if (m == "sky" || m == "sky2" || m == "sky_edm") return {"sky"};
+    if (m == "space" || m == "space2") return {"space"};
+    if (m == "ship" || m == "station" || m.rfind("world_", 0) == 0 || m == "battle") return {m};
+    if (m == "ow_edm" || m == "ow_edm_min" || m == "creative" || m == "day" || m == "night") return {surf};
+    if (PLACES.count(m)) return {m + (night ? ":night" : ""), surf};
+    return {};
+  }
+  std::string pickPiece(const std::string& mood, float chance) {
+    if (!e.libReady || rnd() >= chance) return "";
+    const auto tags = pieceTags(mood);
+    std::vector<std::string> c;
+    for (auto& [n, ts] : e.lib.music().pieces())
+      for (auto& t : ts) if (std::find(tags.begin(), tags.end(), t) != tags.end()) { c.push_back(n); break; }
+    if (c.size() > 1) c.erase(std::remove(c.begin(), c.end(), lastPiece), c.end());
+    return c.empty() ? std::string() : c[(size_t)(rnd() * c.size()) % c.size()];
+  }
+  void renderNext(const std::shared_ptr<RecShared>& sh) {
+    e.post([sh] {   // (the worker: the only thread that touches the stream)
+      std::vector<float> d = sh->st ? sh->st->next(CHUNK) : std::vector<float>{};
+      auto b = std::make_shared<AudioBuffer>(); b->d = std::move(d);
+      std::lock_guard<std::mutex> l(sh->mx);
+      if (!b->d.empty()) sh->ready.push_back(std::move(b));
+      sh->done = !sh->st || sh->st->done(); sh->busy = false;
+    });
+  }
+  void startRec(const std::string& name, int bus) {
+    stopRec();
+    rec = Rec(); rec.on = true; rec.name = name; rec.bus = bus; rec.sh = std::make_shared<RecShared>(); rec.sh->busy = true;
+    lastPiece = name;
+    auto sh = rec.sh; AudioEngine::Impl* en = &e; const u32 seed = (u32)(rnd() * 4e9f);
+    e.post([sh, en, name, seed] {   // unpacked on the worker (a few ms), its loudness brought to the music's
+      auto prof = en->lib.music().unpack(name);
+      std::unique_ptr<ProfileStream> st = prof ? std::make_unique<ProfileStream>(en->lib.music(), prof, seed) : nullptr;
+      float g = 1;
+      if (st) { const float r = st->rms(); g = r > 1e-4f ? std::clamp(0.12f / r, 0.3f, 3.f) : 1.f; }
+      std::lock_guard<std::mutex> l(sh->mx);
+      sh->st = std::move(st); sh->gain = g; sh->failed = !sh->st;
+    });
+    renderNext(sh);
+  }
+  void stopRec() {
+    if (rec.on) { AudioCmd c; c.t = AudioCmd::MusicClear; c.bus = (u8)rec.bus; e.send(c); }
+    const double t = e.audioNow() + 2;
+    for (auto& l : rec.live) grave.push_back({t, l.second});
+    rec = Rec();
+  }
+  // every frame: hand the stretches rendered to the synth, ask for the next while less than 8 s is waiting, let go of the
+  // ones heard; a piece over leaves rec.on false (and, on the main bus, ends the piece)
+  void pumpRec() {
+    const double now = e.audioNow();
+    grave.erase(std::remove_if(grave.begin(), grave.end(), [&](const auto& g) { return g.first < now; }), grave.end());
+    while (!rec.live.empty() && rec.live.front().first < now - 1.0) rec.live.pop_front();
+    if (recStopAt >= 0 && now > recStopAt) { recStopAt = -1; if (rec.bus == 1) stopRec(); }
+    if (!rec.on) return;
+    std::deque<std::shared_ptr<AudioBuffer>> got; bool busy, done, failed; float g;
+    { std::lock_guard<std::mutex> l(rec.sh->mx); got.swap(rec.sh->ready); busy = rec.sh->busy; done = rec.sh->done; failed = rec.sh->failed; g = rec.sh->gain; }
+    if (failed) { DQ_WARN("music: the piece %s can't be played", rec.name.c_str()); rec.on = false; if (rec.bus == 0) end = now; return; }
+    for (auto& b : got) {
+      if (rec.start < 0) rec.start = now + 0.15;
+      const double at = rec.start + rec.queued / (double)SR;
+      AudioCmd c; c.t = AudioCmd::Piece; c.buf = b.get(); c.at = at; c.a = g; c.bus = (u8)rec.bus; e.send(c);
+      rec.queued += b->d.size();
+      rec.live.push_back({at + b->d.size() / (double)SR, b});
+    }
+    const double tail = rec.start < 0 ? now : rec.start + rec.queued / (double)SR;
+    if (!busy && !done && tail - now < 8) { { std::lock_guard<std::mutex> l(rec.sh->mx); rec.sh->busy = true; } renderNext(rec.sh); }
+    if (done && !busy && rec.start >= 0) {
+      if (rec.bus == 0) end = tail + 0.5;
+      if (now > tail) rec.on = false;
+    }
+  }
 
   void note(double at, int ins, double m, double d, double v, int bus) {
     AudioCmd c; c.t = AudioCmd::Note; c.at = at; c.ins = (u8)ins; c.a = (float)m; c.b = (float)d; c.c = (float)v; c.bus = (u8)bus; e.send(c);
   }
   void busTo(int bus, float target, float ramp) { AudioCmd c; c.t = AudioCmd::Bus; c.bus = (u8)bus; c.a = target; c.b = ramp; e.send(c); }
   void stop() {
+    if (rec.bus == 0) stopRec();
     notes.clear(); ni = 0; playing = false;
     AudioCmd c; c.t = AudioCmd::MusicClear; c.bus = 0; e.send(c);
     busTo(0, 0, 2);
@@ -853,6 +963,17 @@ struct MusicDirector::Impl {
         for (auto& n : us->notes) notes.push_back({n.beat * spb, n.ins, 0, n.midi, (float)(n.len * spb), n.vel});
         std::sort(notes.begin(), notes.end(), [](const MusicNote& a, const MusicNote& b) { return a.t < b.t; });
       }
+    // the recorded pieces for the moment (the title's always, the rest most of the time)
+    lastWasRec = false;
+    if (notes.empty())
+      if (const std::string pc = pickPiece(mood, mood == "menu" ? 1.f : 0.7f); !pc.empty()) {
+        AudioCmd c; c.t = AudioCmd::Bus; c.bus = 3; c.a = 0.15f; c.b = 0.6f; e.send(c);   // (a whole mix already: a touch of the hall)
+        startRec(pc, 0);
+        moodPlaying = mood; lastWasRec = true;
+        DQ_LOG("music: %s (the recorded piece %s)", mood.c_str(), pc.c_str());
+        ni = 0; start = e.audioNow() + 0.3; playing = true; end = 1e18;
+        return;
+      }
     // every world its own soundtrack: six pieces a mood, composed from the world's seed (the menu's are any)
     if (notes.empty()) notes = composeMusic(mood, inWorldNow && worldSeed ? hashMix(worldSeed, mood, (u32)(rnd() * 6)) : (u32)(rnd() * 1e9));
     {   // the hall the piece plays in (space's wide and deep, the ship's cabin small)
@@ -871,6 +992,8 @@ struct MusicDirector::Impl {
     Rng r((u32)(rnd() * 1e9));
     auto pick = [&](const auto& a) { auto v = a[std::min(a.size() - 1, (size_t)std::floor(r() * a.size()))]; return v; };
     battle = Battle(); battle.on = true;
+    if (!s.bossDragon && !s.bossEerie)   // a recorded fight now and then (the dragon's and the eerie ones keep theirs)
+      if (const std::string pc = pickPiece("battle", 0.6f); !pc.empty()) { battle.rec = true; startRec(pc, 1); DQ_LOG("music: battle (the recorded piece %s)", pc.c_str()); }
     std::vector<std::vector<double>> rh = {{1, 0.5, 0.5, 1, 1}, {1.5, 0.5, 1, 1}, {0.5, 0.5, 1, 0.5, 0.5, 1}, {2, 1, 1}};
     double st = 0; for (double len : pick(rh)) { battle.motif.push_back({st, len}); st += pick(std::vector<int>{-1, 1, 2, -2, 1, 3}); }
     bool eerie = s.bossEerie, dragon = s.bossDragon;
@@ -886,6 +1009,7 @@ struct MusicDirector::Impl {
     Battle b = battle; battle.on = false;
     double now = e.audioNow();
     busTo(1, 0, won ? 0.8f : 4.f);
+    if (b.rec) recStopAt = now + (won ? 0.8 : 4.0) + 0.3;
     wait = won ? 50 + rnd() * 40 : 25 + rnd() * 20;
     if (won) fanfare(b, now + 0.6);
   }
@@ -942,6 +1066,7 @@ void MusicDirector::update(double dt, const AudioScene& s) {
   float vol = d.e.vMusic.load();
   if (vol <= 0) { if (d.battle.on) d.endBattle(false); if (d.playing) d.stop(); return; }
   double now = d.e.audioNow();
+  d.pumpRec();
   bool boss = s.inWorld && s.boss;
   if (boss && !d.battle.on && !s.jukebox) d.startBattle(s);
   if (d.battle.on) {
@@ -950,6 +1075,7 @@ void MusicDirector::update(double dt, const AudioScene& s) {
     if (boss && s.bossHp <= 0) { d.endBattle(true); return; }
     if (!boss) { b.lost += dt; if (b.lost > 6 || !s.inWorld) { d.endBattle(false); return; } }
     if (b.next < now) b.next = now + 0.05;
+    if (b.rec) { if (!d.rec.on) { const std::string pc = d.pickPiece("battle", 1.f); if (!pc.empty()) d.startRec(pc, 1); } return; }   // (round again)
     while (b.next < now + 1.2) { d.battleBar(b, b.next); b.next += 4 * 60 / b.bpm; }
     return;
   }
@@ -963,6 +1089,12 @@ void MusicDirector::update(double dt, const AudioScene& s) {
     return;
   }
   if (!d.discNow.empty()) { d.discNow.clear(); d.stop(); d.wait = 20 + d.rnd() * 30; return; }
+  // going into a world, the title's piece fades out; back on the title screen, whatever plays fades and the title's returns
+  if (s.inWorld != d.inWorldPrev) {
+    d.inWorldPrev = s.inWorld;
+    if (d.playing && d.fadeEnd < 0 && (!s.inWorld || d.moodPlaying == "menu")) { d.busTo(0, 0, 3); d.fadeEnd = now + 3; }
+    if (!s.inWorld) { d.menuDone = false; d.wait = 4; }
+  }
   // a change of place (aboard, out in space, a station, another world, home): the piece playing fades out over three
   // seconds and the new place's music begins a few seconds later. (The new place must hold for a few seconds first: in and
   // out of an airlock's door is no change of place.)
@@ -981,13 +1113,14 @@ void MusicDirector::update(double dt, const AudioScene& s) {
   if (s.jukebox && d.playing) d.stop();
   if (d.playing) {
     d.schedule();
-    if (now > d.end) { d.playing = false; d.wait = s.inWorld ? 180 + d.rnd() * 300 : 90 + d.rnd() * 60; }
+    if (now > d.end) { d.playing = false; d.wait = s.inWorld ? 180 + d.rnd() * 300 : d.lastWasRec ? 10 + d.rnd() * 10 : 90 + d.rnd() * 60; }
     if (wasPlaying && !d.playing && s.inWorld) d.wait = std::min(d.wait, 50.0 + d.rnd() * 80);
     return;
   }
   if (s.jukebox) return;
   if (!s.inWorld) {
     if (!d.menuDone) { d.wait = std::min(d.wait, 2.0); d.wait -= dt; if (d.wait <= 0) { d.menuDone = true; d.play("menu"); } }
+    else if (d.lastWasRec) { d.wait -= dt; if (d.wait <= 0) d.play("menu"); }   // the title's recorded piece, round again after a short quiet
     d.inWorldT = 0;
     return;
   }

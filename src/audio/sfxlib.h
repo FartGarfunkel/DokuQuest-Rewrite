@@ -33,11 +33,12 @@ public:
   // render one take (any thread); `variant` picks the pack file for Pack refs
   std::vector<float> render(const SoundRef& r, int take, u32 seed, float* pitch = nullptr, float* vol = nullptr) const;
   const PackSounds& packs() const { return pack; }
+  const PackSounds& music() const { return musicLib; }   // the recorded music pieces (packed; see PackSounds::loadPacked)
   std::vector<std::string> names() const;
   bool usePack = true;
 private:
   bool loaded = false;
-  PackSounds pack;
+  PackSounds pack, musicLib;
   json recipes, table;      // data/sfx.json: "recipes", "names"
   std::map<std::string, std::string> files;   // sound name -> a recording that replaces it (data/sounds/**, userDir()/sounds/**)
   float matGain(const std::string& key) const;

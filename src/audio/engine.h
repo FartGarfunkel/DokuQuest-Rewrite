@@ -25,7 +25,7 @@ struct AudioBuffer {
 enum AudioCat : u8 { CAT_SFX = 0, CAT_MOBS = 1, CAT_AMB = 2, CAT_ALERT = 3 };   // (alerts: the sfx volume; the rest ducks under them)
 
 struct AudioCmd {
-  enum T : u8 { Play, Stop, Note, Bus, Wind, Verb, MusicClear, Rain, Drone } t = Play;
+  enum T : u8 { Play, Stop, Note, Bus, Wind, Verb, MusicClear, Rain, Drone, Piece } t = Play;   // Piece: a stretch of a recorded piece onto the music bus (buf, at, a = gain, bus)
   u8 cat = 0, bus = 0, ins = 0;
   int handle = 0;
   const AudioBuffer* buf = nullptr;

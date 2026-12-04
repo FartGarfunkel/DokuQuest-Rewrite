@@ -189,6 +189,10 @@ target_link_libraries(dq-sfx PRIVATE dqclient)
 add_executable(test_ship_sounds tools/test_ship_sounds.cpp)
 target_link_libraries(test_ship_sounds PRIVATE dqclient)
 add_dependencies(test_ship_sounds dq_runtime_data)
+# The recorded music pieces and effects (tools/port/sound_import.py): loading, streaming, the title's music. build/test_music_pieces
+add_executable(test_music_pieces tools/test_music_pieces.cpp)
+target_link_libraries(test_music_pieces PRIVATE dqclient)
+add_dependencies(test_music_pieces dq_runtime_data)
 # The Music Studio's song core (headless): build/test_song <recording.wav>
 add_executable(test_song tools/test_song.cpp)
 target_link_libraries(test_song PRIVATE dqclient)

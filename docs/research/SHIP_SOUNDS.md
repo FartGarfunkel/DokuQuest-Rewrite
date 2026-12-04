@@ -7,6 +7,12 @@ places' live beds in `bed.cpp` (mixed like the wind and rain), the warnings' cad
 `build/test_ship_sounds`; the playtest `tools/playtests/ship_sounds.json` (run it with `DQ_AUDIO_CAPTURE=mix.wav` to hear
 and keep the whole mix without a sound card).
 
+Since 2026-12-03 some of the one-shots are the sandbox reference's own recordings, resynthesised from profiles like the pack's
+(`tools/port/sound_import.py sfx`, data/sounds_more.*: the airlock and hatch, the teleporter's charge, beam out and in, the
+nav blips, deny, no fuel, the screens opening and closing, typing, the computer's chatter, the power-up, arriving). Their pack
+events win over the synth here, which stays as the fallback; the door, the two-note confirm, the jump and the repair keep
+ours (the table's SFX_LATER says why).
+
 ## How the references were studied
 
 - **The side-on space sandbox** and **the voxel space game** keep their sounds as plain files: each ship sound was decoded
