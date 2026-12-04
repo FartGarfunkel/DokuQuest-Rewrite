@@ -123,8 +123,8 @@ const std::vector<RuleRow>& ruleRows() {
     {"passiveSpawns", "Passive Spawns", "Animals and the quiet creatures appear on their own", 2}};
   return t;
 }
-const char* const WORLD_TYPES[] = {"default", "skyblock", "large_biomes", "amplified", "islands", "floating", "winter", "hell", "flat"};
-constexpr int N_WORLD_TYPES = 9;
+const char* const WORLD_TYPES[] = {"round", "default", "skyblock", "large_biomes", "amplified", "islands", "floating", "winter", "hell", "flat"};
+constexpr int N_WORLD_TYPES = 10;   // (0: a round planet, the home world as it's made now: world/cube_sphere.h)
 const char* const MODE_LABELS[] = {"Survival", "Creative", "Hardcore", "Adventure"};
 const char* const DIFFS[] = {"peaceful", "easy", "normal", "hard"};
 const int MINS[] = {3, 5, 7, 10, 15, 20, 30, 45, 60};
@@ -158,8 +158,8 @@ struct WorldForm {
     if (page == 0) {
       if (worldType) {
         int wt = clampv(*worldType, 0, N_WORLD_TYPES - 1);
-        if (k.cycle("World Type", &wt, {"Default", "Skyblock", "Bigger Biomes", "Amplified", "Islands", "Floating Islands", "Endless Winter", "Hell", "Flat"}, 0,
-                    "Default: the whole world. Skyblock: one small island in an empty sky. Bigger Biomes: every land three times as wide. Amplified: the hills and mountains near twice as high. "
+        if (k.cycle("World Type", &wt, {"Round Planet", "Flat (Classic)", "Skyblock", "Bigger Biomes", "Amplified", "Islands", "Floating Islands", "Endless Winter", "Hell", "Flat"}, 0,
+                    "Round Planet: the home world as a real round planet you can walk all the way round, its Nether and End deep inside it. Flat (Classic): the whole world, flat and endless. Skyblock: one small island in an empty sky. Bigger Biomes: every land three times as wide. Amplified: the hills and mountains near twice as high. "
                     "Islands: the seas risen over most of the land. Floating Islands: the land in islands hanging over the void. Endless Winter: snow everywhere, the lakes frozen. "
                     "Hell: a world that ended long ago, scorched, its seas turned to lava. Flat: an endless field of grass. (The Nether, Skylands and End are as ever.)", 120)) *worldType = wt;
       }
@@ -307,7 +307,7 @@ public:
     li.mode = mode == 1 ? "creative" : mode == 3 ? "adventure" : "survival";
     li.difficulty = form.difficulty;
     li.rules = form.rules;
-    if (wtype > 0 && wtype < N_WORLD_TYPES) li.worldType = WORLD_TYPES[wtype];
+    if (wtype >= 0 && wtype < N_WORLD_TYPES) li.worldType = WORLD_TYPES[wtype];
     li.underDepth = underDepth;
     if (mode == 2) { li.rules["hardcore"] = true; li.rules["commands"] = false; li.rules["keepInventory"] = false; }
     a.settings.extra["played"] = true;
@@ -504,7 +504,7 @@ public:
     form.difficulty = li ? li->difficulty : level.value("difficulty", std::string("normal"));
     gv = li ? li->genVersion : level.value("genVersion", 1);
     std::string wt = li ? li->worldType : level.value("worldType", std::string("default"));
-    wtype = wt == "skyblock" ? 1 : wt == "large_biomes" ? 2 : 0;
+    wtype = 1; for (int i = 0; i < N_WORLD_TYPES; i++) if (wt == WORLD_TYPES[i]) wtype = i;
   }
   void save(App& a) {
     if (live && a.session) {
@@ -514,12 +514,14 @@ public:
       if (!form.name.empty()) li.name = form.name;
       if (form.mode != li.mode) { li.mode = form.mode; if (Player* p = a.session->player) { p->mode = form.mode; if (!p->creative()) p->flying = false; } }
       if (upgrade) { li.genVersion = WorldGenOptions().genVersion; a.toast("Terrain upgraded: new land generates the new way from now on", "good"); }
-      li.worldType = WORLD_TYPES[clampv(wtype, 0, N_WORLD_TYPES - 1)];
+      { const std::string nt = WORLD_TYPES[clampv(wtype, 0, N_WORLD_TYPES - 1)];   // (round or flat is the world's shape: kept as it was made)
+        if ((nt == "round") == (li.worldType == "round")) li.worldType = nt; }
       a.session->level->save(false);
     } else {
       level["rules"] = form.rules; if (!form.name.empty()) level["name"] = form.name; level["mode"] = form.mode;
       level["difficulty"] = form.difficulty;
-      level["worldType"] = WORLD_TYPES[clampv(wtype, 0, N_WORLD_TYPES - 1)];
+      { const std::string nt = WORLD_TYPES[clampv(wtype, 0, N_WORLD_TYPES - 1)], was = level.value("worldType", std::string("default"));
+        if ((nt == "round") == (was == "round")) level["worldType"] = nt; }
       if (upgrade) level["genVersion"] = WorldGenOptions().genVersion;
       writeJson(folder / "level.json", level);
     }
