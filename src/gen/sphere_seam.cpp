@@ -87,7 +87,6 @@ void sphereSeamBlend(const DimGenerator& g, const CubeSphere& S, Chunk& c) {
   if (ci >= MARGIN && ci + 16 <= Sd - MARGIN && cj >= MARGIN && cj + 16 <= Sd - MARGIN) return;   // (far from every seam)
   const Registry& R = reg();
   const BlockId water = R.blockId("water");
-  const double t0 = nowSeconds();
   constexpr int LO = 24;   // (the deep rock under it stays: only the land over it moves)
   for (int lz = 0; lz < 16; lz++) for (int lx = 0; lx < 16; lx++) {
     const double delta = sphereSeamShift(g, S, CubeSphere::faceX0(f) + ci + lx, cj + lz);
@@ -127,7 +126,6 @@ void sphereSeamBlend(const DimGenerator& g, const CubeSphere& S, Chunk& c) {
     }
   }
   c.recomputeMaxY();
-  static int said = 0; if (said++ < 6) DQ_LOG("round planet: a seam chunk (%d, %d) blended in %.1f ms", c.cx, c.cz, (nowSeconds() - t0) * 1000);
 }
 
 }  // namespace dq
