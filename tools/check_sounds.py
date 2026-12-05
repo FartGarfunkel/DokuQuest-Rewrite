@@ -16,6 +16,9 @@ for f in glob.glob('src/**/*.cpp', recursive=True):
 sfx = json.load(open('data/sfx.json'))
 table, rec = sfx.get('names', {}), sfx.get('recipes', {})
 ev = json.load(open('data/sounds.json')).get('events', {})
+# The recorded effects brought in beside them (tools/port/sound_import.py; audio/sfxlib.cpp loads data/sounds_more.*).
+if os.path.exists('data/sounds_more.json'):
+    ev.update(json.load(open('data/sounds_more.json')).get('events') or {})
 # Creature and swing packs live beside the main sound table (audio/sfxlib.cpp loads *_sounds.json).
 for f in glob.glob('data/local_models/*_sounds.json'):
     ev.update(json.load(open(f)).get('events') or {})

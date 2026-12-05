@@ -37,7 +37,9 @@
 #include <functional>
 #include <mutex>
 #include <thread>
+#if !defined(_WIN32)
 #include <unistd.h>
+#endif
 
 using namespace dq;
 

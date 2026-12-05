@@ -128,7 +128,7 @@ void callDevice(Level& lv, Creature& m, const GKit& K, int phase) {
 void startMove(Level& lv, Creature& m, const std::string& kind, Entity* p) {
   json G = {{"k", kind}, {"t", 0.0}};
   if (kind == "erupt") { lv.fx->sound("rift_open", m.pos, 40, 0.8f, 0.6f); tellNear(lv, m, 48, nameOf(m) + " sinks into the ground. Keep moving!"); }
-  if (kind == "pulse") { lv.fx->sound("beacon.activate", m.pos, 60, 1, 0.6f); tellNear(lv, m, 48, nameOf(m) + " gathers the rift's light: get a pillar between you!"); }
+  if (kind == "pulse") { lv.fx->sound("withered_beacon_activate", m.pos, 60, 1, 0.6f); tellNear(lv, m, 48, nameOf(m) + " gathers the rift's light: get a pillar between you!"); }
   if (kind == "pools") {
     json at = json::array();
     for (Entity* q : pawnsOf(lv, m.realm)) if (q->isPlayer() && glm::distance(q->pos, m.pos) < 40 && at.size() < 4) {
@@ -163,14 +163,14 @@ bool moveStep(Level& lv, Creature& m, const GKit& K, Entity* p, float dt, OptMov
       m.pos.y = fl - m.h - 1.5f;
       if (p && t < SINK + TELL - 0.5f) { const vec2 s = inArena(m, vec2(p->pos.x, p->pos.z)); G["x"] = s.x; G["z"] = s.y; }
       const vec3 at(G.value("x", m.pos.x), fl, G.value("z", m.pos.z));
-      if (std::fmod(t, 0.2f) < dt) { ring(lv, at, 2.8f, "dust", 10); if (lv.fx) lv.fx->sound("gravel.step", at, 20, 0.8f, 0.6f); }
+      if (std::fmod(t, 0.2f) < dt) { ring(lv, at, 2.8f, "dust", 10); if (lv.fx) lv.fx->material("gravel", "step", at); }
     } else if (t < SINK + TELL + BURST) {
       const vec3 at(G.value("x", m.pos.x), fl, G.value("z", m.pos.z));
       m.pos.x = at.x; m.pos.z = at.z;
       m.pos.y = fl - m.h - 1.5f + (m.h + 1.5f) * ((t - SINK - TELL) / BURST);
       if (!G.value("hit", false)) {
         G["hit"] = true;
-        if (lv.fx) { lv.fx->particles("explosion", at + vec3(0, 0.5f, 0), 6); lv.fx->sound("generic.explode", at, 40, 0.8f, 0.7f); }
+        if (lv.fx) { lv.fx->particles("explosion", at + vec3(0, 0.5f, 0), 6); lv.fx->sound("explode", at, 40, 0.8f, 0.7f); }
         shakeNear(lv, m, 0.8f);
         for (Entity* q : pawnsOf(lv, m.realm)) {
           const float d = glm::distance(vec2(q->pos.x, q->pos.z), vec2(at.x, at.z));

@@ -267,6 +267,7 @@ void runStep(App& a, const json& st1) {
   { int li = st.value("local", 0); if (s && li > 0 && li < (int)s->locals.size()) p = s->locals[li].player; }   // "local": 1..3 aims look/tp/give/... at a split-screen partner
   int hold = std::max(0, st.value("hold", 2));   // 0: down and up in the same frame (a quick click at a low frame rate)
   if (op == "wait") return;
+  bool more = false;   // none of the first chain's steps: try the second (below)
   if (op == "key") {
     SDL_Scancode sc = SDL_GetScancodeFromName(st.value("key", "").c_str());
     if (sc == SDL_SCANCODE_UNKNOWN) { DQ_WARN("test: unknown key '%s'", st.value("key", "").c_str()); return; }
@@ -880,7 +881,10 @@ void runStep(App& a, const json& st1) {
     const ivec3 b = at(st);
     const bool ok = !s->level->events || s->level->events->emit("blockPlace", json::array({p->name, b.x, b.y, b.z, st.value("key", std::string("stone"))}));
     result(ok == st.value("expect", true), std::string("a block put down at ") + std::to_string(b.x) + " " + std::to_string(b.y) + " " + std::to_string(b.z) + (ok ? " allowed" : " refused"));
-  } else if (op == "slay" && s && p) {   // slay{entity, near}: the nearest creature of that type, killed by the player's hand
+  } else more = true;
+  // The steps go on as a second chain: MSVC counts each else-if as one more nested block and stops past ~128 (C1061).
+  if (!more) return;
+  if (op == "slay" && s && p) {   // slay{entity, near}: the nearest creature of that type, killed by the player's hand
     std::string t = st.value("entity", ""); Entity* best = nullptr; float bd = st.value("near", 64.f);
     for (auto& e : s->level->entities()) if (e && !e->removed && e.get() != p && e->type == t && glm::distance(e->pos, p->pos) < bd) { bd = glm::distance(e->pos, p->pos); best = e.get(); }
     if (!best) result(false, "slay: no " + t + " near");
@@ -1146,7 +1150,7 @@ void runStep(App& a, const json& st1) {
       char buf[160]; std::snprintf(buf, sizeof buf, "player near %s (off by %.2f, at %.2f %.2f %.2f)", st["pos"].dump().c_str(), d, p->pos.x, p->pos.y, p->pos.z);
       result(d <= r, buf);
     }
-    if (st.contains("near") && p) {   // near: [x, y, z] a world point (floats, not a cell), within "within" across and up
+    if (st.contains("near") && st["near"].is_array() && p) {   // near: [x, y, z] a world point (a number is the "entity" check's radius) (floats, not a cell), within "within" across and up
       const vec3 c(st["near"][0].get<float>(), st["near"][1].get<float>(), st["near"][2].get<float>());
       const float d = glm::distance(vec2(p->pos.x, p->pos.z), vec2(c.x, c.z)) + std::fabs(p->pos.y - c.y), r = st.value("within", 0.2f);
       result(d <= r, strFormat("player near %.2f %.2f %.2f (off by %.2f, at %.2f %.2f %.2f)", c.x, c.y, c.z, d, p->pos.x, p->pos.y, p->pos.z));
