@@ -7,119 +7,127 @@ mention Herobrine and every entry ends with "Removed Herobrine."
 
 ## 1.0.0-alpha.43 (December 2026)
 
+**Very early alpha: an experimental space build.** Beyond the Sky is DokuQuest's first step off the ground, and almost all of it is new: round planets, the ship, flight, stations and the galaxy are still being built. Expect bugs, rough edges, missing sounds and pictures, slow spots, and big changes from one version to the next. Back up any world you care about before opening it in this version, and please tell us what breaks.
+
+**Round planets:**
+- New worlds are round planets (World Type: Round Planet). Walk, fly or fall in a straight line and you come round the world back to where you started. Each planet's size comes from its seed.
+- The sun stays put in space and the planet turns under it: day on one side of the world, night on the other.
+- Underneath, the layers you know: the Overworld with its biomes, villages and seas, the deep world, the Ember Depths and the End. New worlds have no Skylands: above the land is open sky, and above that, space.
+- Climb high enough and the air thins away (about a kilometre up) to black sky and stars. From up there the world is a ball hanging in space, with a glow of air round its edge. The clouds sit higher, in a shell round the planet.
+- The other worlds of your home system (the Moon, Rust, Thane and its moon Brimstone) are round too.
+- From the ground, the sun, the moon and the other planets are real globes, where their orbits really have them. Your ship parked overhead and the stations are seen through the air, hazy blue by day.
+- The flat world is still there as Flat (Classic), and worlds made before this version stay as they were.
+
+**Your starting ship:**
+- Every new world begins aboard a starting corvette of its own, put together from the world's seed out of real ship parts: a cockpit, a hab, an engine room, wings, boosters, thrusters, landing gear and more, painted in a scheme of its own.
+- You wake on the teleporter pad. The ship's mind speaks to you from the wall terminal beside it, and rebooting it brings the main power back. Your starting kit is in the locker.
+- A hatch in the floor lets its ramp down under the belly, onto uneven ground too. Some ships have a lift.
+- The ship is drawn in low poly inside and out: panelled rooms, seats, bunks, lockers, crates, consoles and live screens you touch with your own hand, all lit warm against cool screens. Walk aboard and the hull feels just as it looks.
+- The ship's hold, plus crates, cargo containers and lockers that open where they stand.
+- The ship's sounds and warnings: drive, doors, beam, power and alarms, and the hum when you're aboard. The hull breach alarm no longer goes off when nothing is wrong.
+
+**Flying:**
+- Sit at the helm and fly. Take off, climb through the air into space and come back down to land, with no loading or jump in between. Use the chase view or the cockpit view; the pad's triggers fly the ship.
+- The pulse drive carries you between the worlds of a system, and you might meet something on the way. The launch thrusters have a charge of their own that refills over time.
+- Ship combat: cannons that heat up, shields over the hull, and pirates who fight back.
+- Planets are solid from space, all the way down.
+- Fly in and dock at stations. Asteroid fields and derelicts are reached by flying there too.
+
+**The galaxy:**
+- An endless galaxy of star systems, all from your world's seed. Every star in the sky is a real system you can fly to, with its own sun, planets and moons.
+- The Galaxy tab on your tablet: a 3D star field you can turn and zoom, stars coloured by kind, your jump reach, and the way to the Centre. Pick a star to see its card and set your course.
+- The fragment trail: ten Realm Fragments lie out among the stars on the way to the Centre, each guarded on its own world by a guardian three to eight times your height: the Dune Maw, the Hollow Mother, the Forge Titan, the Swarm Mother, the Bloom Queen, the Geode Choir, the Pale Colossus, the Lantern Stalker, the Starheart Engine and the Rift-Crowned.
+- Out in space: asteroid fields to mine by hand, derelict freighters to board, ships going about their systems, and pirate raids.
+- Far worlds of their own: alien grounds, plants and creatures, plus outposts, signal beacons, supply depots, monoliths and hidden caches to find.
+- Settlements on the far worlds: hamlets, villages and towns of thirteen peoples, each built in its people's own style and furnished room by room.
+- Waystones across the universe: a network of every stone in every realm, with gates that show a live window to the far side. Your ship comes along.
+
+**Stations:**
+- Every system's station hangs out in space beside one of its worlds. Inside: a hangar, a concourse, decks and side rooms.
+- Keepers at every stall and travellers on the decks, dressed for space, who talk and trade.
+- The trade terminal: every system's market priced by its own economy.
+- Ships come and go from the pads.
+- The ship workshop: grow and change your ship module by module, made from blueprints, bought, or salvaged from wrecks. (The keel no longer grows the ship; rooms it grew before are kept.)
+- A bank account on your tablet. Gold coins stay coins; cash them in or draw them out at a station.
+
+**Tools and gear for space:**
+- The multitool: every one rolled from a seed and held like a hand gun. Its beam mines and heats up; its bolts fight. Others see your beam and bolts.
+- The scanner: tap to send out a scan wave that marks ores and creatures and logs them into the Compendium.
+- Tech upgrades for the multitool, suit and ship, rolled in classes C, B, A and S.
+- A jetpack where there's gravity, with its own pack tech.
+- Air off the home world: each world's air, the air line with its tether posts, the oxygenator, bigger tanks and air tech.
+- New items for space: the basic elements found on every world, star metals by colour, components, a hands-on refiner, trade goods in five tiers, batteries and health packs.
+- Space suits now cover the whole arm and glove the hands. In first person, the helmet's rim and an oxygen bar are in view.
+
+**The tablet, and progression by gear:**
+- Your menus are on a glass tablet you hold up, with the world behind it. It hangs from your belt at the hip.
+- Progression comes from your gear now. Skills, perks, talent trees, paths and attribute points are gone; your stats come from what you wear and carry, shown on the tablet's Stats and Tech tabs.
+- Your whole bag on one page.
+- A new character creator with clothing layers. You can pick skins with a controller using the game's own file chooser.
+- Every menu in the tablet's glass. The main menu shows space where you last were, with your own ship in it.
+
+**Multiplayer:**
+- Everyone anywhere at once: each player can be on a different world at the same time.
+- Travellers: take your own character and ship into a friend's world and back again (the world's switch "Friends come as themselves").
+- On LAN, a newcomer to a world begun aboard the ship starts aboard it.
+- Split-screen menus can be worked by the second player's controller.
+
+**The home world:**
+- The home world's creatures, trees and plants are drawn in low poly from their own models and pictures, as are coral and huge mushrooms.
+- Every tree comes down when you chop it.
+- Sleep in a bed or bunk anywhere, aboard the ship too, and respawn there in whatever realm it's in.
+- Smooth land fixes: water running down a step lies on the land, no fallen hollow logs sunk in trenches, and no stray road pieces.
+- The redstone torch looks like a torch. Goats have proper faces.
+- The Shrine of Renewal is gone. In old worlds it loads as air.
+
+**Sound and music:**
+- Recorded music and effects, resynthesised: the title's own theme, music by place, and sounds for the multitool, doors, the tools and benches.
+- A Sound Effects slider; the volume sliders now reach every sound.
+- Music plays through without falling silent. No December carols.
+
 **The sky, as it really turns:**
 - The sun's path follows the year: it rides higher and the days run longer in summer, lower and shorter in winter. Night falls when the sun is really down.
-- The moon goes round on its own tilted orbit, full every eight days or so, its crescent lit from where the sun is. Now and then it crosses the sun by day (an eclipse), or goes a dull red in the world's shadow.
-- Four other planets go round the sun and wander against the stars at night. The stars turn round the pole.
+- The moon goes round on its own tilted orbit and is full every eight days or so. Now and then it crosses the sun by day (an eclipse), or goes a dull red in the world's shadow.
+- The other planets go round the sun and wander against the stars at night. The stars turn round the pole.
 - /time day <n> moves the world to a day.
 
-**Your ship (new worlds):**
-- A new world begins aboard your ship, broken down in orbit, the world below filling the window. (On the create-world screen, Start: Aboard your ship, or On the ground as before.)
-- You wake in the dark, on emergency power. Throw the main breaker in the engine room and the lights come back. The status board on the bridge shows what's working and what isn't.
-- Stand on the teleporter pad and use it: it charges, and beams you down. The ship's beacon, in your hand from the start, beams you back up.
-- Pieces of the ship came down round where you first land: scorched craters in clearings, smoke rising from them till they're found. Each salvage crate holds one of the ship's lost parts, some scrap and a page of the ship's log.
-- Fit a part, with the materials it needs, to its burnt-out panel aboard, and that system comes back. The power couplings bring every light back. The status board shows the next repair, and the scanner points to its part.
-- Not every ship is the same. Each world's ship is one of five, with the same systems in a hull of its own: the Scout, the boxy Hauler with its cargo bay, the round Disc with its teleporter under a glass dome, the long dark Needle with swept wings, and the Clipper of dark wood on copper ribs. Pick one on the create-world screen, or let the world's seed choose.
-- Every ship has an airlock: an iron door, a chamber, an outer door.
-- The ship's beacon and parts have models of their own.
+**Repairing the ship:**
+- Pieces of the ship came down near where you first land: scorched craters, smoke rising from them until they're found. Each salvage crate holds one of the ship's lost parts, some scrap and a page of the ship's log. Wrecks out in the world can give up ship parts too.
+- Fit a part, with the materials it needs, to its burnt-out panel aboard, and that system comes back. The journal's What Next shows the next repair and where to find what it needs.
+- The teleporter: stand on the pad to beam down; the ship's beacon beams you back up. Once its focus is mended, pick where it sets you down. The beacon needs open sky, can't reach you in the Ember Depths or the End, and won't lock with something hostile close by.
+- The fabricator: suits, packs, pack canisters, beam pads and spare ship parts.
+- Now and then a fault: the breaker trips, a drive coil shorts, a fuel line leaks. An alarm sounds and the status board shows it. None of them is deadly.
 
-**Space suits:**
-- A second layer of gear over your armour: a space helmet, a spacesuit and space boots, in their own column of the inventory. A suit hides the armour under it.
-- Five Mks: the Patchwork (off-white and orange, sewn from patches), the Voidwalker, the Pathfinder, the Deepfarer and the Starborn. The Patchwork is made once your ship's hull is mended; the rest wait for the metals of other worlds.
-- Each helmet holds air, each suit keeps you warm between its limits and shields you, each pair of boots grips (from the Voidwalker on, magnetic).
-
-**Air:**
-- Out in open space there's no air. You breathe your helmet's tank, then hold your breath, then choke.
-- The visor shuts with a hiss when the air goes bad and lifts again in good air. A soft chime when the tank is half gone, more under a quarter, a gauge by your hotbar.
-- The ship keeps its air while its hull is whole. Knock a hole in it and the air goes; patch it and it's back. Any sealed room works the same way.
-
-**Spacewalks:**
-- No gravity out in open space: you drift.
-- The thruster pack (worn in the cape slot) flies you any way you push and brakes you to a stop when you let go. The jetpack lifts you at home: hold jump in the air (sneak too to hover). Both burn pack canisters from your bag.
-- A suit puffs you along slowly; magnetic boots hold you to the hull. Drift too far and the ship's tractor beam draws you back.
-
-**The ship, more of it:**
-- The fabricator: every ship has one, dark until the power couplings are mended. Suits, packs, pack canisters, beam pads and spare ship parts are made there (a lost part is never a dead end).
-- The teleporter's choices: once its focus is mended, sneak and use the pad to pick where it sets you down: the landing site, where you last beamed up from, a beam pad you've used, or beside a crewmate.
-- The beacon needs open sky, can't reach you in the Ember Depths or the End, and won't lock with something hostile close by. What you carry in your arms waits for the cargo beam.
-- The ship's manual, a book in the locker.
+**Space suits, air and spacewalks:**
+- A second layer of gear over your armour: space helmet, spacesuit and space boots, in five Mks from the Patchwork to the Starborn, made from the metals of other worlds. Suit modules fit in each Mk's sockets.
+- No air in open space: you breathe your helmet's tank, then hold your breath, then choke. The visor shuts with a hiss in bad air, and a chime warns you when the tank runs low. Sealed rooms keep their air; knock a hole in the hull and it goes.
+- No gravity out in open space: you drift. The thruster pack flies you any way you push; magnetic boots hold you to the hull; drift too far and the tractor beam pulls you back.
 
 **Other worlds:**
-- Three worlds to go to: the Moon (grey and cratered, a quarter of the gravity, no air, the home world hanging in its black sky), Rust (red dunes and canyons, polar ice, half the gravity, thin air, a hazy pink sky) and Brimstone (a volcanic moon of the giant: black rock, sulphur and lava lakes, no air, the giant filling its sky).
-- Each has its own day, warmth and radiation, its own ores (moonsilver and frost fuel on the Moon, heliotite and frozen crude on Rust, fire opal and gas pockets on Brimstone) and its own creatures.
-- Your suit matters there: an exposure meter fills when it's too cold or hot for your suit, and radiation your suit doesn't stop takes hearts off your maximum until it drains away.
+- The Moon (grey, cratered, a quarter of the gravity, no air), Rust (red dunes and canyons, thin air) and Brimstone (a volcanic moon of the giant Thane: sulphur and lava lakes, no air). Each has its own day, warmth, radiation, ores and creatures.
+- Your suit matters there: an exposure meter fills when it's too cold or hot for your suit, and radiation it doesn't stop takes hearts off your maximum.
+- Weather off the home world: dust storms and blizzards.
+- Bases: a Life Support Unit keeps a sealed room's air good, warm and shielded. Off the home world, crops grow only where there's air (or beside breathleaf).
+- On the Moon, old survey landers and the Silent Observatory, whose warden keeps the Star Chart. Survey camps on Rust, abandoned drilling rigs on Brimstone. The story's "Above the Clouds" becomes "Beyond the Sky": reach the Moon and find what waits in its observatory.
+- Drift jellies float round the ship in orbit.
 
-**Flying the ship:**
-- Mend the drive coils, the fuel tank and the navigation core (made with a hollow crystal) and the ship flies.
-- Fuel: crude shale from deep in the Underworld (and the other worlds' frost fuel and gas), refined into fuel cells at a refinery and poured into the ship's tank.
-- At the navigation table, pick a world: its card shows what it's like and what your suit can take, and what the trip costs in time and fuel. The ship spools up, cruises, and settles into orbit; the teleporter then sets you down there. With no fuel the ship can still crawl home.
-- Better suits come from the worlds: the Voidwalker with the Moon's moonsilver, the Pathfinder with Rust's sunbrass, the Deepfarer with Brimstone's fire opal.
+**And also:**
+- Ship computers: write programs for the bridge computer's little 16-bit processor in its own assembly language. They draw on the monitor, read the keyboard and the ship's state, and with a Redstone Port drive redstone.
+- Electronics: copper wire, circuit boards, logic cores and coils.
+- Building blocks for ships and bases: hull plate in sixteen colours, hull glass, deck plate, wall panels and lights.
+- The Ore Scanner and the Hull Welder.
+- Build a ship of your own round a Ship Keel and commission it to replace your old one.
+- In new worlds, a Hollow Crystal grows in every geode (for the Pocket Key, the ender chest and the end crystal).
+- Space sounds: muffled with no air, no birds off the home world.
+- Co-op: guests trade, take jobs, set the ship's course and program its computers.
 
-**Ship computers:**
-- Every ship's bridge has a computer, a monitor and a keyboard, and you can make more. Write programs for the computer's little 16-bit processor in its own assembly language, in the computer's screen (with an on-screen keyboard for controllers), and run them: they draw on the monitor in colour, read the keyboard and the clock, and read the ship's state.
-
-**The waystation:**
-- Once the navigation core is mended, the ship can fly to the waystation in home orbit. You beam down into its docking room; its pad beams you back.
-- A concourse under a glass dome, and four arms off it: a fuel depot (fuel cells and pack canisters, and it buys raw fuel), a med bay (heals you whole and takes the radiation out of you), a workshop (a fabricator anyone may use, a suit bench) and a trade room.
-- The shipyard sells ship parts and keel kits; the trade terminal sells suit pieces, packs and suit modules, and buys the other worlds' metals. All in gold coins, as in the villages (emeralds count at their worth).
-- A job board: three jobs a day, deliveries of the other worlds' goods and bounties on their creatures, paid in gold coins and experience.
-- In co-op, everyone trades and takes jobs for themselves.
-
-**Places on the other worlds:**
-- The Moon has old survey landers (a locker of supplies and the lander's log) and the Silent Observatory, a white dome on the plain. Its warden wakes when you step inside, and keeps the Star Chart.
-- Rust has survey camps with a crate and a beam pad. Brimstone has abandoned drilling rigs.
-
-**No Skylands in new worlds:**
-- New worlds end at the open sky. In them, the story's "Above the Clouds" becomes "Beyond the Sky": fly to the Moon and find what waits in its observatory. Dragonslayer counts six dragons.
-- Worlds made before keep their Skylands, and their land is unchanged.
-
-**The Pocket Key's new crystal:** in new worlds, a Hollow Crystal grows at the heart of every geode. The Pocket Key, the ender chest and the end crystal can be made with it.
-
-**Growing your ship:**
-- Your ship has a keel. You can build round the hull within its zone; a bigger keel allows more.
-- Keel kits, made at the fabricator or bought at the shipyard, refit the keel one Mk up, and the ship grows: Mk 2 opens a lower deck under the hull (a hold, reached by a ladder in a hatch), Mk 3 adds a garden and a workshop to its sides. Nothing you built is lost.
-
-**Other stars:**
-- Mend the jump coil (it needs the Star Chart from the Moon's observatory) and the navigation table lists six stars past the home system, in three rings outward. Jump to one and you arrive over its first world; from there, its worlds and the jump home.
-- Every star and its two to four worlds follow from your world's seed: barren rock, dust worlds, frost worlds, ember worlds, spore worlds with poison air and, rarely in the far ring, a garden world you can breathe on. Each has its own creatures, sky, places to find and ores. The far worlds carry nebulite, which makes the Starborn suit.
-- The navigation table draws a little map of the system the ship is in, the worlds going round their rings.
-- Most stars have a station of their own, with the same services as the waystation and a job board of their own: their worlds' goods to bring and their creatures to hunt.
-- Lost the Star Chart? Once the Moon's warden has woken, the waystation sells a copy.
-
-**Keeping the ship going:**
-- Now and then a trip brings a fault: the main breaker trips, a drive coil shorts, or the fuel line leaks. An alarm sounds, everyone aboard is told what's wrong, and the status board shows it. Throw the breaker, put a ship's wrench to the coil, or shut the fuel valve. None of them is deadly.
-
-**Bases on other worlds:**
-- A Life Support Unit in the wall or floor of a sealed room on another world keeps its air good, warm and shielded. Use it to see whether the room is sealed and where the air gets out.
-- Air canisters put a minute of air into your helmet's tank.
-
-**A ship of your own:** build a ship anywhere round a Ship Keel: a teleporter pad, the breaker panel, a fuel tank, the navigation table and a sealed cabin. Use the keel to survey it, and again to commission it: your old ship is broken down for scrap and your hull goes up into orbit in its place, everything in it as it was. The ship's systems then run from your own pad, breaker, tank and lights.
-
-**Life in open space:** drift jellies, pale blue and gentle, come and go round the ship while it's in orbit.
-
-**Electronics:** copper wire, circuit boards, logic cores and copper coils, made at a crafting table; the computer, life support, scanner, redstone port, signal booster and the packs are made with them.
-
-**Standing at the waystation:** jobs raise it, from Stranger to Hero, and each step takes 5% off its prices.
-
-**Weather on other worlds:** dust storms on dry worlds like Rust, blizzards on frozen ones (colder out in them). Indoors the haze gives way.
-
-**Greenhouses:** off the home world, crops grow only where there's air: inside the ship, or in a sealed room with a life support unit or breathleaf, a plant that keeps a room's air good by itself.
-
-**Building:** hull plate (light, armoured, and in all sixteen dye colours), hull glass, deck plate, wall panels with and without pipes, strip lights and status lamps. Made at a crafting table.
-
-**Tools for other worlds:** the Ore Scanner finds the best ores and fuels within 24 blocks and says how far and which way; the Hull Welder welds a plate into a gap from a piece of scrap.
-
-**Ship computers, more:** a Redstone Port against a computer lets its program read redstone and drive it (lamps, doors, pistons).
-
-**Space sounds:** no air, no sound but a muffled one; no birds off the home world; a low hum aboard the ship.
-
-**Co-op:** guests can trade at the waystation, take its jobs, set the ship's course and program its computers; everyone sees the ship's orbit, fuel and faults.
-
-**Suit modules:**
-- A suit has a socket for each Mk. Fit modules by using them while you wear it: Air Reserve, Heater, Cooler, Radiation Baffle, Shock Pads, Signal Booster (the beacon reaches you underground), Med-Gel and Spore Filter. A suit bench takes them out again.
-- Space boots now soften falls, as they always should have.
-
-**Fixes:** a rare crash while the game built armour models in the background (two threads filling the same list) is fixed.
+**Fixes:**
+- A rare crash while armour models were being built in the background.
+- Putting a helmet on no longer freezes the game at some window sizes.
+- The block table is no longer built twice at once by two threads.
+- Getting up off the pad or out of bed with jump no longer launches you into a leap.
+- The crafting bench's grid lines up with what's drawn.
+- The Windows build is fixed.
 
 - Removed Herobrine.
 
