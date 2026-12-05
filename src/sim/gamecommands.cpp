@@ -421,7 +421,6 @@ static void registerBuiltinCommands() {
     c.lv.info.spawn = c.p.pos; return "World spawn set";
   });
   C("summon", "<creature> [count] [look]", "Summon creatures", true, [](CommandCtx& c, std::vector<std::string>& a) -> std::string {
-    if (!a.empty()) { bool isCreatureType(const std::string&); (void)isCreatureType(a[0]); }   // (a far world's species: made the first time it's named, gen/far_life.h; sim/creature.h)
     std::string t = a.empty() ? "" : creatureKey(a[0]);
     const json& M = reg().mobs;
     if (!a.empty() && t.empty()) return noCreature(a[0]);
