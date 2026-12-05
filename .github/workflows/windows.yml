@@ -25,5 +25,12 @@ jobs:
           set +e
           cmake --build build --config Release --parallel -- -nologo -v:minimal > build.log 2>&1
           rc=$?
-          grep -E "(fatal )?error [A-Z]+[0-9]+|error MSB" build.log | sed -e 's/^ *//' -e 's/\[[^]]*\.vcxproj\]$//' | sort -u | head -60 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
+          grep -E "(fatal )?error [A-Z]+[0-9]+|error LNK[0-9]+|error MSB" build.log | sed -e 's/^ *//' -e 's/\[[^]]*\.vcxproj\]$//' | sort -u | head -60 | while IFS= read -r l; do echo "::error::${l:0:400}"; done
           echo "build exit $rc"; exit $rc
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log
+          path: build.log
+          if-no-files-found: ignore
